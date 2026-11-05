@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">Z-Note</string>
+
+    <!-- 捕获 -->
+    <string name="capture_title">记一条</string>
+    <string name="tile_label">Z-Note 速记</string>
+    <string name="capture_hint">此刻想到什么？</string>
+    <string name="capture_save">保存</string>
+    <string name="capture_cancel">取消</string>
+    <string name="capture_saved">已保存</string>
+    <string name="capture_empty">内容为空，未保存</string>
+    <string name="capture_failed">保存失败：本地数据库不可用</string>
+    <!-- ⚠️ 超长必须**拒绝保存**而非截断（SPEC-editor.md §5.2 / E14） -->
+    <string name="capture_too_long">内容太长（%1$d 字，上限 %2$d 字节），请拆成多条</string>
+    <string name="capture_too_long_share">内容太长，未保存。请改用其他方式记录，或拆成多条分别分享</string>
+
+    <!-- 消费层 -->
+    <string name="search_hint">搜索…</string>
+    <string name="view_today">今天</string>
+    <string name="view_recent">最近</string>
+    <string name="view_by_type">按类型</string>
+    <string name="view_inbox">收集箱</string>
+    <string name="view_empty">还没有内容</string>
+    <string name="view_empty_hint">从任意 App 里分享一段文字，或点下拉通知栏的 Z-Note 磁贴</string>
+
+    <!-- 状态枚举（与 core-model 的 type:todo 枚举字面量一致） -->
+    <string name="status_inbox">收集箱</string>
+    <string name="status_open">进行中</string>
+    <string name="status_done">完成</string>
+</resources>

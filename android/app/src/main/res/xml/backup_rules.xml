@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  阶段 A：不参与云备份。
+  原因：产品定位是「端到端加密 + 自有中继」，云备份会引入一个本项目不信任的明文落点。
+  正式备份通道见 PRODUCT-plan.md §9-C8（第二份副本）。
+-->
+<full-backup-content>
+    <exclude domain="root" />
+    <exclude domain="database" />
+    <exclude domain="sharedpref" />
+    <exclude domain="file" />
+</full-backup-content>

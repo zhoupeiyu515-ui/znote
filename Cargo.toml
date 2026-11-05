@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "core-model",
+    "core-crypto",
+    "core-sync",
+    "core-cli",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.97"
+license = "UNLICENSED"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+# 刻意不启用 pedantic 全集：门禁必须真的能过，否则 `cargo clippy -- -D warnings` 是假门禁。
+# 只挑本项目真正关心的几条。
+must_use_candidate = "warn"
+redundant_clone = "warn"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

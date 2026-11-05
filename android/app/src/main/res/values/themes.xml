@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      平台主题（不引入 com.google.android.material 依赖 —— 配色由 Compose Material3 负责）。
+    -->
+    <style name="Theme.ZNote" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Share target 用：透明无标题，避免"闪一下界面"破坏捕获的零摩擦感 -->
+    <style name="Theme.ZNote.Transparent" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:backgroundDimEnabled">false</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+</resources>

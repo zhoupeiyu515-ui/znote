@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+      阶段 A 权限清单：**刻意保持为空**。
+      阶段 A 只做「捕获 + 找回」，不需要任何权限（Share target 与 QS 磁贴都是零权限入口）。
+      POST_NOTIFICATIONS / SCHEDULE_EXACT_ALARM 等留到阶段 B（提醒）再加。
+    -->
+
+    <application
+        android:name=".ZNoteApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.ZNote">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          捕获入口 ①：Share target（ACTION_SEND · text/plain）
+          零 UI —— 内容已经给定，直接落盘（产品原则 P1：捕获零决策）。
+        -->
+        <activity
+            android:name=".capture.ShareTargetActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:noHistory="true"
+            android:theme="@style/Theme.ZNote.Transparent">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity>
+
+        <!--
+          捕获入口 ②：QS 快捷磁贴
+          任何 App 里下拉通知栏点一下即弹输入框（零特殊权限，用户手动加磁贴）。
+        -->
+        <service
+            android:name=".capture.CaptureTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_capture"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

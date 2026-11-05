@@ -1,0 +1,56 @@
+# 版本清单（Gradle version catalog）
+#
+# 版本来源：Google Maven / Maven Central 的 metadata.xml，取**最新 stable**（剔除 alpha/beta/rc）。
+# 取值日期：2026-11-05
+#
+# 兼容性依据（来自官方发布说明）：
+#   AGP 9.5.0        → 需要 Gradle ≥ 9.6.0 · Build Tools 36.0.0 · JDK 17
+#   Room 2.8.5       → 需要 AGP ≥ 8.4 · Kotlin 语言版本 ≥ 2.0 · minSdk ≥ 23
+#   Compose BOM 2026.09.00 → Compose 1.12.x · Material3 1.4.x
+#   KSP 2.3.13       → KSP2 新命名（不再带 Kotlin 版本前缀）；与 Kotlin 2.4.21 的兼容矩阵待构建验证
+
+[versions]
+agp = "9.5.0"
+kotlin = "2.4.21"
+ksp = "2.3.13"
+composeBom = "2026.09.00"
+room = "2.8.5"
+coreKtx = "1.19.1"
+lifecycle = "2.11.0"
+activityCompose = "1.13.0"
+coroutines = "1.10.2"
+
+[libraries]
+androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
+androidx-lifecycle-runtime-ktx = { group = "androidx.lifecycle", name = "lifecycle-runtime-ktx", version.ref = "lifecycle" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle" }
+androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
+
+androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
+androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
+androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+# Material 图标（D30：全面采用 Material Design 3 视觉 → 用官方图标集，不再自绘）
+# ⚠️ 图标库在 1.8 之后**与 Compose 主版本解耦、不再跟进**，最新为 1.7.8 → 必须显式指定版本，
+#    不能依赖 Compose BOM 管理（compose 1.12.1 对应的图标版本不存在）。
+androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version = "1.7.8" }
+
+androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
+androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
+androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
+kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
+junit = { group = "junit", name = "junit", version = "4.13.2" }
+# Android 的 org.json 在 JVM 单元测试运行时不可用 → 单元测试侧显式引入
+json = { group = "org.json", name = "json", version = "20240303" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+# ⚠️ 没有 `kotlin-android`：AGP 9.0 起内置 Kotlin 支持，不再需要该插件
+#    （见 https://kotl.in/gradle/agp-built-in-kotlin）
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }

@@ -1,0 +1,59 @@
+package app.znote
+
+import android.app.Application
+import app.znote.data.NoteStore
+import app.znote.data.ZNoteDb
+import app.znote.data.sqliteEngineVersion
+import app.znote.diag.CrashReporter
+
+/**
+ * 阶段 A 应用入口。
+ *
+ * 阶段 A 不做后台工作（D7：自动整理放在「打开 App 时」执行），因此这里只持有容器。
+ * 正式版本需要在此持有数据库 / 仓库 / 设置的完整容器。
+ *
+ * ⚠️ **初始化失败不许让进程死掉** —— `Application.onCreate` 抛异常等于 App 直接闪退，
+ * 用户什么都看不到。因此这里的初始化是「尽力而为」：失败时记录 [initError]，
+ * 由界面显示可读的错误页。
+ */
+class ZNoteApp : Application() {
+
+    lateinit var db: ZNoteDb
+        private set
+
+    /** 数据仓库。初始化失败时为 null —— 界面据此显示错误页。 */
+    var store: NoteStore? = null
+        private set
+
+    /** 初始化失败的说明（可读）。 */
+    var initError: String? = null
+        private set
+
+    override fun onCreate() {
+        super.onCreate()
+        // ⚠️ 必须是第一件业务逻辑 —— 之后的任何异常都要能被记录下来
+        CrashReporter.install(this)
+        try {
+            db = ZNoteDb(this)
+            val s = NoteStore(db)
+            // 首次启动写入默认类型定义（`type:todo`）—— 与 core-model 的"类型即数据"一致：
+            // 类型本身也是普通块 + 扁平属性，不需要任何代码改动就能加新类型。
+            s.ensureDefaultType()
+            s.loadTypes()
+            // 检索索引自愈 —— 老库没有 `block_search` 行时全量重建一次。
+            // ⚠️ 必须在 loadTypes 之后（算类型名需要类型注册表）。
+            s.ensureSearchIndex()
+            store = s
+        } catch (e: Throwable) {
+            initError = buildString {
+                append("异常类型: ").append(e.javaClass.name).append('\n')
+                append("信息: ").append(e.message ?: "(无)").append('\n')
+                append("SQLite 版本: ").append(
+                    // ⚠️ `db` 可能未完成赋值（lateinit）→ 访问它会抛 → 整段包 runCatching
+                    runCatching { sqliteEngineVersion(db.readableDatabase) }.getOrNull()
+                        ?: "(取不到)",
+                )
+            }
+        }
+    }
+}

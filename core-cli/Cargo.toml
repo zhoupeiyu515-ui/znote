@@ -1,0 +1,17 @@
+[package]
+name = "core-cli"
+description = "Z-Note 核心的命令行封装：同步验证器 + 桌面入口"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+core-model = { path = "../core-model" }
+core-crypto = { path = "../core-crypto" }
+core-sync = { path = "../core-sync" }
+serde_json = "1"

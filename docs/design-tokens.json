@@ -1,0 +1,23 @@
+{
+  "$comment": "Z-Note 跨端设计 token —— **唯一数据源**。D30 决策：全面采用 Material Design 3 视觉规范 + Material You 动态取色。因此**绝大多数颜色不是固定值**（随壁纸由系统生成），本文件只登记两类：① 必须固定的语义色（状态色）② 尺寸 token。Android 侧由 `android/app/src/main/java/app/znote/theme/` 持有同值 Kotlin 实现（由 `core-cli tests/tokens.rs` 断言一致）；阶段 E 的 Web 侧从本文件导出 CSS 变量。iOS 将来做，视觉另按 HIG 定，交互层另做。",
+  "version": "2.0.0",
+  "updated": "2026-11-05",
+
+  "$note_colors": "Material You 的 primary/secondary/tertiary 与全部 surface 由系统按壁纸动态生成，不在此登记 —— 它们不是 token，是运行期状态。",
+
+  "colors": {
+    "StatusColor.DoneLight": "#2E6B4F",
+    "StatusColor.DoneDark": "#9CD5AE"
+  },
+
+  "dimensionsDp": {
+    "Space.xs": 4,
+    "Space.sm": 8,
+    "Space.md": 12,
+    "Space.lg": 16,
+    "Space.xl": 24,
+    "Space.xxl": 32,
+
+    "IconSize.large": 48
+  }
+}
