@@ -74,5 +74,22 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!--
+          捕获入口 ④：桌面小部件
+          点一下小部件直接弹输入框 —— 6 个入口里摩擦最低的（不用开 App）。
+          `exported="true"` —— 系统要往这里发 APPWIDGET_UPDATE 广播。
+        -->
+        <receiver
+            android:name=".capture.CaptureWidgetProvider"
+            android:exported="true"
+            android:label="@string/tile_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/capture_widget_info" />
+        </receiver>
     </application>
 </manifest>

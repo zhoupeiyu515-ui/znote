@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  桌面小部件布局 —— `RemoteViews` 只支持 View 子树，**不能用 Compose**。
+
+  ⚠️ 颜色用固定色而非 `?attr/`：RemoteViews 在 **launcher 进程**里渲染，
+  `?attr/textColorPrimary` 会解析成 *launcher 的*主题色而不是本 App 的，
+  结果是图标在自家桌面不可见、在第三方桌面却是另一套配色。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_capture_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_capture_background"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center"
+    android:orientation="vertical">
+
+    <ImageView
+        android:layout_width="32dp"
+        android:layout_height="32dp"
+        android:contentDescription="@string/capture_title"
+        android:src="@drawable/ic_shortcut_capture" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="@string/capture_title"
+        android:textColor="@color/widget_text"
+        android:textSize="14sp" />
+</LinearLayout>

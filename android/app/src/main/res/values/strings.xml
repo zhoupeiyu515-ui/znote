@@ -14,6 +14,11 @@
     <string name="capture_too_long">内容太长（%1$d 字，上限 %2$d 字节），请拆成多条</string>
     <string name="capture_too_long_share">内容太长，未保存。请改用其他方式记录，或拆成多条分别分享</string>
 
+    <!-- 捕获入口 ② 快捷方式 / ④ 桌面小部件 -->
+    <string name="shortcut_capture_short">记一条</string>
+    <string name="shortcut_capture_long">Z-Note 记一条</string>
+    <string name="widget_hint">点一下就记一条</string>
+
     <!-- 消费层 -->
     <string name="search_hint">搜索…</string>
     <string name="view_today">今天</string>

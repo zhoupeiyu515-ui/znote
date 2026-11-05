@@ -5,11 +5,13 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import app.znote.capture.CaptureShortcut
 import app.znote.diag.CrashReporter
 import app.znote.theme.ZNoteTheme
 import app.znote.ui.BlockDetailScreen
@@ -46,6 +48,13 @@ class MainActivity : ComponentActivity() {
                 var openBlockId by remember { mutableStateOf<String?>(null) }
                 var crashDismissed by remember { mutableStateOf(false) }
                 val current = openBlockId
+
+                // 捕获入口 ②：请求把「记一条」固定到桌面（**只在首次启动时弹一次系统确认框**）。
+                // 放在 LaunchedEffect 里而不是 onCreate —— 确认框是系统 Activity，
+                // 要等本 Activity 完成 resume 后再拉起才不会丢焦点。
+                LaunchedEffect(Unit) {
+                    CaptureShortcut.requestPinOnce(this@MainActivity)
+                }
 
                 // ⚠️ 这里用 **if-else 链**而不是 `when`：Kotlin 对「无 subject 的 when」
                 // **不做智能转换**，`store` 为可空时后续分支无法收窄为非空（编译不过）。

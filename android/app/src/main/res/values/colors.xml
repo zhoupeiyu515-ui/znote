@@ -1,4 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="ic_launcher_background">#1F2933</color>
+
+    <!--
+      桌面小部件配色 —— 固定色，不用 ?attr/。
+      RemoteViews 在 launcher 进程渲染，主题属性会解析成 launcher 的颜色。
+    -->
+    <color name="widget_bg">#FFFFFF</color>
+    <color name="widget_text">#1F2933</color>
+    <color name="widget_text_secondary">#6B7280</color>
 </resources>

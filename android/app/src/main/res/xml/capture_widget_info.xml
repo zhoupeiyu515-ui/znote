@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  桌面小部件元信息。
+
+  ⚠️ `targetCellWidth/Height` 与 `previewLayout` 都是 **API 31+**；
+  minSdk = 31 → 始终生效（minSdk 提到 31 的一个附带好处）。
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_hint"
+    android:initialLayout="@layout/widget_capture"
+    android:minHeight="70dp"
+    android:minResizeHeight="70dp"
+    android:minResizeWidth="70dp"
+    android:minWidth="70dp"
+    android:previewLayout="@layout/widget_capture_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="1"
+    android:targetCellWidth="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />
