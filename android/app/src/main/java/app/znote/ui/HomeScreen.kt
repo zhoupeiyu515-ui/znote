@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.History
@@ -20,6 +21,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -35,8 +37,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.znote.capture.CaptureActivity
 import app.znote.data.BlockSummary
 import app.znote.data.NoteStore
 import app.znote.theme.IconSize
@@ -65,6 +69,7 @@ private enum class HomeView(val label: String, val icon: ImageVector) {
 @Composable
 fun HomeScreen(
     store: NoteStore,
+    refreshToken: Int,
     onOpen: (String) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
@@ -72,8 +77,12 @@ fun HomeScreen(
     var items by remember { mutableStateOf<List<BlockSummary>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var capturedToday by remember { mutableStateOf(0) }
+    val context = LocalContext.current
 
-    LaunchedEffect(query, view) {
+    // ⚠️ `refreshToken` 是 key 的一部分 —— 捕获页保存后返回、磁贴捕获后切回 App，
+    //    MainActivity 都会 `onResume` → token 变化 → **列表重新加载**。
+    //    此前只以 (query, view) 为 key：捕获回来列表是旧的，**看起来像没保存进去**。
+    LaunchedEffect(query, view, refreshToken) {
         items = withContext(Dispatchers.IO) {
             when {
                 query.isNotBlank() -> store.search(query)
@@ -102,6 +111,18 @@ fun HomeScreen(
                     )
                 },
             )
+        },
+        // ⚠️ **App 内的捕获入口** —— 此前 App 内**没有任何新建条目的路径**：
+        //    唯一能写入的入口是「从别的 App 分享过来」或「磁贴」，而磁贴那条路
+        //    还因 Activity 未注册而不可用 → 打开 App 只能看和搜，不能写。
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = {
+                    context.startActivity(android.content.Intent(context, CaptureActivity::class.java))
+                },
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "记一条")
+            }
         },
     ) { padding ->
         Column(

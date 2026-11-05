@@ -19,17 +19,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import app.znote.R
 import app.znote.data.CaptureResult
 import app.znote.data.NoteStore
 import app.znote.theme.Space
 import app.znote.theme.ZNoteTheme
+import kotlinx.coroutines.delay
 
 /**
  * 捕获输入界面 —— QS 磁贴拉起的落地页。
@@ -85,6 +90,18 @@ private fun CaptureScreen(
     var tooLong by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
 
+    // ⚠️ **自动聚焦 + 弹键盘** —— 捕获路径必须 ≤ 2 次交互（A2）。
+    //    此前不聚焦：用户从磁贴拉起后还得先点一下输入框，键盘才出 → 直接违反 A2。
+    val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        // 等一帧再聚焦 —— `setContent` 的首次 composition 可能早于 window attach，
+        // 此刻 requestFocus 会静默失效（输入框不弹键盘）。
+        delay(120)
+        focusRequester.requestFocus()
+        keyboardController?.show()
+    }
+
     Scaffold(
         topBar = {
             TopAppBar(
@@ -106,7 +123,8 @@ private fun CaptureScreen(
                 onValueChange = { text = it; tooLong = null },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
+                    .weight(1f)
+                    .focusRequester(focusRequester),
                 placeholder = { Text("此刻想到什么？") },
                 isError = tooLong != null,
                 supportingText = if (tooLong != null) {

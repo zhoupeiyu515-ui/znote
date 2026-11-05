@@ -6,6 +6,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -25,6 +26,15 @@ import app.znote.ui.HomeScreen
  * 展示可读诊断信息（用户截图即可定位），而不是让进程死掉。
  */
 class MainActivity : ComponentActivity() {
+
+    /**
+     * 每次 `onResume` 递增 —— 首页列表以它为 key 重新加载。
+     *
+     * 捕获页保存后返回、磁贴捕获后切回 App，都靠它让列表刷新；
+     * 否则列表停在旧数据上，**用户会以为没保存进去**。
+     */
+    private var refreshToken by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as ZNoteApp
@@ -77,11 +87,17 @@ class MainActivity : ComponentActivity() {
                 } else {
                     HomeScreen(
                         store = store,
+                        refreshToken = refreshToken,
                         onOpen = { openBlockId = it },
                     )
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshToken++
     }
 
     /** 全文检索能力 —— 直接关系到「找回率」这个生死判据，必须在错误页可见。 */
