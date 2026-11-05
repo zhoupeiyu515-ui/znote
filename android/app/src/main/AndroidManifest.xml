@@ -2,10 +2,22 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!--
-      阶段 A 权限清单：**刻意保持为空**。
-      阶段 A 只做「捕获 + 找回」，不需要任何权限（Share target 与 QS 磁贴都是零权限入口）。
-      POST_NOTIFICATIONS / SCHEDULE_EXACT_ALARM 等留到阶段 B（提醒）再加。
+      权限清单。
+
+      捕获入口 ① Share target / ② 快捷方式 / ③ QS 磁贴 / ④ 小部件 —— **全部零权限**。
+
+      捕获入口 ⑤ 通知胶囊需要：
+      - `POST_NOTIFICATIONS` —— API 33+ 运行时请求；API 33 以下是安装时授予。
+      - `FOREGROUND_SERVICE` + `FOREGROUND_SERVICE_SPECIAL_USE`（API 34+）——
+        让常驻通知**真的常驻**。普通 ongoing 通知在进程被杀后就消失了，
+        而这个功能的价值恰恰是「常驻可见」（D21）。
+
+      定时提醒所需的 `SCHEDULE_EXACT_ALARM` 仍未加入 —— 提醒属阶段 B 的另一项，
+      且 `CLAUDE.md` §7.2 禁止把「手机后台准时执行」写进任何用户可见承诺。
     -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application
         android:name=".ZNoteApp"
@@ -73,6 +85,22 @@
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
+        </service>
+
+        <!--
+          捕获入口 ⑤：通知胶囊的前台服务。
+
+          `specialUse` —— 这个服务不属于任何既有类型（不是播放/定位/同步），
+          它的用途就是「维持一条捕获入口常驻可见」。
+          ⚠️ 个人自用工具、不上架 → Google Play 对 specialUse 的用途审核不适用。
+        -->
+        <service
+            android:name=".capture.CapsuleService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="znote_capture_capsule" />
         </service>
 
         <!--

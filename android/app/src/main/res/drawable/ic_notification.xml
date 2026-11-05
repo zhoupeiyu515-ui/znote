@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  通知小图标。
+
+  ⚠️ **必须是无色剪影**（白色 + 透明背景）—— Android 会把通知小图标渲染成
+  纯白剪影并按渠道着色。带颜色或带背景的图标会被系统丢弃成方块。
+  （与 `ic_shortcut_capture` 的深色填充是两回事，那个是给桌面图标用的。）
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39-1.02,-0.39-1.41,0l-1.83,1.83l3.75,3.75L20.71,7.04z" />
+</vector>

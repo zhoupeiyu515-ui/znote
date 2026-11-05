@@ -19,6 +19,17 @@
     <string name="shortcut_capture_long">Z-Note 记一条</string>
     <string name="widget_hint">点一下就记一条</string>
 
+    <!-- 捕获入口 ⑤ 通知胶囊（D21） -->
+    <string name="capsule_channel_name">记一条</string>
+    <string name="capsule_channel_desc">常驻通知，点一下就能直接记一条</string>
+    <string name="capsule_title">Z-Note · 记一条</string>
+    <string name="capsule_text">点此记一条</string>
+    <string name="capsule_disable">关闭</string>
+    <string name="capsule_prompt_title">开启通知胶囊？</string>
+    <string name="capsule_prompt_text">在通知栏留一条常驻通知，点一下就能直接记一条。通知不响铃不震动，不需要时可以在通知上关掉。</string>
+    <string name="capsule_prompt_confirm">开启</string>
+    <string name="capsule_prompt_dismiss">暂不</string>
+
     <!-- 消费层 -->
     <string name="search_hint">搜索…</string>
     <string name="view_today">今天</string>

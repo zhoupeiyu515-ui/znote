@@ -1,16 +1,23 @@
 package app.znote
 
+import android.Manifest
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import app.znote.capture.CapsuleNotifier
 import app.znote.capture.CaptureShortcut
 import app.znote.diag.CrashReporter
 import app.znote.theme.ZNoteTheme
@@ -54,6 +61,43 @@ class MainActivity : ComponentActivity() {
                 // 要等本 Activity 完成 resume 后再拉起才不会丢焦点。
                 LaunchedEffect(Unit) {
                     CaptureShortcut.requestPinOnce(this@MainActivity)
+                }
+
+                // 捕获入口 ⑤：通知胶囊。
+                // ⚠️ 只有**需要权限时**才打断用户 —— API 33 以下通知权限是安装时授予的，
+                //    `hasPermission` 直接为真 → 走 start 分支，不弹任何对话框。
+                var showCapsulePrompt by remember { mutableStateOf(false) }
+                val capsulePermissionLauncher = rememberLauncherForActivityResult(
+                    ActivityResultContracts.RequestPermission(),
+                ) { granted ->
+                    if (granted) CapsuleNotifier.start(this@MainActivity)
+                }
+                LaunchedEffect(Unit) {
+                    when {
+                        !CapsuleNotifier.isEnabled(this@MainActivity) -> Unit
+                        CapsuleNotifier.hasPermission(this@MainActivity) ->
+                            CapsuleNotifier.start(this@MainActivity)
+                        else -> showCapsulePrompt = true
+                    }
+                }
+                if (showCapsulePrompt) {
+                    AlertDialog(
+                        onDismissRequest = { showCapsulePrompt = false },
+                        title = { Text(stringResource(R.string.capsule_prompt_title)) },
+                        text = { Text(stringResource(R.string.capsule_prompt_text)) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                showCapsulePrompt = false
+                                capsulePermissionLauncher
+                                    .launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }) { Text(stringResource(R.string.capsule_prompt_confirm)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { showCapsulePrompt = false }) {
+                                Text(stringResource(R.string.capsule_prompt_dismiss))
+                            }
+                        },
+                    )
                 }
 
                 // ⚠️ 这里用 **if-else 链**而不是 `when`：Kotlin 对「无 subject 的 when」
