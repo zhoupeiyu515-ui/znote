@@ -41,3 +41,6 @@ core-bridge/.cargo/
 #   .tmp_*  —— uiautomator dump、截图、服务器日志
 /.tmp/
 /.tmp_*
+
+# design-demos 的渲染截图（70.9 MB，可由 design-demos/*.html 重新截图生成，不入库）
+design-demos/screenshots/

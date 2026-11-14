@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Z-Note · 方向四 · 三栏暗色工作台</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:#FFFFFF;color:#1A1D1C;-webkit-font-smoothing:antialiased}
+.board{padding:48px 48px 88px;max-width:1900px;margin:0 auto}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:48px;border-bottom:1px solid #26262A;padding-bottom:22px;margin-bottom:48px}
+.head__t{font-size:40px;font-weight:600;letter-spacing:-.01em;line-height:1.1}
+.head__t small{display:block;font-size:14px;font-weight:400;letter-spacing:.04em;color:#3C403D;margin-top:12px}
+.head__r{font-size:14px;color:#3C403D;line-height:1.9;max-width:360px;text-align:right}
+.head__r b{color:#1A1D1C;font-weight:600}
+.stage{display:flex;gap:56px;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:44px}
+.col--right{flex:1;display:grid;grid-template-columns:repeat(2,432px);gap:48px 44px;align-items:start}
+.phone{width:432px}
+.phone__frame{box-sizing:content-box;position:relative;width:412px;height:892px;padding:10px;background:#08080A;border-radius:44px;box-shadow:0 0 0 2px #C9CEC9,0 24px 64px rgba(0,0,0,.5)}
+.phone__screen{position:relative;width:412px;height:892px;border-radius:36px;overflow:hidden;background:#FFFFFF}
+.phone--hero{width:540px}
+.phone--hero .phone__frame{transform:scale(1.25);transform-origin:top left}
+.sbar{position:absolute;top:0;left:0;right:0;height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:14px;font-weight:500;color:#1A1D1C;z-index:20;pointer-events:none}
+.sbar i{display:inline-block;font-style:normal}
+.sbar .sg{display:flex;align-items:center;gap:6px}
+.batt{width:22px;height:10px;border:1.5px solid currentColor;border-radius:2px;position:relative;padding:1px}
+.batt u{position:absolute;left:1px;top:1px;bottom:1px;background:currentColor;border-radius:1px}
+.punch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:14px;height:14px;background:#000;border-radius:50%;z-index:30}
+.navbar{position:absolute;bottom:0;left:0;right:0;height:24px;display:flex;align-items:center;justify-content:center;z-index:10}
+.navbar i{display:block;width:100px;height:4px;border-radius:999px;background:rgba(255,255,255,.42)}
+.app{position:absolute;top:32px;left:0;right:0;bottom:24px;overflow:hidden;background:#FFFFFF;display:flex;flex-direction:column;color:#1A1D1C}
+.gsearch{flex:none;height:40px;display:flex;align-items:center;gap:8px;padding:0 10px 0 12px;border-bottom:1px solid #E0E3DE;background:#F4F5F3}
+.gsearch .ic{width:16px;height:16px;border:1.5px solid #5E625F;border-radius:50%;position:relative;flex:none}
+.gsearch .ic::after{content:"";position:absolute;right:-4px;bottom:-3px;width:6px;height:1.5px;background:#5E625F;transform:rotate(45deg)}
+.gsearch input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-family:inherit;font-size:14px;color:#1A1D1C}
+.gsearch input::placeholder{color:#5E625F}
+.gsearch .kb{font-size:13px;color:#5E625F;border:1px solid #2E2E34;border-radius:4px;padding:1px 5px}
+.main{flex:1;display:flex;overflow:hidden}
+.rail{flex:none;width:42px;border-right:1px solid #E0E3DE;display:flex;flex-direction:column;align-items:center;padding:10px 0;gap:2px;background:#F4F5F3}
+.rail a{width:32px;height:32px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:#6E726F;cursor:pointer;user-select:none;position:relative;font-size:17px}
+.rail a.on{background:#E8EBE6;color:#4C5FD7}
+.rail .sp{flex:1}
+.list{flex:1;min-width:0;overflow-y:auto}
+.lhead{flex:none;display:flex;align-items:baseline;justify-content:space-between;padding:14px 12px 8px;position:sticky;top:0;background:#FFFFFF;z-index:2}
+.lhead h3{font-size:14px;font-weight:600;letter-spacing:.02em}
+.lhead span{font-size:13px;color:#5E625F;font-variant-numeric:tabular-nums}
+.lrow{display:flex;align-items:flex-start;gap:8px;padding:9px 12px;cursor:pointer;border-left:2px solid transparent}
+.lrow:hover{background:#ECEEEA}
+.lrow.on{background:#E4E7E2;border-left-color:#4C5FD7}
+.lrow .dt{width:7px;height:7px;border-radius:2px;flex:none}
+.lrow .tx{flex:1;min-width:0;font-size:14px;line-height:1.4;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.lrow .tx i{font-style:normal;color:#5E625F;font-size:13px}
+.lrow .tm{font-size:12px;color:#5E625F;flex:none;font-variant-numeric:tabular-nums;align-self:flex-start;padding-top:1px}
+.lrow .st{width:6px;height:6px;border-radius:50%;flex:none}
+.det{flex:none;width:168px;border-left:1px solid #E0E3DE;overflow-y:auto;background:#F7F8F6;padding:12px 12px 16px}
+.det h4{font-size:14px;font-weight:600;line-height:1.45;margin-bottom:4px}
+.det .mt{font-size:12px;color:#5E625F;margin-bottom:12px}
+.drow{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #DDE1DB;font-size:13px}
+.drow b{width:38px;flex:none;font-weight:400;font-size:13px;color:#5E625F}
+.drow .v{flex:1;min-width:0;color:#1A1D1C}
+.drow .v u{text-decoration:none;border-bottom:1px solid #8A8F8B;cursor:pointer}
+.dai{border:1px dashed #D2D7D0;border-radius:7px;padding:8px 9px;margin:10px 0;font-size:13px;color:#6E726F;line-height:1.55}
+.dai em{font-style:normal;font-size:12px;letter-spacing:.1em;color:#5E625F;display:block;margin-bottom:3px}
+.dbt{font-size:13px;line-height:1.7;color:#B4B4BC;margin-top:8px}
+.dstate{display:flex;gap:5px;margin-top:14px}
+.dstate button{flex:1;padding:7px 0;font-family:inherit;font-size:13px;background:#E4E7E2;border:1px solid #CFD4CD;border-radius:6px;cursor:pointer;color:#5E625F}
+.dstate button.on{background:#4C5FD7;border-color:#4C5FD7;color:#FFFFFF;font-weight:700}
+.sheet{position:absolute;inset:0;background:rgba(20,25,23,.42);z-index:40;display:flex;align-items:flex-end}
+.sheet__in{width:100%;background:#ECEEEA;border-top:1px solid #D2D7D0;border-radius:12px 12px 0 0;padding:14px 16px 22px}
+.sheet__in h4{font-size:13px;color:#5E625F;font-weight:500;margin-bottom:11px}
+.chips{display:flex;gap:7px;flex-wrap:wrap}
+.chip{padding:7px 13px;border-radius:7px;background:#F0F2EF;font-size:13px;color:#1A1D1C;cursor:pointer;user-select:none}
+.chip.on{background:#4C5FD7;color:#fff}
+.msg{position:absolute;left:12px;right:12px;bottom:16px;background:#C9CFC7;color:#1A1D1C;font-size:12px;padding:9px 12px;border-radius:7px;z-index:60;line-height:1.5}
+.empty{padding:48px 20px;text-align:center;color:#5E625F;font-size:13px;line-height:1.9}
+.empty b{display:block;color:#4E524F;font-size:14px;font-weight:600;margin-bottom:7px}
+.cap{font-size:14px;color:#3C403D;margin-top:14px;line-height:1.7}
+.cap b{color:#1A1D1C;font-weight:600}
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="head">
+    <div class="head__t">选中即预览<small>Linear 式三栏暗色工作台 · 列表与详情同屏</small></div>
+    <div class="head__r">Z-Note 的条目是<b>结构化块</b>（类型 + 状态 + 属性 + 墓碑），不是文章段落。<br>它的天然形态是 issue 列表，不是时间流文章。<br>右边那一栏不是"点进去才有"，它<b>一直都在</b>。</div>
+  </div>
+  <div class="stage">
+    <div class="col">
+      <div>
+        <div class="phone phone--hero" data-idx="0">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="0" data-view="list"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>首屏 · 三栏工作台</b> —— 左图标轨 / 中间密集列表 / 右常驻详情。点列表任意行，右栏立刻预览。右上角搜索条点开可输入。</div>
+      </div>
+    </div>
+    <div class="col col--right">
+      <div>
+        <div class="phone" data-idx="1">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="1" data-view="today"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>今日视图</b> —— 左轨切到「今日」，中栏换成四类来源队列，右栏同步换。队列为空时整组不渲染。</div>
+      </div>
+      <div>
+        <div class="phone" data-idx="2">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="2" data-view="search"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>搜索</b> —— 输入即过滤。搜 <b>Nanite</b> 只剩 1 条，搜 <b>zzz</b> 进空态。</div>
+      </div>
+      <div style="margin-top:56px">
+        <div class="phone" data-idx="3">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="3" data-view="sheet"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>属性编辑 · 底部弹层</b> —— 改截止日期。右侧栏的「截止」值可点，弹层升起。类型、标签、次数同理。</div>
+      </div>
+      <div>
+        <div class="phone" data-idx="4">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="4" data-view="settings"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>设置</b> —— 左轨最下方。索引式，每项带一句状态摘要。</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const TYPE={todo:{l:"待办",c:"#E5484D"},study:{l:"学习",c:"#4C5FD7"},material:{l:"素材",c:"#F76B15"},daily:{l:"日常",c:"#30A46C"}};
+const ST={inbox:{l:"收集箱",c:"#5E625F"},open:{l:"进行中",c:"#4C5FD7"},done:{l:"完成",c:"#30A46C"}};
+const SEED=[
+{id:"n1",t:"todo",b:"下周一 14:00 交渲染测试报告",s:"周五前要交第一版渲染测试报告",due:"2026-11-09",st:"open",tags:["工作","渲染"],tm:"11-05 21:40",ai:1},
+{id:"n2",t:"todo",b:"周五前还《渲染农场》",s:"下周三前还书",due:"2026-11-06",st:"inbox",tags:["个人"],tm:"11-05 19:12"},
+{id:"n3",t:"todo",b:"给 TD 组同步 UE5 Nanite 排查结论",s:"把排查结论整理成文档同步给 TD 组",due:"2026-11-12",st:"open",tags:["工作","UE5"],tm:"11-04 23:05"},
+{id:"n4",t:"study",st:"inbox",b:"Nanite 的 Virtualized Geometry 原理",s:"分簇 → 简化 → 合并三阶段，把几何体切成 cluster",tags:["UE5","图形"],tm:"11-04 22:18",ai:1,body:"先按屏幕空间误差做 cluster 划分，再对每个 cluster 简化，最后合并 LOD。关键在于简化误差在合并后依然可控。"},
+{id:"n5",t:"study",st:"inbox",b:"Principled BSDF 各通道含义与常见误用",s:"Metallic / Roughness / IOR 三个通道最容易配错",tags:["Blender","着色"],tm:"11-03 15:30",body:"常见误用：把 Metallic 当 0/1 之外的值用；Roughness 贴图没接法线；IOR 保持 1.45 但基底是金属。"},
+{id:"n6",t:"study",st:"inbox",b:"色彩管理：ACES vs AgX 的取舍",s:"ACES 保留高光色相更激进，AgX 更保守但更正确",tags:["色彩","管线"],tm:"11-02 20:44"},
+{id:"n7",t:"material",st:"inbox",b:"leibox.pantoria.cn/docs —— 玻璃拟态交互合集",s:"一套可运行的玻璃/流体/粒子交互归档，含源码与许可",tags:["交互","参考"],tm:"11-05 18:02"},
+{id:"n8",t:"material",st:"inbox",b:"角色设计短片：Acne Studios 的材质分层思路",s:"短片里拆解了三种材质的分层与过渡",tags:["参考","角色"],tm:"11-04 12:20"},
+{id:"n9",t:"material",st:"inbox",b:"Procreate 笔刷参数速查",s:"常用笔刷的间距/流量/压感参数对照表",tags:["工具","绘画"],tm:"11-01 09:15"},
+{id:"n10",t:"daily",st:"inbox",b:"周三下午和 A 工作室确认外包报价",s:"约周三下午两点，核对报价单第二页",tags:["工作","外包"],tm:"11-05 12:30"},
+{id:"n11",t:"daily",st:"inbox",b:"楼下咖啡店换了新的烘豆机（浅烘）",s:"浅烘豆子，磨好第二天风味更干净",tags:["日常"],tm:"11-04 08:05"},
+{id:"n12",t:"daily",st:"inbox",b:"周五前把旧显卡的线材理一下",s:"机箱后面理线，顺便换掉发黄的两根",tags:["日常"],tm:"11-03 21:11"}
+];
+const RAIL=[["list","收集箱","▤"],["today","今日","◉"],["timeline","时间线","☰"],["category","分类","◧"],["settings","设置","⚙"]];
+const STATES={};
+function newState(v){return{view:v||"list",query:"",items:SEED.map(function(x){return Object.assign({},x)}),sel:"n1",sheet:null,toast:null};}
+document.querySelectorAll(".app").forEach(function(el){STATES[el.dataset.idx]=newState(el.dataset.view);});
+const esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});};
+function filtered(st){
+  var q=st.query.trim().toLowerCase();
+  if(!q) return st.items;
+  return st.items.filter(function(n){return (n.b+" "+(n.s||"")+" "+(n.tags||[]).join(" ")+" "+TYPE[n.t].l).toLowerCase().indexOf(q)>=0;});
+}
+function railHtml(st,active){
+  return '<div class="rail">'+RAIL.map(function(r){
+      return '<a data-act="nav" data-v="'+r[0]+'" class="'+(active===r[0]?"on":"")+'" title="'+r[1]+'">'+r[2]+'</a>';
+    }).join("")+'<span class="sp"></span><a data-act="cap" title="记一条">＋</a></div>';
+}
+function rowHtml(n,sel){
+  return '<div class="lrow'+(n.id===sel?" on":"")+'" data-act="open" data-id="'+n.id+'">'+
+    '<span class="dt" style="background:'+TYPE[n.t].c+'"></span>'+
+    '<span class="tx">'+esc(n.b)+(n.ai?'<i class="ai">AI</i>':"")+'<span class="tm">'+esc(n.tm)+'</span></span>'+
+    '<span class="st" style="background:'+ST[n.st].c+'"></span>'+
+  '</div>';
+}
+function detHtml(n){
+  var h='<h4>'+esc(n.b)+'</h4><div class="mt">'+esc(TYPE[n.t].l)+' · '+esc(ST[n.st].l)+' · '+esc(n.tm)+'</div>';
+  h+='<div class="drow"><b>截止</b><span class="v"><u data-act="sheet" data-k="due">'+(n.due?esc(n.due):"未设置")+'</u></span></div>';
+  h+='<div class="drow"><b>标签</b><span class="v">'+((n.tags&&n.tags.length)?n.tags.map(function(x){return "#"+esc(x);}).join(" "):"—")+'</span></div>';
+  h+='<div class="drow"><b>次数</b><span class="v">3</span></div>';
+  if(n.s) h+='<div class="dai"><em>AI 生成 · 未确认</em>'+esc(n.s)+'</div>';
+  if(n.body) h+='<div class="dbt">'+esc(n.body)+'</div>';
+  h+='<div class="dstate">'+["inbox","open","done"].map(function(s){
+      return '<button data-act="state" data-s="'+s+'" class="'+(n.st===s?"on":"")+'">'+ST[s].l+'</button>';
+    }).join("")+'</div>';
+  return h;
+}
+function viewList(st){
+  var list=filtered(st);
+  var h='<div class="gsearch"><span class="ic"></span><input data-act="q" value="'+esc(st.query)+'" placeholder="搜索正文 / 标题 / 标签 / 类型"><span class="kb">⌘K</span></div>';
+  h+='<div class="main">'+railHtml(st,"list");
+  h+='<div class="list"><div class="lhead"><h3>收集箱</h3><span>'+list.length+' 条</span></div>';
+  h+=list.length?list.map(function(n){return rowHtml(n,st.sel);}).join(""):'<div class="empty"><b>没有匹配的条目</b>换个词，或切到别的视图</div>';
+  h+='</div>';
+  var sel=st.items.filter(function(x){return x.id===st.sel;})[0]||st.items[0];
+  h+='<div class="det">'+detHtml(sel)+'</div></div>';
+  if(st.sheet==="due"){
+    var n=st.items.filter(function(x){return x.id===st.sel;})[0]||st.items[0];
+    h+='<div class="sheet" data-act="sheet-close"><div class="sheet__in"><h4>截止日期</h4><div class="chips">'+
+      [["今天","2026-11-06"],["明天","2026-11-07"],["下周","2026-11-13"],["清除",""]].map(function(p){
+        return '<div class="chip'+(n.due===p[1]?" on":"")+'" data-act="due" data-v="'+p[1]+'">'+p[0]+'</div>';
+      }).join("")+'</div></div></div>';
+  }
+  return h;
+}
+function viewToday(st){
+  var due=st.items.filter(function(n){return n.due&&n.st!=="done";});
+  var inbox=st.items.filter(function(n){return n.st==="inbox";});
+  var h='<div class="gsearch"><span class="ic"></span><input data-act="q" value="'+esc(st.query)+'" placeholder="搜索"><span class="kb">⌘K</span></div>';
+  h+='<div class="main">'+railHtml(st,"today");
+  h+='<div class="list"><div class="lhead"><h3>今日</h3><span>到期 '+due.length+' · 待整理 '+inbox.length+'</span></div>';
+  h+='<div class="lhead" style="padding-top:6px"><h3 style="color:#6E726F;font-weight:400;font-size:13px">到期</h3></div>';
+  h+=due.length?due.map(function(n){return rowHtml(n,st.sel);}).join(""):'<div class="empty"><b>今天没有到期项</b>队列为空时整组不渲染</div>';
+  h+='<div class="lhead"><h3 style="color:#6E726F;font-weight:400;font-size:13px">复习到期</h3></div>';
+  h+=rowHtml(st.items.filter(function(n){return n.id==="n4";})[0],st.sel);
+  h+='<div class="lhead"><h3 style="color:#6E726F;font-weight:400;font-size:13px">待整理</h3></div>';
+  h+=inbox.length?inbox.map(function(n){return rowHtml(n,st.sel);}).join(""):'<div class="empty"><b>收集箱是空的</b>没有待整理的内容</div>';
+  h+='</div>';
+  var sel=st.items.filter(function(x){return x.id===st.sel;})[0]||st.items[0];
+  h+='<div class="det">'+detHtml(sel)+'</div></div>';
+  return h;
+}
+function viewSearch(st){
+  var list=filtered(st);
+  var h='<div class="gsearch" style="background:#ECEEEA"><span class="ic"></span><input data-act="q" value="'+esc(st.query)+'" placeholder="搜索正文 / 标题 / 标签 / 类型" autofocus><span class="kb">ESC</span></div>';
+  h+='<div class="main">'+railHtml(st,"list");
+  h+='<div class="list"><div class="lhead"><h3>结果</h3><span>'+list.length+' 条</span></div>';
+  h+=list.length?list.map(function(n){return rowHtml(n,st.sel);}).join(""):'<div class="empty"><b>没找到匹配的内容</b>检索完全在本地，不联网</div>';
+  h+='</div>';
+  var sel=list[0]||st.items.filter(function(x){return x.id===st.sel;})[0]||st.items[0];
+  h+='<div class="det">'+detHtml(sel)+'</div></div>';
+  return h;
+}
+function viewSettings(st){
+  function row(n,s){return '<div class="lrow"><span class="dt" style="background:#3A3A42"></span><span class="tx">'+esc(n)+' <i>'+esc(s)+'</i></span><span class="tm">›</span></div>';}
+  var h='<div class="gsearch"><span class="ic"></span><input placeholder="搜索设置" readonly><span class="kb">⌘K</span></div>';
+  h+='<div class="main">'+railHtml(st,"settings");
+  h+='<div class="list"><div class="lhead"><h3>设置</h3><span>索引式</span></div>';
+  h+=row("捕获入口","已启用 4 / 6");
+  h+=row("唤醒与提醒","本地开 · 云端关");
+  h+=row("导出","Markdown / JSON · 单向");
+  h+=row("回收站","剩余 3 天 · 数据永不物理删除");
+  h+=row("同步与加密","阶段 C 启用");
+  h+=row("隐私与明文窗口","A 档后台 · B 档手动批量");
+  h+='</div><div class="det"><h4>设置</h4><div class="mt">每项带一句状态摘要</div>'+
+     '<div class="dai">外观：跟随系统<br>动效：减弱动效关<br>同步：阶段 C</div></div></div>';
+  return h;
+}
+function render(st){
+  var h;
+  if(st.view==="today") h=viewToday(st);
+  else if(st.view==="search") h=viewSearch(st);
+  else if(st.view==="settings") h=viewSettings(st);
+  else h=viewList(st);
+  if(st.toast) h+='<div class="msg">'+esc(st.toast)+'</div>';
+  return h;
+}
+function paint(){
+  document.querySelectorAll(".app").forEach(function(el){el.innerHTML=render(STATES[el.dataset.idx]);});
+}
+var MSG_T=null;
+function msg(st,m){st.toast=m;paint();clearTimeout(MSG_T);MSG_T=setTimeout(function(){st.toast=null;paint();},2200);}
+document.addEventListener("click",function(e){
+  var el=e.target.closest("[data-act]");
+  if(!el) return;
+  var app=el.closest(".app"); if(!app) return;
+  var st=STATES[app.dataset.idx];
+  var act=el.dataset.act;
+  if(act==="nav"){ st.view=el.dataset.v; }
+  else if(act==="open"){ st.sel=el.dataset.id; }
+  else if(act==="state"){ var n=st.items.filter(function(x){return x.id===st.sel;})[0]; if(n){n.st=el.dataset.s; msg(st,"已标记为"+ST[n.st].l);} }
+  else if(act==="sheet"){ st.sheet=el.dataset.k; }
+  else if(act==="sheet-close"){ if(e.target.closest(".sheet__in"))return; st.sheet=null; }
+  else if(act==="due"){ e.stopPropagation(); var n2=st.items.filter(function(x){return x.id===st.sel;})[0]; if(n2)n2.due=el.dataset.v; st.sheet=null; msg(st,"截止日期已更新"); }
+  else if(act==="cap"){ msg(st,"捕获：屏幕上只有输入框 + 保存，零决策"); }
+  paint();
+});
+document.addEventListener("input",function(e){
+  var el=e.target.closest("[data-act]");
+  if(!el||el.dataset.act!=="q") return;
+  var app=el.closest(".app"); if(!app) return;
+  var st=STATES[app.dataset.idx];
+  st.query=el.value;
+  var list=filtered(st);
+  var l=app.querySelector(".list");
+  if(l){
+    var head=l.querySelector(".lhead");
+    l.innerHTML=(head?head.outerHTML:"")+(list.length?list.map(function(n){return rowHtml(n,st.sel);}).join(""):'<div class="empty"><b>没找到匹配的内容</b>检索完全在本地，不联网</div>');
+  }
+});
+paint();
+</script>
+</body>
+</html>

@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Z-Note · UI 方向十七版对比</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:#141414;color:#EDEDED;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1720px;margin:0 auto;padding:44px 44px 90px}
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:40px;border-bottom:1px solid #333;padding-bottom:24px;margin-bottom:34px}
+.top h1{font-size:34px;font-weight:700;letter-spacing:-.01em;line-height:1.15}
+.top h1 small{display:block;font-size:15px;font-weight:400;color:#8E8E8E;margin-top:12px;letter-spacing:.02em}
+.top .n{font-size:14px;color:#9A9AA0;line-height:1.9;text-align:right}
+.top .n b{color:#EDEDED;font-weight:600}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:30px;align-items:center}
+.bar button{font:inherit;font-size:14px;padding:7px 15px;border:1px solid #3A3A3A;background:transparent;color:#A8A8A8;border-radius:18px;cursor:pointer}
+.bar button.on{background:#EDEDED;color:#141414;border-color:#EDEDED;font-weight:600}
+.bar .sp{flex:1}
+.bar a{font-size:14px;color:#9A9AA0;text-decoration:none;border-bottom:1px solid #3A3A3A;padding-bottom:2px}
+.bar a:hover{color:#EDEDED}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px}
+.card{border:1px solid #2A2A2A;border-radius:12px;overflow:hidden;background:#101010;display:flex;flex-direction:column}
+.card__top{padding:16px 18px 14px;border-bottom:1px solid #242424;display:flex;align-items:flex-start;gap:12px}
+.card__no{font-size:13px;color:#9A9AA0;border:1px solid #333;border-radius:5px;padding:3px 7px;flex:none;font-variant-numeric:tabular-nums}
+.card__t{font-size:19px;font-weight:600;line-height:1.3}
+.card__t small{display:block;font-size:13px;font-weight:400;color:#8E8E8E;margin-top:6px;letter-spacing:.02em}
+.card__open{margin-left:auto;font-size:13px;color:#EDEDED;text-decoration:none;border:1px solid #3A3A3A;border-radius:16px;padding:5px 12px;flex:none;white-space:nowrap}
+.card__open:hover{background:#EDEDED;color:#141414}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:14px;background:#0B0B0B}
+.shots img{width:100%;display:block;border-radius:6px;background:#000}
+.shots .h{grid-column:1/-1}
+.shots .h img{border:1px solid #242424}
+.meta{padding:0 18px 16px}
+.meta dl{display:grid;grid-template-columns:64px 1fr;gap:7px 12px;font-size:14px;line-height:1.6}
+.meta dt{color:#8E8E94;font-size:13px}
+.meta dd{color:#C8C8C8;font-size:14px}
+.tags{display:flex;gap:6px;flex-wrap:wrap;padding:0 18px 16px}
+.tags span{font-size:12px;color:#9A9AA0;border:1px solid #2E2E2E;border-radius:12px;padding:3px 9px}
+.rounds{margin-top:44px;border-top:1px solid #333;padding-top:26px}
+.rounds h2{font-size:19px;font-weight:600;margin-bottom:6px}
+.rounds p{font-size:14px;color:#9A9AA0;line-height:1.9;margin-bottom:20px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:11px 13px;border-bottom:1px solid #242424;vertical-align:top;line-height:1.6;font-size:14px}
+th{color:#9A9AA0;font-weight:500;font-size:13px;letter-spacing:.04em;background:#0D0D0D}
+td:first-child{color:#9A9AA0;width:110px;font-size:13px}
+td b{color:#EDEDED}
+.rows td:nth-child(n+2){color:#C0C0C0}
+.hi{color:#F0A050 !important}
+.verdict{background:#181818;border:1px solid #2E2E2E;border-radius:10px;padding:18px 20px;margin-top:24px;font-size:14px;line-height:1.9;color:#C0C0C0}
+.verdict b{color:#EDEDED}
+.verdict ul{margin:9px 0 0 18px}
+.verdict li{margin-bottom:5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <h1>Z-Note · UI 方向十七版<small>同一批内容，十七种骨架 —— 双击原型可交互</small></h1>
+    <div class="n">
+      产品：个人自用 · 本地优先 · 端到端加密 · 单人无账号<br>
+      <b>十七版均零 JS 错误 · 对比度/字号全部达标</b><br>
+      原型在 <b>design-demos/dir-1.html ~ dir-17.html</b>
+    </div>
+  </div>
+
+  <div class="bar">
+    <button class="on" data-f="all">全部十七版</button>
+    <button data-f="r1">第一轮（1–3）</button>
+    <button data-f="r2">第二轮（4–6）</button>
+    <button data-f="r3">第三轮（7–9）· 圆润友好风</button>
+    <button data-f="r4">第四轮（10–13）· 配色自由 + 液态玻璃</button>
+    <button data-f="r5">第五轮（14–15）· 小红书参考</button>
+    <button data-f="r6">第六轮（16–17）· 方案 C 落地稿</button>
+    <span class="sp"></span>
+    <a href="README.md">交付说明</a>
+    <a href="REVIEW-design-supplement.md">补充稿评审</a>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="rounds">
+    <h2>六版差异对照</h2>
+    <p>第一轮三版骨架虽不同，但仍带着「规整工具 + 一列卡片」的底子 → 第二轮共同转向：<b>放弃「一条一卡的自助列表」这个前提</b>，分别用分栏 / 编排 / 空间三种方式否掉它。</p>
+    <table>
+      <tr><th>维度</th><th>1 · 四区控制台</th><th>2 · 全屏阅读流</th><th>3 · 瀑布流+底导</th><th>4 · 三栏工作台</th><th>5 · 杂志头版</th><th>6 · 空间画布</th></tr>
+      <tr class="rows"><td>来源</td><td>Vignelli</td><td>Reeder</td><td>小红书瀑布流</td><td>Linear</td><td>Monocle</td><td>Obsidian Canvas</td></tr>
+      <tr class="rows"><td>首屏主体</td><td>今日数据带 + 分区列表</td><td>单栏无框条目流</td><td>双列卡片</td><td>密集行 + 右常驻详情</td><td>巨型标题 + 不对称两栏</td><td>空间（卡片聚簇）</td></tr>
+      <tr class="rows"><td>底色</td><td>浅灰</td><td>近黑</td><td>白</td><td>白</td><td>暖褐墨</td><td>深蓝</td></tr>
+      <tr class="rows"><td>强调色</td><td>信号黄</td><td>无（位置区分）</td><td>品牌红</td><td>靛蓝</td><td>橙黄</td><td>翠绿</td></tr>
+      <tr class="rows"><td>标题字</td><td>无衬线</td><td>衬线</td><td>无衬线</td><td>无衬线</td><td>衬线</td><td>无衬线</td></tr>
+      <tr class="rows"><td>详情怎么出现</td><td>同页</td><td>同页</td><td>跳转</td><td><b>常驻右栏</b></td><td>跳转文章页</td><td><b>浮层面板</b></td></tr>
+      <tr class="rows"><td>捕获入口</td><td>底部方形键</td><td>常驻输入条</td><td>中间凸起 +</td><td>顶部搜索条兼</td><td>底部 tab 右侧 +</td><td>工具条 +</td></tr>
+      <tr class="rows"><td>密度</td><td>高</td><td>低</td><td>中</td><td><b>极高</b></td><td>极低</td><td>中</td></tr>
+      <tr class="rows"><td>有列表吗</td><td>有</td><td>有</td><td>有</td><td>有</td><td>有</td><td><b>没有</b>（D33 列表永久可达）</td></tr>
+      <tr class="rows"><td>落地成本</td><td>中</td><td>中</td><td>高</td><td>高</td><td>高</td><td><b>最高</b></td></tr>
+    </table>
+
+    <h2 style="margin-top:34px">第三轮（7–9）· 同一种风格，三种骨架</h2>
+    <p>Zpy 提供参考图（<b>圆润友好风</b>）后重做：<b>大圆角、单色深青绿、超大留白、极淡阴影、底部中央凸起键</b>全部保留，但<b>骨架重做</b>——参考图那三张卡是「功能宫格首页」，正是本项目已明确否决的模式（<code>PRODUCT-plan §5.3</code> / <code>SPEC-ui §2.2</code> / <code>RESEARCH §8.9 别抄</code>）。</p>
+    <table>
+      <tr><th>维度</th><th>7 · 今日工作台</th><th>8 · 类型书页</th><th>9 · 悬浮坞</th></tr>
+      <tr class="rows"><td>内容区骨架</td><td>纵向<b>实色</b>卡流</td><td><b>横向分页</b>（一页一屏）</td><td>纵向<b>描边</b>卡流</td></tr>
+      <tr class="rows"><td>顶部</td><td>大标题 + 副标题 + 快速添加卡</td><td>紧凑标题 + 页码点</td><td><b>极简一行</b> + 场景 chip</td></tr>
+      <tr class="rows"><td>底部</td><td>贴边导航条</td><td>贴边导航条</td><td><b>悬浮圆角胶囊 Dock</b></td></tr>
+      <tr class="rows"><td>卡片质感</td><td>实色白 + 极淡阴影</td><td>实色白 + 大圆角</td><td><b>无底色，只描边</b></td></tr>
+      <tr class="rows"><td>信息密度</td><td>中高</td><td>低</td><td>中</td></tr>
+      <tr class="rows"><td>「今天要看什么」突出度</td><td>中</td><td><b>高</b></td><td>中</td></tr>
+      <tr class="rows"><td>落地成本</td><td><b>低</b></td><td>中</td><td>中</td></tr>
+    </table>
+
+    <h2 style="margin-top:34px">第四轮（10–13）· 一种布局 × 四种视觉</h2>
+    <p>Zpy 指示：「只是参考他的这种<b>布局</b>，ui 设计、功能位置你也可以换换，<b>配色不用参考</b>，再多设计几套，顺便再设计一套<b>液态玻璃</b>，不一定用 Material Design 3 视觉 + Material You 动态取色」→ 于是把第三轮锁死的「风格变量」彻底放开：<b>布局沿用参考图，材质与配色自由</b>。</p>
+    <table>
+      <tr><th>维度</th><th>10 · 晴窗</th><th>11 · 深海靛</th><th>12 · 手帐</th><th>13 · 液态玻璃</th></tr>
+      <tr class="rows"><td>风格语汇</td><td>暖阳 SaaS</td><td>深色生产工具</td><td>纸品手帐</td><td>Apple Liquid Glass</td></tr>
+      <tr class="rows"><td>明度</td><td>浅</td><td>深</td><td>浅（纸色）</td><td>深（发光）</td></tr>
+      <tr class="rows"><td>底色 / 强调</td><td>暖白 #FBF7F2 · 珊瑚橙 #E2603C</td><td>深靛 #0E1017 · 电光靛 #7C8CFF</td><td>米黄纸 #F2E9D5 · 铅笔红 #C24A32</td><td>深空 #080A14 + 极光 · 虹彩渐变</td></tr>
+      <tr class="rows"><td>标题字</td><td>无衬线 700</td><td>无衬线 + 等宽数字</td><td><b>楷体手写感</b></td><td>无衬线 700</td></tr>
+      <tr class="rows"><td>圆角 / 阴影</td><td>26 · 极淡暖调</td><td>20 · 几乎无，靠描边</td><td><b>4 · 硬投影 2px 3px</b></td><td>24–28 · 大而柔、带环境色</td></tr>
+      <tr class="rows"><td>卡片质感</td><td>实色白卡</td><td>半透明描边卡</td><td>纸片 + 胶带</td><td><b>玻璃（模糊 + 顶缘高光）</b></td></tr>
+      <tr class="rows"><td>列表形态</td><td>卡片流</td><td><b>紧凑行</b></td><td>手绘清单</td><td>玻璃卡流</td></tr>
+      <tr class="rows"><td>「三卡位」怎么解释</td><td>三个内容视图卡</td><td>巨型今日面板 + 堆叠条</td><td><b>便签墙</b>（待整理区天然是乱的）</td><td>三张玻璃内容卡</td></tr>
+      <tr class="rows"><td>底部导航</td><td>贴边条 + 实心凸起键</td><td>贴边条 + 方形玻璃键</td><td><b>四枚贴纸</b></td><td><b>悬浮玻璃胶囊</b></td></tr>
+      <tr class="rows"><td>落地成本</td><td><b>低</b></td><td>低</td><td>中（手绘元素要 Canvas 全手写）</td><td><b>高</b>（AGSL 真折射；低版本只能降级）</td></tr>
+    </table>
+
+    <h2 style="margin-top:34px">第五轮（14–15）· 两篇小红书参考</h2>
+    <p>Zpy 给了两篇小红书链接要求「根据这两个设计方案整两套」。<b>A</b> = 真·液态玻璃（WebGL/Shader 逐像素折射，盖在照片上，色散 + 噪点 + 厚玻璃边缘）；<b>B</b> = Solid Glass 组件库（磨砂<b>不透明</b>玻璃，无模糊无折射，层级交给渐变 + 描边 + 厚重阴影，<b>组件可读性优先</b>）。两篇共用同一套编辑式排版骨架 → 两版也共用。</p>
+    <table>
+      <tr><th>维度</th><th>14 · 液态玻璃 · 编辑排版</th><th>15 · Solid Glass · 组件优先</th></tr>
+      <tr class="rows"><td>来源</td><td>小红书 A「放生一块液态玻璃」</td><td>小红书 B「Solid Glass UI 组件」</td></tr>
+      <tr class="rows"><td>玻璃透明吗</td><td>透明（<b>能看到下面的条目</b>）</td><td><b>不透明</b>（只是渐变面）</td></tr>
+      <tr class="rows"><td>模糊 / 折射</td><td>blur(18px) + 近似折射</td><td><b>都没有</b></td></tr>
+      <tr class="rows"><td>色散 / 噪点</td><td><b>有</b>（双色 inset 边缘 + SVG feTurbulence）</td><td><b>无</b>（干净无噪点）</td></tr>
+      <tr class="rows"><td>阴影</td><td>轻，靠高光与描边</td><td><b>厚重柔和</b>（0 12px 32px）</td></tr>
+      <tr class="rows"><td>强调色</td><td>琥珀 #E8B87A + 冷青 #7FD7E8</td><td><b>一个</b>低饱和冷青 #7FB3C8</td></tr>
+      <tr class="rows"><td>圆角</td><td>20（圆润）</td><td>16（方正、更"组件"）</td></tr>
+      <tr class="rows"><td>列表形态</td><td>玻璃条（浮在内容上）</td><td>规整行（hairline 分隔）</td></tr>
+      <tr class="rows"><td>排版</td><td>衬线刊头 + caps 标签 + 01/05 + 发丝线</td><td>同左（同源骨架）</td></tr>
+      <tr class="rows"><td>落地成本</td><td><b>高</b>（真折射需 AGSL，低版本降级）</td><td><b>中</b>（常规 API，无 shader 无降级）</td></tr>
+    </table>
+
+    <h2 style="margin-top:34px">第六轮（16）· 方案 C 落地稿</h2>
+    <p>Zpy 拍板「先用 C 方案做一版」—— C = <b>放弃 Material You 动态取色 → 固定品牌色板 + 自建组件 + 自建字阶</b>。
+      这版不是探索稿，是<b>规格级</b>的：展板左侧就是这套设计系统本体（色板 / 字阶 / 组件清单 / 材质配方），右侧是 7 台真实屏。
+      配套落地规格见 <a href="direction-approved.md" style="color:#8E8E8E">direction-approved.md</a>。</p>
+    <table>
+      <tr><th>维度</th><th>A · D30 全留</th><th>B · 拆分 D30</th><th>16 · 方案 C</th></tr>
+      <tr class="rows"><td>颜色</td><td>Material You 动态取色</td><td>动态取色</td><td><b>固定品牌色板</b></td></tr>
+      <tr class="rows"><td>组件</td><td>M3 组件</td><td>M3 + 自建混搭</td><td><b>10 个自建组件</b></td></tr>
+      <tr class="rows"><td>排版</td><td>M3 type scale</td><td>混合</td><td><b>自建 5 级字阶</b>（衬线 display + 全大写 label + 等宽数字）</td></tr>
+      <tr class="rows"><td>玻璃材质</td><td>不做</td><td>难做</td><td><b>做，且是主角</b></td></tr>
+      <tr class="rows"><td>深浅色</td><td>跟随系统</td><td>跟随系统</td><td><b>深色为默认</b>；浅色另出一套（dir-17）—— 不是反色，是 66 个 token 的第二套值</td></tr>
+      <tr class="rows"><td>落地成本</td><td>最低</td><td>中</td><td><b>中</b>（约 700–950 行 Kotlin，无 shader、无降级分支、不打包字体）</td></tr>
+    </table>
+    <div class="verdict">
+      <b>方案 C 的核心判断</b>：Material You 与「玻璃材质」<b>原理互斥</b> —— 玻璃的层次来自"背景内容透过材质"，
+      动态取色把界面染成壁纸色，<b>背后就没有可折射的内容了</b>，玻璃会退化成"一片带壁纸色的模糊糊"。
+      所以要做玻璃必须放弃动态取色；既然放弃了，索性把组件与排版一起自建，避免"半 M3 半自建"的长期漂移。
+    </div>
+
+    <div class="verdict">
+      <b>每版在解决什么</b>
+      <ul>
+        <li><b>1 控制台</b> —— 把「今天有多少事」放到第一眼（唤醒层是核心创新，但现状把它降级成了一个 chip 后的区块）</li>
+        <li><b>2 阅读流</b> —— 对症「找回率 ≥9/10」这条生死判据；<b>唯一实现了右滑标记完成</b>（评审建议采纳的那条）</li>
+        <li><b>3 瀑布流</b> —— 内容长度极不均匀，双列不假装每条一样长；一次补上「没有一级导航」的缺口</li>
+        <li><b>4 三栏</b> —— 选中即预览，列表与详情同屏；结构化块的天然形态是 issue 列表不是文章流</li>
+        <li><b>5 头版</b> —— 产品把自己当一本每天出的刊，「一天出一期」正是复盘的视觉隐喻</li>
+        <li><b>6 画布</b> —— 兑现已定但被推迟的 D33；位置即语义，<b>首屏没有列表</b></li>
+        <li><b>7 今日工作台</b> —— 参考图风格的最直接落地；把「今天要完成什么」做成首屏的固定块</li>
+        <li><b>8 类型书页</b> —— 一页一类型，横向翻页；「类型即数据」在这里变成可见的结构</li>
+        <li><b>9 悬浮坞</b> —— 最轻的一版；捕获键常驻拇指区，适配「每天用几十次」的真实节奏</li>
+        <li><b>10 晴窗</b> —— 参考图布局的直接落地，配色整套换成暖白 + 珊瑚橙；最便宜的一版（全是 M3 现成组件）</li>
+        <li><b>11 深海靛</b> —— 同骨架翻到深色并压缩密度：紧凑行 + 等宽数字，高密度但不闷</li>
+        <li><b>12 今日手帐</b> —— 把 Z-Note 做成一本每天的手帐：胶带、点阵纸、印章、便签墙、楷体</li>
+        <li><b>13 液态玻璃</b> —— 深色极光底上全部控件半透明玻璃；<b>CSS 只能近似，没有真折射</b>，落地 Android 多数用户会看到降级版</li>
+        <li><b>14 液态玻璃 · 编辑排版</b> —— 玻璃不再当装饰卡片，而是<b>盖在真实条目上的窗</b>；衬线刊头 + caps 标签的编辑式骨架</li>
+        <li><b>15 Solid Glass</b> —— 磨砂不透明玻璃，零模糊零噪点；<b>最克制也最便宜</b>的一版，没有 shader 就没有降级分支</li>
+        <li><b>16 方案 C 落地稿</b> —— 不是探索稿而是规格级：固定色板 + 自建组件 + 自建字阶，玻璃全部用常规 API，<b>照着写就能落 Compose</b></li>
+        <li><b>17 方案 C · 浅色版</b> —— 证明<b>浅色不是反色</b>：66 个 token 各出第二套值、约一半语义翻转；凹槽底栏照参考图改为白药丸 + 黑实心圆按钮</li>
+        <li><b>17 方案 C · 浅色版</b> —— 证明<b>浅色不是反色</b>：66 个 token 各出第二套值、约一半语义翻转；能做，但浅底上玻璃更"脏"，层次感弱于深色版</li>
+      </ul>
+      <b>⚠️ 共同代价</b>：十七版<b>全部放弃 Material You 动态取色</b>（D30 视觉层）—— dir-16 已给出可落地的替代方案（方案 C），待 Zpy 批准后回写规格文档。
+    </div>
+  </div>
+</div>
+<script>
+const D=[
+ {n:1,t:"四区控制台",s:"Vignelli · 网格即语义",src:"vignelli",
+  m:{骨架:"顶部分区带 + 左类型窄栏 + 今日数据带",底色:"浅灰",强调:"信号黄",密度:"高",列表:"有"},
+  desc:"首屏不做列表，做控制台。第一眼是「我今天有多少事」的数据带，不是内容列表。",
+  tags:["Vignelli","Unigrid","黑白黄","等宽数字"],round:1},
+ {n:2,t:"全屏阅读流",s:"Reeder · 一屏一件事 · 滑动即语义",src:"reeder",
+  m:{骨架:"单栏无框条目流 + 手势",底色:"近黑",强调:"无（位置区分）",密度:"低",列表:"有"},
+  desc:"衬线正文，日期即分组标题，底部常驻输入条。右滑 = 标记完成（绿勾），左滑 = 收起（可撤销），不做左滑删除。",
+  tags:["Reeder","ADA 获奖","右滑手势","衬线正文"],round:1},
+ {n:3,t:"瀑布流 + 底部导航",s:"小红书双列卡片流 · 同一份数据不同排布",src:"xhs",
+  m:{骨架:"双列卡片 + 底部一级导航",底色:"白",强调:"品牌红",密度:"中",列表:"有"},
+  desc:"底部四 Tab：收集箱 / 今日 / 时间线 / 分类 —— 切的是不同排布，不是四套界面。中间的凸起 + 号是捕获入口。",
+  tags:["双列瀑布流","底部导航","品牌红","频道标签"],round:1},
+ {n:4,t:"三栏工作台",s:"Linear · 选中即预览",src:"linear",
+  m:{骨架:"左图标轨 / 中密集列表 / 右常驻详情",底色:"白",强调:"靛蓝",密度:"极高",列表:"有"},
+  desc:"右栏不是「点进去才有」，它一直都在。点列表任意行，右栏立刻预览。条目是结构化块，天然形态是 issue 列表。",
+  tags:["Linear","三栏","类型色码点","高密度"],round:2},
+ {n:5,t:"杂志头版",s:"Monocle · 一天，就是一期",src:"monocle",
+  m:{骨架:"巨型标题 + 不对称两栏版面",底色:"暖褐墨",强调:"橙黄",密度:"极低",列表:"有"},
+  desc:"首屏标题不是「收集箱」三个字，而是「今天有 3 项到期，还有 7 条等着被整理」这句话。目录页像杂志目录不像信息流。",
+  tags:["Monocle","杂志编排","衬线大标题","不对称两栏"],round:2},
+ {n:6,t:"空间画布",s:"Obsidian Canvas · 碎片之间有位置",src:"obsidian",
+  m:{骨架:"全屏画布 + 卡片聚簇 + 浮层面板",底色:"深蓝",强调:"翠绿",密度:"中",列表:"没有"},
+  desc:"首屏根本没有列表。卡片按类型聚簇，位置即语义。兑现已定但被推迟的 D33 —— 列表永久可达（工具条一键切换）。",
+  tags:["Obsidian Canvas","空间排布","浮层编辑","列表永久可达"],round:2},
+ {n:7,t:"今日工作台",s:"圆润友好风 · 今天要完成什么",src:"rounded",
+  m:{骨架:"品牌区 + 快速添加卡 + 今日队列卡流",底色:"极浅冷白",强调:"深青绿",密度:"中高",列表:"有"},
+  desc:"参考图风格全保留（大圆角/单色青绿/大留白/底部中央凸起键），但把参考图的功能宫格换成今日队列 —— 本项目已明确否决宫格首页。",
+  tags:["圆润友好风","大圆角 24","胶囊按钮","深青绿"],round:3},
+ {n:8,t:"类型书页",s:"圆润友好风 · 横向分页",src:"rounded",
+  m:{骨架:"横向分页卡（一页一类型）",底色:"极浅冷白",强调:"深青绿",密度:"低",列表:"有"},
+  desc:"同一种风格，骨架换成横向分页：一屏一张大圆角卡，左右滑动切页。类型是用户自己定义的 —— 新增类型 = 新增一页。",
+  tags:["圆润友好风","横向滑动","页码指示点","一页一类型"],round:3},
+ {n:9,t:"悬浮坞",s:"圆润友好风 · 描边卡 + 悬浮 Dock",src:"rounded",
+  m:{骨架:"极简顶栏 + 场景 chip + 描边卡流",底色:"极浅冷白",强调:"深青绿",密度:"中",列表:"有"},
+  desc:"质感推到最轻：卡片不填底只描边；底部导航从贴边条变成悬浮圆角胶囊 Dock。捕获键常驻拇指区 —— 这是每天用几十次的工具。",
+  tags:["圆润友好风","玻璃拟态 Dock","描边卡","最轻质感"],round:3},
+ {n:10,t:"晴窗",s:"暖阳 SaaS · 暖白 + 珊瑚橙",src:"warm",
+  m:{骨架:"大标题 + 搜索 + 快速添加卡 + 三张内容视图卡 + 队列",底色:"暖白 #FBF7F2",强调:"珊瑚橙 #E2603C",密度:"中",列表:"有"},
+  desc:"参考图布局的直接落地，但配色整套换掉（暖白 + 珊瑚橙）；三卡位从「类型入口」换成「今日队列 / 收集箱 / 时间线」三个内容视图 —— 避开已否决的功能宫格。",
+  tags:["暖白珊瑚","圆角 26","胶囊按钮","搜索前置"],round:4},
+ {n:11,t:"深海靛",s:"深色生产工具 · 高密度紧凑行",src:"dark",
+  m:{骨架:"紧凑顶栏 + 巨型今日面板 + 紧凑单行流",底色:"深靛 #0E1017",强调:"电光靛 #7C8CFF",密度:"高",列表:"有"},
+  desc:"同源骨架翻到深色并压缩密度：卡片流换成紧凑行 + 3px 状态竖条，阴影几乎为零、靠描边分层，数字与日期一律等宽。",
+  tags:["深色","电光靛","等宽数字","紧凑行","高密度"],round:4},
+ {n:12,t:"今日手帐",s:"纸品手帐 · Bullet Journal",src:"journal",
+  m:{骨架:"胶带标题纸条 + 手绘清单 + 便签墙 + 贴纸导航",底色:"米黄纸 #F2E9D5",强调:"铅笔红 #C24A32",密度:"中低",列表:"有"},
+  desc:"完全脱离数字产品语汇：今日是一张手绘清单，收集箱是一墙乱贴的便签，底部导航是四枚贴纸，捕获键是一支铅笔。",
+  tags:["纸感","楷体","washi 胶带","橡皮章","便签墙"],round:4},
+ {n:13,t:"液态玻璃",s:"Apple Liquid Glass · CSS 近似",src:"glass",
+  m:{骨架:"玻璃快速添加卡 + 三张玻璃卡 + 悬浮玻璃胶囊",底色:"深空 #080A14 + 极光",强调:"虹彩渐变",密度:"中",列表:"有"},
+  desc:"玻璃材质是主角：半透明 + 背景模糊 + 顶缘高光 + 带环境色的投影，背景有可折射的极光斑。CSS 只能近似（无真折射），落地 Android 需 AGSL。",
+  tags:["Liquid Glass","backdrop-filter","极光背景","虹彩强调","高落地成本"],round:4},
+ {n:14,t:"液态玻璃 · 编辑排版",s:"小红书参考 A · 玻璃盖在真实内容上",src:"glass2",
+  m:{骨架:"刊头 + 玻璃捕获窗 + 四块数据片 + 玻璃条流",底色:"近黑 #07070A",强调:"琥珀 + 冷青",密度:"中",列表:"有"},
+  desc:"把玻璃从「装饰卡片」改成「盖在内容上的窗」—— 玻璃后面透出的就是条目本身，边缘把光折回来。衬线刊头 + 极小号 caps 标签 + 01/05 编号。真折射是 WebGL/Shader，CSS 只能近似。",
+  tags:["Liquid Glass","真折射(近似)","衬线刊头","caps 标签","色散+噪点"],round:5},
+ {n:15,t:"Solid Glass · 组件优先",s:"小红书参考 B · 克制、干净、便宜",src:"solid",
+  m:{骨架:"刊头 + 实心搜索槽 + hairline 分栏面板 + 规整行",底色:"近黑 #0A0A0C",强调:"低饱和冷青 #7FB3C8",密度:"中",列表:"有"},
+  desc:"磨砂不透明玻璃：不模糊、不折射、无噪点，层级只靠渐变 + 描边 + 厚重阴影。几乎无彩（一个低饱和冷青）。落地成本中 —— 全部是 Compose 常规 API，没有 shader、没有降级分支。",
+  tags:["Solid Glass","不透明","零模糊","厚重阴影","低成本落地"],round:5},
+ {n:16,t:"方案 C 落地稿",s:"固定色板 + 自建组件 + 自建字阶",src:"approachc",
+  m:{骨架:"刊头 + 玻璃捕获窗 + 四块数据片 + 玻璃条流",底色:"近黑 #07070A",强调:"琥珀 + 冷青",密度:"中",列表:"有"},
+  desc:"不是探索稿，是照着写就能落 Compose 的规格级原型：固定品牌色板（放弃 Material You）、13 个自建组件、5 级自建字阶、玻璃材质全部用常规 API（无 shader、无降级分支）。加了**日历选择器**（周/月切换 + 有内容的日子打点）+ 竖向时间线轨 + **两侧浅凹中央凸起的底栏** + 刊头铃铛（通知设置）。展板左侧就是这套设计系统本身。",
+  tags:["方案C","固定色板","自建组件","自建字阶","时间线","凹槽底栏"],round:6},
+ {n:17,t:"方案 C · 浅色版",s:"同一套系统的浅色形态 · 不是反色",src:"approachc-light",
+  m:{骨架:"与 dir-16 完全相同（66 token 驱动）",底色:"暖纸 #F2F1EE",强调:"加深版琥珀 + 青",密度:"中",列表:"有"},
+  desc:"浅色不是深色的反色：66 个 token 全部要出第二套值，约一半语义方向翻转（白填充↔暗填充、亮边↔暗边），强调色必须整体加深才够对比。凹槽底栏照参考图：白药丸 + 黑实心圆按钮。",
+  tags:["方案C","浅色主题","第二套 token","非反色","黑圆按钮"],round:6}
+];
+const grid=document.getElementById("grid");
+function render(filter){
+  grid.innerHTML=D.filter(function(d){return filter==="all"||(filter==="r1"?d.round===1:filter==="r2"?d.round===2:filter==="r3"?d.round===3:filter==="r4"?d.round===4:filter==="r5"?d.round===5:d.round===6);}).map(function(d){
+    var m=d.m;
+    return '<article class="card">'+
+      '<div class="card__top"><span class="card__no">'+d.n+'</span>'+
+        '<div class="card__t">'+d.t+'<small>'+d.s+'</small></div>'+
+        '<a class="card__open" href="dir-'+d.n+'.html" target="_blank">打开原型 ↗</a></div>'+
+      '<div class="shots">'+
+        '<div class="h"><img src="screenshots/dir-'+d.n+'-hero.png" alt="'+d.t+' 主屏"></div>'+
+        '<img src="screenshots/dir-'+d.n+'-rest.png" alt="'+d.t+' 其余屏">'+
+      '</div>'+
+      '<div class="meta"><dl>'+
+        '<dt>骨架</dt><dd>'+m.骨架+'</dd>'+
+        '<dt>底色</dt><dd>'+m.底色+' · 强调 '+m.强调+'</dd>'+
+        '<dt>密度</dt><dd>'+m.密度+'</dd>'+
+        '<dt>有列表</dt><dd>'+m.列表+'</dd>'+
+        '<dt>主张</dt><dd>'+d.desc+'</dd>'+
+      '</dl></div>'+
+      '<div class="tags">'+d.tags.map(function(t){return "<span>"+t+"</span>";}).join("")+'</div>'+
+    '</article>';
+  }).join("");
+}
+document.querySelectorAll(".bar button").forEach(function(b){
+  b.addEventListener("click",function(){
+    document.querySelectorAll(".bar button").forEach(function(x){x.classList.remove("on");});
+    b.classList.add("on");
+    render(b.dataset.f);
+  });
+});
+render("all");
+</script>
+</body>
+</html>

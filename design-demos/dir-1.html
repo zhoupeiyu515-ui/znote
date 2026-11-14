@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Z-Note · 方向一 · 四区控制台</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:#E8E6E0;color:#111;-webkit-font-smoothing:antialiased}
+.board{padding:48px 48px 88px;max-width:1900px;margin:0 auto}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:40px;border-bottom:1px solid #111;padding-bottom:20px;margin-bottom:52px}
+.head__t{font-size:42px;font-weight:700;letter-spacing:-.01em;line-height:1}
+.head__t small{display:block;font-size:14px;font-weight:400;letter-spacing:.06em;color:#5F5F63;margin-top:12px}
+.head__r{font-size:14px;color:#5F5F63;line-height:1.9;max-width:330px;text-align:right}
+.head__r b{color:#111;font-weight:600}
+.stage{display:flex;gap:56px;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:44px}
+.col--right{flex:1;display:grid;grid-template-columns:repeat(2,432px);gap:48px 44px;align-items:start}
+.phone{width:432px}
+.phone__frame{box-sizing:content-box;position:relative;width:412px;height:892px;padding:10px;background:#1a1a1a;border-radius:44px;box-shadow:0 0 0 2px #2a2a2a,0 20px 60px rgba(0,0,0,.3)}
+.phone__screen{position:relative;width:412px;height:892px;border-radius:36px;overflow:hidden;background:#F4F2ED}
+.phone--hero{width:540px}
+.phone--hero .phone__frame{transform:scale(1.25);transform-origin:top left}
+.phone--b .phone__frame{transform:scale(.995);transform-origin:top left}
+.cap{font-size:14px;color:#5F5F63;margin-top:14px;line-height:1.7}
+.cap b{color:#111;font-weight:600}
+.sbar{position:absolute;top:0;left:0;right:0;height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:14px;font-weight:500;color:#111;z-index:20;pointer-events:none}
+.sbar i{display:inline-block;font-style:normal}
+.sbar .sg{display:flex;align-items:center;gap:6px}
+.batt{width:22px;height:10px;border:1.5px solid currentColor;border-radius:2px;position:relative;padding:1px}
+.batt u{position:absolute;left:1px;top:1px;bottom:1px;background:currentColor;border-radius:1px}
+.punch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:14px;height:14px;background:#000;border-radius:50%;z-index:30}
+.navbar{position:absolute;bottom:0;left:0;right:0;height:24px;display:flex;align-items:center;justify-content:center;z-index:10}
+.navbar i{display:block;width:100px;height:4px;border-radius:999px;background:rgba(0,0,0,.4)}
+.app{position:absolute;top:32px;left:0;right:0;bottom:24px;overflow:hidden;background:#F4F2ED;display:flex;flex-direction:column}
+.topbar{height:40px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-bottom:1px solid #E2E2DF;font-size:12px;letter-spacing:.06em;color:#555}
+.topbar b{font-size:13px;letter-spacing:.16em;font-weight:700;color:#111}
+.navband{flex:none;display:flex;height:36px;border-bottom:1px solid #111;background:#fff}
+.navband a{flex:1;display:flex;align-items:center;justify-content:center;font-size:13px;color:#6E6E73;border-right:1px solid #E2E2DF;cursor:pointer;user-select:none}
+.navband a:last-child{border-right:none}
+.navband a.on{background:#1A1A1A;color:#E5A50A;font-weight:600}
+.body{flex:1;display:flex;overflow:hidden}
+.rail{flex:none;width:88px;border-right:1px solid #E2E2DF;overflow-y:auto}
+.rail__h{font-size:12px;letter-spacing:.12em;color:#6E6E73;padding:12px 8px 6px}
+.rail a{display:flex;align-items:center;gap:6px;padding:7px 8px;font-size:12px;color:#555;cursor:pointer;user-select:none}
+.rail a.on{background:#EFEFF0;color:#111;font-weight:600}
+.rail .sw{width:8px;height:8px;flex:none}
+.rail .ct{margin-left:auto;font-size:12px;color:#5F5F63;font-variant-numeric:tabular-nums}
+.main{flex:1;min-width:0;overflow-y:auto}
+.databand{flex:none;background:#1A1A1A;color:#E5A50A;padding:14px 16px 16px;display:flex;gap:30px}
+.databand b{display:block;font-size:30px;font-weight:700;font-family:"Consolas","SF Mono",monospace;font-variant-numeric:tabular-nums;line-height:1}
+.databand span{display:block;font-size:12px;color:#CFCFC9;margin-top:7px;letter-spacing:.06em}
+.gh{flex:none;display:flex;justify-content:space-between;align-items:center;padding:18px 16px 8px;font-size:12px;letter-spacing:.12em;color:#555;border-bottom:1px solid #111;background:#EAE8E1}
+.gh em{font-style:normal;color:#6E6E73;font-size:12px;font-variant-numeric:tabular-nums}
+.row{display:flex;align-items:flex-start;gap:9px;padding:11px 16px;border-bottom:1px solid #EFEFF0;cursor:pointer}
+.row:hover{background:#EDEBE5}
+.row .bar{width:3px;align-self:stretch;min-height:22px;flex:none}
+.row .tx{flex:1;min-width:0;font-size:14px;line-height:1.5}
+.row .tx s{display:block;text-decoration:none;font-size:14px;color:#6E6E73;margin-top:4px;line-height:1.5}
+.row .rt{flex:none;text-align:right;font-size:12px;color:#6E6E73;line-height:1.7;font-variant-numeric:tabular-nums}
+.row .rt u{display:block;text-decoration:none}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.bot{flex:none;height:38px;border-top:1px solid #111;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:12px;color:#555;background:#F4F2ED}
+.bot em{font-style:normal;color:#6E6E73;margin-left:8px}
+.sqbtn{width:26px;height:26px;background:#1A1A1A;color:#E5A50A;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:300;cursor:pointer;line-height:1}
+.searchbar{flex:none;padding:12px 16px;border-bottom:1px solid #E2E2DF;display:flex;align-items:center;gap:9px}
+.searchbar input{flex:1;min-width:0;border:none;border-bottom:1px solid #111;font:inherit;font-size:15px;padding:6px 0;outline:none;background:transparent}
+.searchbar input::placeholder{color:#9A9AA0}
+.filt{flex:none;display:flex;border-bottom:1px solid #E2E2DF}
+.filt a{flex:1;padding:10px 0;text-align:center;font-size:12px;color:#6E6E73;border-right:1px solid #E2E2DF;cursor:pointer}
+.filt a:last-child{border-right:none}
+.filt a.on{color:#1A1A1A;font-weight:700;border-bottom:2px solid #1A1A1A}
+.det{flex:1;overflow-y:auto;padding:0 16px}
+.det__h{padding:16px 0 14px}
+.det__h h3{font-size:20px;font-weight:600;line-height:1.45}
+.det__h p{font-size:12px;color:#6E6E73;margin-top:8px}
+.attr{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid #EFEFF0;font-size:13px}
+.attr b{width:46px;flex:none;color:#6E6E73;font-weight:400;font-size:13px}
+.attr .v{flex:1;min-width:0;color:#111}
+.attr .v u{text-decoration:none;border-bottom:1px solid #D8D8D4;cursor:pointer}
+.airow{font-size:14px;color:#6E6E73;border-top:1px dashed #D8D8D4;padding:11px 0}
+.airow em{font-style:normal;font-size:12px;letter-spacing:.12em;color:#5F5F63;margin-right:6px}
+.body-tx{font-size:15px;line-height:1.75;padding:14px 0;border-top:1px solid #E2E2DF;white-space:pre-wrap}
+.state{flex:none;display:flex;border-top:1px solid #111}
+.state button{flex:1;padding:14px 0;font:inherit;font-size:13px;background:#F4F2ED;border:none;border-right:1px solid #E2E2DF;cursor:pointer;color:#555}
+.state button:last-child{border-right:none}
+.state button.on{background:#1A1A1A;color:#E5A50A;font-weight:600}
+.mask{position:absolute;inset:0;background:rgba(17,17,17,.42);z-index:40;display:flex;align-items:flex-end}
+.sheet{width:100%;background:#F4F2ED;border-top:2px solid #111;padding:16px 16px 22px}
+.sheet h4{font-size:13px;color:#555;font-weight:600;margin-bottom:12px;letter-spacing:.04em}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:8px 14px;border:1px solid #111;font-size:13px;cursor:pointer;user-select:none}
+.chip.on{background:#1A1A1A;color:#E5A50A}
+.caplay{position:absolute;inset:0;background:#F4F2ED;z-index:50;display:flex;flex-direction:column}
+.caplay textarea{flex:1;border:none;outline:none;font:inherit;font-size:17px;line-height:1.65;padding:18px 16px;resize:none}
+.caplay__bar{flex:none;padding:12px 16px;border-top:1px solid #111;display:flex;align-items:center;justify-content:space-between;font-size:12px;color:#6E6E73}
+.toast{position:absolute;left:12px;right:12px;bottom:74px;background:#111;color:#fff;font-size:12px;padding:10px 12px;z-index:60;line-height:1.5}
+.empty{padding:56px 24px;text-align:center;color:#6E6E73;font-size:13px;line-height:1.9}
+.empty b{display:block;color:#111;font-size:15px;font-weight:600;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="head">
+    <div class="head__t">Z-Note · 四区控制台<small>网格即语义 · 一个信号色 · 数据在第一眼</small></div>
+    <div class="head__r">首屏<b>不做列表</b>，做控制台。打开 App 第一眼是「我今天有多少事」，不是内容列表。<br><br>类型是用户自己定义的（类型即数据、零发版）→ 风格不能随类型而异，但<b>网格可以</b>。</div>
+  </div>
+  <div class="stage">
+    <div class="col">
+      <div>
+        <div class="phone phone--hero" data-idx="0">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="0" data-view="console"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>首屏 · 控制台</b> —— 顶部分区带 + 左侧类型窄栏 + 今日概览数据带 + 分区条目。点分区带或左侧类型栏切换。</div>
+      </div>
+    </div>
+    <div class="col col--right">
+      <div>
+        <div class="phone phone--b" data-idx="1">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="1" data-view="detail"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>条目详情</b> —— 属性行可点（改截止日期 → 底部弹层）。底部三态流转，点「完成」有反馈。</div>
+      </div>
+      <div>
+        <div class="phone phone--b" data-idx="2">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="2" data-view="search"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>搜索结果</b> —— 输入即过滤。搜 <b>Nanite</b> 只剩 1 条，搜 <b>zzz</b> 进空态。</div>
+      </div>
+      <div style="margin-top:64px">
+        <div class="phone phone--b" data-idx="3">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="3" data-view="category"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>分类</b> —— 类型即数据：类型色码放大成分区标题。改类型不用发版。</div>
+      </div>
+      <div>
+        <div class="phone phone--b" data-idx="4">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="4" data-view="capture"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>捕获</b> —— 底部方形键唤起。屏幕上只有输入框 + 保存，零决策。</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const TYPES={todo:{l:"待办",c:"#B4552F"},study:{l:"学习",c:"#3F6B5A"},material:{l:"素材",c:"#5A5470"},daily:{l:"日常",c:"#8A7A4A"}};
+const SEED=[
+{id:"n1",t:"todo",b:"下周一 14:00 交渲染测试报告",s:"周五前要交第一版渲染测试报告",due:"2026-11-09",st:"open",tags:["工作","渲染"],tm:"11-05 21:40",ai:1},
+{id:"n2",t:"todo",b:"周五前还《渲染农场》",s:"下周三前还书",due:"2026-11-06",st:"inbox",tags:["个人"],tm:"11-05 19:12"},
+{id:"n3",t:"todo",b:"给 TD 组同步 UE5 Nanite 排查结论",s:"把排查结论整理成文档同步给 TD 组",due:"2026-11-12",st:"open",tags:["工作","UE5"],tm:"11-04 23:05"},
+{id:"n4",t:"study",st:"inbox",b:"Nanite 的 Virtualized Geometry 原理",s:"分簇 → 简化 → 合并三阶段，把几何体切成 cluster",tags:["UE5","图形"],tm:"11-04 22:18",ai:1,body:"先按屏幕空间误差做 cluster 划分，再对每个 cluster 简化，最后合并 LOD。关键在于简化误差在合并后依然可控。"},
+{id:"n5",t:"study",st:"inbox",b:"Principled BSDF 各通道含义与常见误用",s:"Metallic / Roughness / IOR 三个通道最容易配错",tags:["Blender","着色"],tm:"11-03 15:30",body:"常见误用：把 Metallic 当 0/1 之外的值用；Roughness 贴图没接法线；IOR 保持 1.45 但基底是金属。"},
+{id:"n6",t:"study",st:"inbox",b:"色彩管理：ACES vs AgX 的取舍",s:"ACES 保留高光色相更激进，AgX 更保守但更正确",tags:["色彩","管线"],tm:"11-02 20:44"},
+{id:"n7",t:"material",st:"inbox",b:"leibox.pantoria.cn/docs —— 玻璃拟态交互合集",s:"一套可运行的玻璃/流体/粒子交互归档，含源码与许可",tags:["交互","参考"],tm:"11-05 18:02"},
+{id:"n8",t:"material",st:"inbox",b:"角色设计短片：Acne Studios 的材质分层思路",s:"短片里拆解了三种材质的分层与过渡",tags:["参考","角色"],tm:"11-04 12:20"},
+{id:"n9",t:"material",st:"inbox",b:"Procreate 笔刷参数速查",s:"常用笔刷的间距/流量/压感参数对照表",tags:["工具","绘画"],tm:"11-01 09:15"},
+{id:"n10",t:"daily",st:"inbox",b:"周三下午和 A 工作室确认外包报价",s:"约周三下午两点，核对报价单第二页",tags:["工作","外包"],tm:"11-05 12:30"},
+{id:"n11",t:"daily",st:"inbox",b:"楼下咖啡店换了新的烘豆机（浅烘）",s:"浅烘豆子，磨好第二天风味更干净",tags:["日常"],tm:"11-04 08:05"},
+{id:"n12",t:"daily",st:"inbox",b:"周五前把旧显卡的线材理一下",s:"机箱后面理线，顺便换掉发黄的两根",tags:["日常"],tm:"11-03 21:11"}
+];
+const ST_LABEL={inbox:"收集箱",open:"进行中",done:"完成"};
+const ST_COLOR={inbox:"#6E6E73",open:"#1A1A1A",done:"#2E6B4F"};
+const NAVS=["收集箱","今日","时间线","分类","设置"];
+const STATES={};
+function newState(view){return{view:view||"console",query:"",filter:"",items:SEED.map(function(x){return Object.assign({},x)}),sel:"n1",sheet:null,toast:null,draft:""};}
+document.querySelectorAll(".app").forEach(function(el){STATES[el.dataset.idx]=newState(el.dataset.view);});
+const esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});};
+function itemsOf(st){
+  var q=st.query.trim().toLowerCase();
+  return st.items.filter(function(n){
+    if(st.filter && n.t!==st.filter) return false;
+    if(!q) return true;
+    var hay=(n.b+" "+(n.s||"")+" "+(n.tags||[]).join(" ")+" "+TYPES[n.t].l).toLowerCase();
+    return hay.indexOf(q)>=0;
+  });
+}
+function counts(st){
+  var c={todo:0,study:0,material:0,daily:0,inbox:0};
+  st.items.forEach(function(n){c[n.t]++;if(n.st==="inbox")c.inbox++;});
+  return c;
+}
+function metaOf(n){
+  var m="";
+  if(n.due) m+=(n.st==="done"?"已完成 · ":"到期 ")+n.due.slice(5).replace("-","/");
+  else m=n.tm;
+  return m;
+}
+function rowHtml(n){
+  var T=TYPES[n.t];
+  return '<div class="row" data-act="open" data-id="'+n.id+'">'+
+    '<span class="bar" style="background:'+T.c+'"></span>'+
+    '<span class="tx">'+esc(n.b)+(n.ai?'<s>AI · '+esc(n.s)+'</s>':"")+'</span>'+
+    '<span class="rt"><u><span class="dot" style="background:'+ST_COLOR[n.st]+'"></span>'+ST_LABEL[n.st]+'</u>'+esc(metaOf(n))+'</span>'+
+  '</div>';
+}
+function groupsHtml(list){
+  if(!list.length) return '';
+  var order=["todo","study","material","daily"],out="";
+  order.forEach(function(t){
+    var g=list.filter(function(n){return n.t===t;});
+    if(!g.length) return;
+    out+='<div class="gh">'+TYPES[t].l+'<em>'+g.length+'</em></div>';
+    g.forEach(function(n){out+=rowHtml(n);});
+  });
+  return out;
+}
+function viewConsole(st){
+  var c=counts(st);
+  var due=st.items.filter(function(n){return n.due&&n.st!=="done";}).length;
+  var inbox=c.inbox;
+  var list=itemsOf(st);
+  var h='<div class="topbar"><b>Z-NOTE</b><span>● 已同步 · '+st.items.length+' 条</span></div>';
+  h+='<div class="navband">'+NAVS.map(function(n,i){
+      return '<a data-act="nav" data-v="'+i+'" class="'+(i===0?"on":"")+'">'+n+'</a>';
+    }).join("")+'</div>';
+  h+='<div class="body"><div class="rail"><div class="rail__h">类型</div>';
+  ["todo","study","material","daily"].forEach(function(t){
+    h+='<a data-act="rail" data-t="'+t+'" class="'+(st.filter===t?"on":"")+'">'+
+       '<span class="sw" style="background:'+TYPES[t].c+'"></span>'+TYPES[t].l+'<span class="ct">'+c[t]+'</span></a>';
+  });
+  h+='<div class="rail__h">其他</div>';
+  h+='<a data-act="rail" data-t="" class="'+(st.filter===""?"on":"")+'">收集箱<span class="ct">'+inbox+'</span></a>';
+  h+='</div><div class="main">';
+  h+='<div class="databand"><div><b>'+due+'</b><span>到期</span></div><div><b>1</b><span>复习到期</span></div><div><b>'+inbox+'</b><span>待整理</span></div><div><b>2</b><span>回顾</span></div></div>';
+  h+=groupsHtml(list);
+  if(!list.length) h+='<div class="empty"><b>没有匹配的条目</b>换一个筛选条件，或清空搜索词</div>';
+  h+='</div></div>';
+  h+='<div class="bot"><span>'+st.items.length+' 条 · 本地库 · 索引就绪<em>'+(st.filter?TYPES[st.filter].l:"全部")+'</em></span>'+
+     '<span class="sqbtn" data-act="cap">＋</span></div>';
+  return h;
+}
+function viewDetail(st){
+  var n=st.items.filter(function(x){return x.id===st.sel;})[0]||st.items[0];
+  var T=TYPES[n.t];
+  var h='<div class="topbar"><b>'+esc(T.l)+'</b><span>条目详情</span></div>';
+  h+='<div class="det"><div class="det__h"><h3>'+esc(n.b)+'</h3><p>'+esc(n.tm)+' · '+esc(ST_LABEL[n.st])+'</p></div>';
+  h+='<div class="attr"><b>截止</b><span class="v"><u data-act="sheet" data-k="due">'+(n.due?esc(n.due):"未设置")+'</u></span></div>';
+  h+='<div class="attr"><b>标签</b><span class="v">'+(n.tags||[]).map(function(x){return '#'+esc(x);}).join(" ")+'</span></div>';
+  h+='<div class="attr"><b>次数</b><span class="v">3</span></div>';
+  if(n.s) h+='<div class="airow"><em>AI</em>'+esc(n.s)+'</div>';
+  h+='<div class="body-tx">'+(n.body?esc(n.body):'（这条还没有正文）')+'</div>';
+  h+='</div>';
+  h+='<div class="state">'+["inbox","open","done"].map(function(s){
+      return '<button data-act="state" data-s="'+s+'" class="'+(n.st===s?"on":"")+'">'+ST_LABEL[s]+'</button>';
+    }).join("")+'</div>';
+  if(st.sheet==="due"){
+    h+='<div class="mask" data-act="sheet-close"><div class="sheet"><h4>截止日期</h4><div class="chips">'+
+      [["今天","2026-11-06"],["明天","2026-11-07"],["下周","2026-11-13"],["清除",""]].map(function(p){
+        return '<div class="chip'+(n.due===p[1]?" on":"")+'" data-act="due" data-v="'+p[1]+'">'+p[0]+'</div>';
+      }).join("")+'</div></div></div>';
+  }
+  return h;
+}
+function viewSearch(st){
+  var list=itemsOf(st);
+  var h='<div class="topbar"><b>检索</b><span>正文 / 标题 / 标签 / 类型名</span></div>';
+  h+='<div class="searchbar"><span>⌕</span><input data-act="q" value="'+esc(st.query)+'" placeholder="搜索" autofocus></div>';
+  h+='<div class="filt"><a class="on">全部</a><a>待办</a><a>学习</a><a>素材</a><a>日常</a></div>';
+  h+='<div class="main" style="flex:1">';
+  if(list.length) h+=groupsHtml(list);
+  else h+='<div class="empty"><b>没找到匹配的内容</b>换个词试试 —— 检索完全在本地，不联网</div>';
+  h+='</div>';
+  h+='<div class="bot"><span>'+list.length+' 条结果</span><span class="sqbtn" data-act="cap">＋</span></div>';
+  return h;
+}
+function viewCategory(st){
+  var c=counts(st);
+  var h='<div class="topbar"><b>分类</b><span>类型即数据 · 改类型不用发版</span></div>';
+  h+='<div class="body"><div class="rail"><div class="rail__h">类型</div>';
+  ["todo","study","material","daily"].forEach(function(t){
+    h+='<a data-act="rail" data-t="'+t+'" class="'+(st.filter===t?"on":"")+'"><span class="sw" style="background:'+TYPES[t].c+'"></span>'+TYPES[t].l+'<span class="ct">'+c[t]+'</span></a>';
+  });
+  h+='<div class="rail__h">其他</div><a data-act="rail" data-t="" class="'+(st.filter===""?"on":"")+'">收集箱<span class="ct">'+c.inbox+'</span></a>';
+  h+='</div><div class="main">';
+  var list=itemsOf(st);
+  if(!list.length) h+='<div class="empty"><b>这个类型还没有条目</b>用底部按钮记一条</div>';
+  else h+=groupsHtml(list);
+  h+='</div></div>';
+  h+='<div class="bot"><span>共 '+st.items.length+' 条</span><span class="sqbtn" data-act="cap">＋</span></div>';
+  return h;
+}
+function viewCapture(st){
+  return '<div class="caplay"><textarea data-act="draft" placeholder="记一条…">'+esc(st.draft)+'</textarea>'+
+    '<div class="caplay__bar"><span data-act="cap-close">取消</span><span data-act="cap-save" style="color:#111;font-weight:600;cursor:pointer">保存</span></div></div>';
+}
+function viewToday(st){
+  var h='<div class="topbar"><b>今日</b><span>到期 · 复习 · 回顾 · 待整理</span></div>';
+  h+='<div class="main" style="flex:1">';
+  var due=st.items.filter(function(n){return n.due&&n.st!=="done";});
+  var rev=st.items.filter(function(n){return n.id==="n6"||n.id==="n8";});
+  var inbox=st.items.filter(function(n){return n.st==="inbox";});
+  h+='<div class="gh">到期<em>'+due.length+'</em></div>';
+  if(due.length) due.forEach(function(n){h+=rowHtml(n);}); else h+='<div class="empty"><b>今天没有到期项</b>队列为空时这一整块不渲染</div>';
+  h+='<div class="gh">复习到期<em>1</em></div>';
+  h+=rowHtml(st.items.filter(function(n){return n.id==="n4";})[0]);
+  h+='<div class="gh">回顾<em>'+rev.length+'</em></div>';
+  rev.forEach(function(n){h+=rowHtml(n);});
+  h+='<div class="gh">待整理<em>'+inbox.length+'</em></div>';
+  if(inbox.length) inbox.forEach(function(n){h+=rowHtml(n);}); else h+='<div class="empty"><b>收集箱是空的</b>没有待整理的内容</div>';
+  h+='</div>';
+  h+='<div class="bot"><span>今日队列</span><span class="sqbtn" data-act="cap">＋</span></div>';
+  return h;
+}
+function viewTimeline(st){
+  var h='<div class="topbar"><b>时间线</b><span>全部内容 · 倒序</span></div><div class="main" style="flex:1">';
+  var list=itemsOf(st);
+  if(!list.length) h+='<div class="empty"><b>还没有内容</b>从任意 App 分享一段文字过来</div>';
+  else list.forEach(function(n){h+=rowHtml(n);});
+  h+='</div><div class="bot"><span>'+list.length+' 条</span><span class="sqbtn" data-act="cap">＋</span></div>';
+  return h;
+}
+function viewSettings(st){
+  function row(name,sub){return '<div class="row"><span class="tx">'+esc(name)+'<s>'+esc(sub)+'</s></span><span class="rt">›</span></div>';}
+  return '<div class="topbar"><b>设置</b><span>索引式 · 每项带状态摘要</span></div><div class="main" style="flex:1">'+
+    '<div class="gh">捕获<em>4 / 6 已启用</em></div>'+row("捕获入口","分享 · 磁贴 · 快捷方式 · 小部件")+
+    '<div class="gh">提醒</div>'+row("唤醒与提醒","本地开 · 云端关")+
+    '<div class="gh">数据</div>'+row("导出","Markdown / JSON · 单向")+row("回收站","剩余 3 天 · 数据永不物理删除")+
+    '<div class="gh">安全</div>'+row("同步与加密","阶段 C 启用")+row("隐私与明文窗口","A 档后台 · B 档手动批量")+
+    '</div><div class="bot"><span>Z-Note 0.2.0</span><span class="sqbtn" data-act="cap">＋</span></div>';
+}
+function render(st){
+  var v;
+  if(st.view==="detail") v=viewDetail(st);
+  else if(st.view==="search") v=viewSearch(st);
+  else if(st.view==="category") v=viewCategory(st);
+  else if(st.view==="capture") v=viewCapture(st);
+  else if(st.view==="today") v=viewToday(st);
+  else if(st.view==="timeline") v=viewTimeline(st);
+  else if(st.view==="settings") v=viewSettings(st);
+  else v=viewConsole(st);
+  if(st.toast) v+='<div class="toast">'+esc(st.toast)+'</div>';
+  return v;
+}
+function paint(){
+  document.querySelectorAll(".app").forEach(function(el){
+    var st=STATES[el.dataset.idx];
+    if(st.view==="capture"){
+      var d=el.querySelector("textarea");
+      if(d) d.value=st.draft;
+    }
+    el.innerHTML=render(st);
+  });
+}
+var TOAST_T=null;
+function toast(st,msg){st.toast=msg;paint();clearTimeout(TOAST_T);TOAST_T=setTimeout(function(){st.toast=null;paint();},2200);}
+document.addEventListener("click",function(e){
+  var el=e.target.closest("[data-act]");
+  if(!el) return;
+  var app=el.closest(".app"); if(!app) return;
+  var st=STATES[app.dataset.idx];
+  var act=el.dataset.act;
+  if(act==="nav"){
+    var v=el.dataset.v;
+    st.view=["console","today","timeline","category","settings"][+v];
+    st.filter="";
+  }
+  else if(act==="rail"){ st.filter=el.dataset.t; if(st.view==="detail") st.view="console"; }
+  else if(act==="open"){ st.sel=el.dataset.id; st.view="detail"; }
+  else if(act==="state"){ var n=st.items.filter(function(x){return x.id===st.sel;})[0]; if(n){n.st=el.dataset.s; toast(st,"「"+n.b.slice(0,12)+"」已标记为"+ST_LABEL[n.st]);} }
+  else if(act==="sheet"){ st.sheet=el.dataset.k; }
+  else if(act==="sheet-close"){ if(e.target.closest(".sheet__in"))return; st.sheet=null; }
+  else if(act==="due"){ e.stopPropagation(); var n2=st.items.filter(function(x){return x.id===st.sel;})[0]; if(n2) n2.due=el.dataset.v; st.sheet=null; toast(st,"截止日期已更新"); }
+  else if(act==="cap"){ st.view="capture"; st.draft=""; }
+  else if(act==="cap-close"){ st.view="console"; }
+  else if(act==="cap-save"){
+    var ta=app.querySelector("textarea"); var v2=(ta&&ta.value||"").trim();
+    if(!v2){ toast(st,"先写点什么再保存"); return; }
+    st.items.unshift({id:"x"+Date.now(),t:"todo",b:v2,s:"",st:"inbox",tags:[],tm:"刚刚"});
+    st.draft=""; st.view="console"; toast(st,"已记一条 · 收集箱");
+  }
+  paint();
+});
+document.addEventListener("input",function(e){
+  var el=e.target.closest("[data-act]");
+  if(!el) return;
+  var app=el.closest(".app"); if(!app) return;
+  var st=STATES[app.dataset.idx];
+  if(el.dataset.act==="q"){
+    st.query=el.value;
+    var list=itemsOf(st);
+    var main=app.querySelector(".main");
+    if(main){
+      main.innerHTML=list.length?groupsHtml(list):'<div class="empty"><b>没找到匹配的内容</b>换个词试试 —— 检索完全在本地，不联网</div>';
+    }
+  }
+  else if(el.dataset.act==="draft"){ st.draft=el.value; }
+});
+paint();
+</script>
+</body>
+</html>

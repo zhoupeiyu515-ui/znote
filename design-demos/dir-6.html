@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Z-Note · 方向六 · 空间画布</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:#101F3D;color:#E6EDF6;-webkit-font-smoothing:antialiased}
+.board{padding:48px 48px 88px;max-width:1900px;margin:0 auto}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:48px;border-bottom:1px solid #232B3B;padding-bottom:22px;margin-bottom:48px}
+.head__t{font-size:40px;font-weight:600;letter-spacing:-.01em;line-height:1.1}
+.head__t small{display:block;font-size:14px;font-weight:400;letter-spacing:.04em;color:#8A9AB2;margin-top:12px}
+.head__r{font-size:14px;color:#8A9AB2;line-height:1.9;max-width:360px;text-align:right}
+.head__r b{color:#E6EDF6;font-weight:600}
+.stage{display:flex;gap:56px;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:44px}
+.col--right{flex:1;display:grid;grid-template-columns:repeat(2,432px);gap:48px 44px;align-items:start}
+.phone{width:432px}
+.phone__frame{box-sizing:content-box;position:relative;width:412px;height:892px;padding:10px;background:#0B0D0C;border-radius:44px;box-shadow:0 0 0 2px #223754,0 24px 64px rgba(0,0,0,.6)}
+.phone__screen{position:relative;width:412px;height:892px;border-radius:36px;overflow:hidden;background:#101F3D}
+.phone--hero{width:540px}
+.phone--hero .phone__frame{transform:scale(1.25);transform-origin:top left}
+.sbar{position:absolute;top:0;left:0;right:0;height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:14px;font-weight:500;color:#E6EDF6;z-index:20;pointer-events:none}
+.sbar i{display:inline-block;font-style:normal}
+.sbar .sg{display:flex;align-items:center;gap:6px}
+.batt{width:22px;height:10px;border:1.5px solid currentColor;border-radius:2px;position:relative;padding:1px}
+.batt u{position:absolute;left:1px;top:1px;bottom:1px;background:currentColor;border-radius:1px}
+.punch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:14px;height:14px;background:#000;border-radius:50%;z-index:30}
+.navbar{position:absolute;bottom:0;left:0;right:0;height:24px;display:flex;align-items:center;justify-content:center;z-index:10}
+.navbar i{display:block;width:100px;height:4px;border-radius:999px;background:rgba(255,255,255,.42)}
+.app{position:absolute;top:32px;left:0;right:0;bottom:24px;overflow:hidden;background:#101F3D;display:flex;flex-direction:column;color:#E6EDF6}
+.tools{flex:none;height:42px;z-index:10;background:#101F3D;display:flex;align-items:center;justify-content:center;gap:4px;position:relative;z-index:5}
+.tools button{width:32px;height:32px;border-radius:7px;border:none;background:transparent;color:#93A6BE;font-size:15px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.tools button.on{background:#E4E9E5;color:#3DDC97}
+.tools .cnt{position:absolute;font-size:13px;color:#93A6BE;font-variant-numeric:tabular-nums}
+.tools .cnt.l{left:14px}
+.tools .cnt.r{right:14px}
+.canvas{flex:1;position:relative;overflow-y:auto;overflow-x:hidden;background:
+  linear-gradient(rgba(120,170,230,.07) 1px,transparent 1px) 0 0/24px 24px,
+  linear-gradient(90deg,rgba(120,170,230,.07) 1px,transparent 1px) 0 0/24px 24px,
+  #101F3D;
+  background-position:center center;
+  touch-action:none}
+.cluster{position:absolute}
+.cluster__lbl{font-size:12px;letter-spacing:.16em;color:#93A6BE;margin-bottom:8px;padding-left:2px}
+.ccard{position:absolute;width:176px;background:#182C4A;border:1px solid #27405F;border-radius:9px;padding:9px 10px;cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.ccard:hover{border-color:#3DDC97}
+.ccard.on{border-color:#3DDC97;box-shadow:0 0 0 1px #3DDC97,0 6px 16px rgba(0,0,0,.12)}
+.ccard .tt{font-size:14px;line-height:1.4;color:#E6EDF6}
+.ccard .mm{font-size:12px;color:#93A6BE;margin-top:6px;display:flex;align-items:center;gap:5px}
+.ccard .dt{width:6px;height:6px;border-radius:2px;flex:none}
+.minimap{position:absolute;right:12px;bottom:236px;width:96px;height:70px;background:rgba(16,31,61,.9);border:1px solid #27405F;border-radius:7px;z-index:6;overflow:hidden}
+.minimap .v{position:absolute;border-radius:1px;background:#2C4769}
+.minimap .v.on{background:#3DDC97}
+.minimap .me{position:absolute;inset:16px 26px;border:1px solid #3DDC97;border-radius:2px}
+.hint{position:absolute;left:50%;bottom:236px;margin-left:-95px;transform:translateX(-50%);background:rgba(20,38,63,.94);border:1px solid #27405F;border-radius:14px;padding:7px 14px;font-size:14px;color:#C3D0E0;white-space:nowrap;z-index:6}
+.panel{position:absolute;left:0;right:0;bottom:0;height:222px;background:rgba(16,31,61,.97);border-top:1px solid #2E4A6D;border-radius:14px 14px 0 0;z-index:8;overflow-y:auto;padding:12px 14px 16px}
+.panel .grip{display:block;width:36px;height:4px;border-radius:2px;background:#2C4769;margin:0 auto 9px}
+.panel h4{font-size:14px;font-weight:600;line-height:1.45;margin-bottom:4px;color:#E6EDF6}
+.panel .mt{font-size:13px;color:#93A6BE;margin-bottom:12px}
+.prow{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid #1B2F4C;font-size:13px}
+.prow b{width:38px;flex:none;font-weight:400;font-size:13px;color:#93A6BE}
+.prow .v{flex:1;min-width:0;color:#C3D0E0}
+.prow .v u{text-decoration:none;border-bottom:1px solid #7E93AD;cursor:pointer}
+.pai{border:1px dashed #2E4A6D;border-radius:7px;padding:8px 9px;margin:10px 0;font-size:13px;color:#A0B3CB;line-height:1.55}
+.pai em{font-style:normal;font-size:12px;letter-spacing:.1em;color:#93A6BE;display:block;margin-bottom:3px}
+.pstate{display:flex;gap:5px;margin-top:14px}
+.pstate button{flex:1;padding:7px 0;font-family:inherit;font-size:13px;background:#1B2F4C;border:1px solid #2E4A6D;border-radius:6px;cursor:pointer;color:#A8B6C9}
+.pstate button.on{background:#3DDC97;border-color:#3DDC97;color:#08120C;font-weight:700}
+.listview{flex:1;overflow-y:auto;padding:0 14px 16px}
+.lv{display:flex;align-items:center;gap:9px;padding:9px 0;border-bottom:1px solid #1B2F4C;cursor:pointer}
+.lv .dt{width:7px;height:7px;border-radius:2px;flex:none}
+.lv .tx{flex:1;min-width:0;font-size:14px;color:#E6EDF6;line-height:1.4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lv .tm{font-size:13px;color:#93A6BE;flex:none;font-variant-numeric:tabular-nums}
+.sheet{position:absolute;inset:0;background:rgba(4,7,12,.6);z-index:40;display:flex;align-items:flex-end}
+.sheet__in{width:100%;background:#14263F;border-top:1px solid #2E4A6D;border-radius:14px 14px 0 0;padding:15px 18px 24px}
+.sheet__in h4{font-size:14px;color:#93A6BE;font-weight:500;margin-bottom:11px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:8px 15px;border-radius:8px;background:#1B2F4C;font-size:14px;color:#C3D0E0;cursor:pointer;user-select:none}
+.chip.on{background:#3DDC97;color:#FFFFFF;font-weight:600}
+.msg{position:absolute;left:14px;right:14px;bottom:14px;background:#1B2F4C;border:1px solid #2E4A6D;color:#E6EDF6;font-size:12px;padding:10px 13px;border-radius:8px;z-index:60;line-height:1.5}
+.empty{padding:48px 20px;text-align:center;color:#93A6BE;font-size:13px;line-height:1.9}
+.empty b{display:block;color:#C3D0E0;font-size:14px;font-weight:600;margin-bottom:7px}
+.cap{font-size:14px;color:#8A9AB2;margin-top:14px;line-height:1.7}
+.cap b{color:#E6EDF6;font-weight:600}
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="head">
+    <div class="head__t">碎片之间有位置<small>Obsidian Canvas 式空间画布 · 首屏没有列表</small></div>
+    <div class="head__r">这一版不是发明，是<b>把已定但被推迟的功能提前到主位</b> —— D33「某类型的专属画布视图」<br>（4000×4000 / 缩放 [0.5,2.0] / <b>列表永久可达</b>）。<br>列表没有消失，但它退到次要位置。</div>
+  </div>
+  <div class="stage">
+    <div class="col">
+      <div>
+        <div class="phone phone--hero" data-idx="0">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="0" data-view="canvas"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>空间画布</b> —— 卡片按类型聚簇排布（待办左上 / 学习右上 / 素材右下 / 日常左下）。点卡片右侧浮出编辑面板。左下角是缩略地图。</div>
+      </div>
+    </div>
+    <div class="col col--right">
+      <div>
+        <div class="phone" data-idx="1">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="1" data-view="focus"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>拉近 · 单簇聚焦</b> —— 缩放到某类型（0.5–2.0 可调）。同一条数据，换一个观察尺度。</div>
+      </div>
+      <div>
+        <div class="phone" data-idx="2">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="2" data-view="edit"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>浮层编辑</b> —— 点卡片，右侧滑出面板，不跳页。属性 / AI 行 / 三态流转都在这里。</div>
+      </div>
+      <div style="margin-top:56px">
+        <div class="phone" data-idx="3">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="3" data-view="list"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>列表回落</b> —— D33 的硬要求：<b>列表必须永久可达</b>（画布失败也自动回落）。工具条一键切换。</div>
+      </div>
+      <div>
+        <div class="phone" data-idx="4">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="4" data-view="sheet"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>属性编辑 · 底部弹层</b> —— 从画布面板里点「截止」唤起。</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const TYPE={todo:{l:"待办",c:"#FF6B6B"},study:{l:"学习",c:"#4D9FFF"},material:{l:"素材",c:"#B388FF"},daily:{l:"日常",c:"#3DDC97"}};
+const ST={inbox:{l:"收集箱",c:"#93A6BE"},open:{l:"进行中",c:"#FF6B6B"},done:{l:"完成",c:"#3DDC97"}};
+const SEED=[
+{id:"n1",t:"todo",x:6,y:6,b:"下周一 14:00 交渲染测试报告",s:"周五前要交第一版渲染测试报告",due:"2026-11-09",st:"open",tags:["工作","渲染"],tm:"11-05 21:40",ai:1},
+{id:"n2",t:"todo",x:6,y:72,b:"周五前还《渲染农场》",s:"下周三前还书",due:"2026-11-06",st:"inbox",tags:["个人"],tm:"11-05 19:12"},
+{id:"n3",t:"todo",x:6,y:138,b:"给 TD 组同步 UE5 Nanite 排查结论",s:"把排查结论整理成文档同步给 TD 组",due:"2026-11-12",st:"open",tags:["工作","UE5"],tm:"11-04 23:05"},
+{id:"n4",t:"study",x:6,y:204,b:"Nanite 的 Virtualized Geometry 原理",s:"分簇 → 简化 → 合并三阶段，把几何体切成 cluster",tags:["UE5","图形"],tm:"11-04 22:18",ai:1,body:"先按屏幕空间误差做 cluster 划分，再对每个 cluster 简化，最后合并 LOD。"},
+{id:"n5",t:"study",x:6,y:270,b:"Principled BSDF 各通道含义与常见误用",s:"Metallic / Roughness / IOR 三个通道最容易配错",tags:["Blender","着色"],tm:"11-03 15:30",body:"常见误用：把 Metallic 当 0/1 之外的值用；Roughness 贴图没接法线。"},
+{id:"n6",t:"study",x:6,y:336,b:"色彩管理：ACES vs AgX 的取舍",s:"ACES 保留高光色相更激进，AgX 更保守但更正确",tags:["色彩","管线"],tm:"11-02 20:44"},
+{id:"n7",t:"material",x:198,y:6,b:"leibox.pantoria.cn/docs",s:"玻璃拟态交互合集，含源码与许可",tags:["交互"],tm:"11-05 18:02"},
+{id:"n8",t:"material",x:198,y:72,b:"角色设计短片：Acne Studios",s:"拆解了三种材质的分层与过渡",tags:["参考"],tm:"11-04 12:20"},
+{id:"n9",t:"material",x:198,y:138,b:"Procreate 笔刷参数速查",s:"常用笔刷的间距/流量/压感对照表",tags:["工具"],tm:"11-01 09:15"},
+{id:"n10",t:"daily",x:198,y:204,b:"周三下午和 A 工作室确认报价",s:"核对报价单第二页",tags:["工作"],tm:"11-05 12:30"},
+{id:"n11",t:"daily",x:198,y:270,b:"楼下咖啡店换了新烘豆机",s:"浅烘豆子，磨好第二天更干净",tags:["日常"],tm:"11-04 08:05"},
+{id:"n12",t:"daily",x:198,y:336,b:"把旧显卡的线材理一下",s:"顺便换掉发黄的两根",tags:["日常"],tm:"11-03 21:11"}
+];
+const STATES={};
+function newState(v){return{view:v||"canvas",zoom:1,items:SEED.map(function(x){return Object.assign({},x)}),sel:"n1",sheet:null,toast:null,query:""};}
+document.querySelectorAll(".app").forEach(function(el){STATES[el.dataset.idx]=newState(el.dataset.view);});
+const esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});};
+function cardHtml(n,sel,scale){
+  var T=TYPE[n.t];
+  return '<div class="ccard'+(n.id===sel?" on":"")+'" data-act="open" data-id="'+n.id+'" style="left:'+n.x+'px;top:'+n.y+'px">'+
+    '<div class="tt">'+esc(n.b)+'</div>'+
+    '<div class="mm"><span class="dt" style="background:'+T.c+'"></span>'+esc(T.l)+' · '+esc(n.tm)+'</div>'+
+  '</div>';
+}
+function clusterHtml(st,types,scale){
+  var h="";
+  types.forEach(function(t){
+    var g=st.items.filter(function(n){return n.t===t;});
+    if(!g.length) return;
+    var minx=Math.min.apply(null,g.map(function(n){return n.x;}));
+    var miny=Math.min.apply(null,g.map(function(n){return n.y;}));
+    var maxx=Math.max.apply(null,g.map(function(n){return n.x;}));
+    var maxy=Math.max.apply(null,g.map(function(n){return n.y;}));
+    h+='<div class="cluster" style="left:'+minx+'px;top:'+(miny-22)+'px;width:'+(maxx-minx+172)+'px">'+
+       '<div class="cluster__lbl">'+TYPE[t].l+' · '+g.length+'</div></div>';
+    g.forEach(function(n){h+=cardHtml(n,st.sel,scale);});
+  });
+  return h;
+}
+function minimapHtml(st){
+  var h='<div class="minimap"><span class="me"></span>';
+  st.items.forEach(function(n){
+    h+='<span class="v'+(n.id===st.sel?" on":"")+'" style="left:'+(4+n.x*0.24)+'px;top:'+(4+n.y*0.19)+'px;width:9px;height:5px;background:'+(n.id===st.sel?"":TYPE[n.t].c)+'"></span>';
+  });
+  h+='</div>';
+  return h;
+}
+function panelHtml(n){
+  var h='<div class="panel"><span class="grip"></span><h4>'+esc(n.b)+'</h4><div class="mt">'+esc(TYPE[n.t].l)+' · '+esc(ST[n.st].l)+' · '+esc(n.tm)+'</div>';
+  h+='<div class="prow"><b>截止</b><span class="v"><u data-act="sheet" data-k="due">'+(n.due?esc(n.due):"未设置")+'</u></span></div>';
+  h+='<div class="prow"><b>标签</b><span class="v">'+((n.tags&&n.tags.length)?n.tags.map(function(x){return "#"+esc(x);}).join(" "):"—")+'</span></div>';
+  h+='<div class="prow"><b>次数</b><span class="v">3</span></div>';
+  if(n.s) h+='<div class="pai"><em>AI 生成 · 未确认</em>'+esc(n.s)+'</div>';
+  if(n.body) h+='<div class="pai" style="border-style:solid;color:#4A524E">'+esc(n.body)+'</div>';
+  h+='<div class="pstate">'+["inbox","open","done"].map(function(s){
+      return '<button data-act="state" data-s="'+s+'" class="'+(n.st===s?"on":"")+'">'+ST[s].l+'</button>';
+    }).join("")+'</div></div>';
+  return h;
+}
+function toolsHtml(st){
+  return '<div class="tools">'+
+    '<span class="cnt l">'+st.items.length+' 张</span>'+
+    '<button data-act="zoomout">－</button>'+
+    '<button data-act="zoomin">＋</button>'+
+    '<button data-act="zoomreset" title="重置">◎</button>'+
+    '<button data-act="switchview" class="'+(st.view==="list"?"on":"")+'" title="列表 / 画布">▤</button>'+
+    '<button data-act="cap" title="记一条">＋</button>'+
+    '<span class="cnt r">'+Math.round(st.zoom*100)+'%</span>'+
+  '</div>';
+}
+function viewCanvas(st){
+  var h=toolsHtml(st);
+  h+='<div class="canvas" style="transform:scale('+st.zoom+');transform-origin:center center">'+
+     clusterHtml(st,["todo","study","material","daily"],st.zoom)+'</div>';
+  h+=minimapHtml(st);
+  h+='<div class="hint">点卡片打开编辑面板 · 拖动画布平移</div>';
+  var sel=st.items.filter(function(x){return x.id===st.sel;})[0]||st.items[0];
+  h+=panelHtml(sel);
+  if(st.sheet==="due"){
+    h+='<div class="sheet" data-act="sheet-close"><div class="sheet__in"><h4>截止日期</h4><div class="chips">'+
+      [["今天","2026-11-06"],["明天","2026-11-07"],["下周","2026-11-13"],["清除",""]].map(function(p){
+        return '<div class="chip'+(sel.due===p[1]?" on":"")+'" data-act="due" data-v="'+p[1]+'">'+p[0]+'</div>';
+      }).join("")+'</div></div></div>';
+  }
+  return h;
+}
+function viewFocus(st){
+  var h=toolsHtml(st);
+  h+='<div class="canvas" style="transform:scale(1.45) translate(-172px,0);transform-origin:top left">'+
+     clusterHtml(st,["material"],1.45)+'</div>';
+  h+='<div class="hint">缩放 145% · 聚焦「素材」簇 · 同一份数据换一个观察尺度</div>';
+  return h;
+}
+function viewEdit(st){
+  var h=toolsHtml(st);
+  h+='<div class="canvas">'+clusterHtml(st,["todo"],1)+'</div>';
+  var sel=st.items.filter(function(x){return x.id===st.sel;})[0]||st.items[0];
+  h+=panelHtml(sel);
+  h+='<div class="hint">浮层编辑：属性 / AI 属性 / 三态流转，不跳页</div>';
+  if(st.sheet==="due"){
+    h+='<div class="sheet" data-act="sheet-close"><div class="sheet__in"><h4>截止日期</h4><div class="chips">'+
+      [["今天","2026-11-06"],["明天","2026-11-07"],["下周","2026-11-13"],["清除",""]].map(function(p){
+        return '<div class="chip'+(sel.due===p[1]?" on":"")+'" data-act="due" data-v="'+p[1]+'">'+p[0]+'</div>';
+      }).join("")+'</div></div></div>';
+  }
+  return h;
+}
+function viewList(st){
+  var q=st.query.trim().toLowerCase();
+  var list=st.items.filter(function(n){return !q||(n.b+" "+(n.s||"")).toLowerCase().indexOf(q)>=0;});
+  var h=toolsHtml(st);
+  h+='<div class="listview">';
+  h+='<div class="lv" data-act="qfocus"><span class="dt" style="background:#2C4769"></span><span class="tx" style="color:#93A6BE">搜索正文 / 标题 / 标签 / 类型</span></div>';
+  list.forEach(function(n){
+    h+='<div class="lv" data-act="open" data-id="'+n.id+'"><span class="dt" style="background:'+TYPE[n.t].c+'"></span>'+
+       '<span class="tx">'+esc(n.b)+'</span><span class="tm">'+esc(n.tm)+'</span></div>';
+  });
+  if(!list.length) h+='<div class="empty"><b>没有匹配的条目</b>换个词试试</div>';
+  h+='</div>';
+  h+='<div class="hint">列表视图 · D33 要求：列表永久可达</div>';
+  return h;
+}
+function viewSheet(st){
+  var h=toolsHtml(st);
+  h+='<div class="canvas">'+clusterHtml(st,["todo"],1)+'</div>';
+  var sel=st.items.filter(function(x){return x.id===st.sel;})[0]||st.items[0];
+  h+='<div class="sheet" data-act="sheet-close"><div class="sheet__in"><h4>截止日期</h4><div class="chips">'+
+    [["今天","2026-11-06"],["明天","2026-11-07"],["下周","2026-11-13"],["清除",""]].map(function(p){
+      return '<div class="chip'+(sel.due===p[1]?" on":"")+'" data-act="due" data-v="'+p[1]+'">'+p[0]+'</div>';
+    }).join("")+'</div></div></div>';
+  return h;
+}
+function render(st){
+  var h;
+  if(st.view==="focus") h=viewFocus(st);
+  else if(st.view==="edit") h=viewEdit(st);
+  else if(st.view==="list") h=viewList(st);
+  else if(st.view==="sheet") h=viewSheet(st);
+  else h=viewCanvas(st);
+  if(st.toast) h+='<div class="msg">'+esc(st.toast)+'</div>';
+  return h;
+}
+function paint(){
+  document.querySelectorAll(".app").forEach(function(el){el.innerHTML=render(STATES[el.dataset.idx]);});
+}
+var MSG_T=null;
+function msg(st,m){st.toast=m;paint();clearTimeout(MSG_T);MSG_T=setTimeout(function(){st.toast=null;paint();},2200);}
+document.addEventListener("click",function(e){
+  var el=e.target.closest("[data-act]");
+  if(!el) return;
+  var app=el.closest(".app"); if(!app) return;
+  var st=STATES[app.dataset.idx];
+  var act=el.dataset.act;
+  if(act==="open"){ st.sel=el.dataset.id; if(st.view==="list") st.view="edit"; }
+  else if(act==="zoomin"){ st.zoom=Math.min(2,st.zoom+0.2); }
+  else if(act==="zoomout"){ st.zoom=Math.max(0.5,st.zoom-0.2); }
+  else if(act==="zoomreset"){ st.zoom=1; }
+  else if(act==="switchview"){ st.view=st.view==="list"?"canvas":"list"; }
+  else if(act==="state"){ var n=st.items.filter(function(x){return x.id===st.sel;})[0]; if(n){n.st=el.dataset.s; msg(st,"已标记为"+ST[n.st].l);} }
+  else if(act==="sheet"){ st.sheet=el.dataset.k; }
+  else if(act==="sheet-close"){ if(e.target.closest(".sheet__in"))return; st.sheet=null; }
+  else if(act==="due"){ e.stopPropagation(); var n2=st.items.filter(function(x){return x.id===st.sel;})[0]; if(n2)n2.due=el.dataset.v; st.sheet=null; msg(st,"截止日期已更新"); }
+  else if(act==="cap"){ msg(st,"捕获：只有输入框 + 保存，零决策"); }
+  paint();
+});
+paint();
+</script>
+</body>
+</html>

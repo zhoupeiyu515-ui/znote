@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Z-Note · 方向三 · 瀑布流与底部导航</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:#FFFFFF;color:#1A1A1A;-webkit-font-smoothing:antialiased}
+.board{padding:48px 48px 88px;max-width:1900px;margin:0 auto}
+.head{display:flex;align-items:flex-end;justify-content:space-between;gap:48px;border-bottom:1px solid #E5E5E7;padding-bottom:22px;margin-bottom:48px}
+.head__t{font-size:42px;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.head__t small{display:block;font-size:14px;font-weight:400;letter-spacing:.04em;color:#6E6E73;margin-top:12px}
+.head__r{font-size:14px;color:#5F5F63;line-height:1.9;max-width:340px;text-align:right}
+.head__r b{color:#1A1A1A;font-weight:600}
+.stage{display:flex;gap:56px;align-items:flex-start}
+.col{display:flex;flex-direction:column;gap:44px}
+.col--right{flex:1;display:grid;grid-template-columns:repeat(2,432px);gap:48px 44px;align-items:start}
+.phone{width:432px}
+.phone__frame{box-sizing:content-box;position:relative;width:412px;height:892px;padding:10px;background:#1a1a1a;border-radius:44px;box-shadow:0 0 0 2px #2a2a2a,0 20px 60px rgba(0,0,0,.3)}
+.phone__screen{position:relative;width:412px;height:892px;border-radius:36px;overflow:hidden;background:#F5F5F7}
+.phone--hero{width:540px}
+.phone--hero .phone__frame{transform:scale(1.25);transform-origin:top left}
+.sbar{position:absolute;top:0;left:0;right:0;height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 24px;font-size:14px;font-weight:500;color:#1A1A1A;z-index:20;pointer-events:none}
+.sbar i{display:inline-block;font-style:normal}
+.sbar .sg{display:flex;align-items:center;gap:6px}
+.batt{width:22px;height:10px;border:1.5px solid currentColor;border-radius:2px;position:relative;padding:1px}
+.batt u{position:absolute;left:1px;top:1px;bottom:1px;background:currentColor;border-radius:1px}
+.punch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:14px;height:14px;background:#000;border-radius:50%;z-index:30}
+.navbar{position:absolute;bottom:0;left:0;right:0;height:24px;display:flex;align-items:center;justify-content:center;z-index:10}
+.navbar i{display:block;width:100px;height:4px;border-radius:999px;background:rgba(0,0,0,.32)}
+.app{position:absolute;top:32px;left:0;right:0;bottom:24px;overflow:hidden;background:#F5F5F7;display:flex;flex-direction:column;color:#1A1A1A}
+.chan{flex:none;display:flex;gap:18px;padding:10px 14px 0;overflow-x:auto;scrollbar-width:none}
+.chan::-webkit-scrollbar{display:none}
+.chan a{flex:none;font-size:13px;color:#6E6E73;padding-bottom:8px;cursor:pointer;user-select:none;position:relative}
+.chan a.on{color:#1A1A1A;font-weight:600}
+.chan a.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:#FF2442;border-radius:2px}
+.chan .sp{flex:1}
+.chan .srch{flex:none;width:18px;height:18px;border:1.5px solid #8E8E96;border-radius:50%;position:relative;cursor:pointer;align-self:flex-start;margin-top:1px}
+.chan .srch::after{content:"";position:absolute;right:-4px;bottom:-3px;width:6px;height:1.5px;background:#8E8E96;transform:rotate(45deg)}
+.grid{flex:1;overflow-y:auto;padding:10px 10px 16px;column-count:2;column-gap:8px}
+.card{break-inside:avoid;margin-bottom:8px;background:#fff;border-radius:10px;box-shadow:0 1px 3px rgba(0,0,0,.06);overflow:hidden;cursor:pointer}
+.card__tag{height:3px;background:#FF5A3C}
+.card__in{padding:10px 11px 11px}
+.card__in h3{font-size:15px;font-weight:500;line-height:1.42;letter-spacing:0}
+.card__in .lb{font-size:12px;color:#6E6E73;margin-top:7px;display:flex;align-items:center;gap:6px;font-variant-numeric:tabular-nums}
+.card__in .lb .dot{width:6px;height:6px;border-radius:50%;flex:none}
+.card__in .ai{font-size:14px;color:#6E6E73;margin-top:6px;line-height:1.5}
+.card__ph{margin:0 11px 11px;height:92px;border-radius:8px;background:linear-gradient(135deg,#D8DEE8,#B9C4D6);position:relative}
+.card__ph span{position:absolute;left:8px;bottom:6px;font-size:12px;color:#5C6577;background:rgba(255,255,255,.72);padding:2px 6px;border-radius:4px}
+.nav{flex:none;height:58px;background:#fff;border-top:1px solid #E5E5E7;display:grid;grid-template-columns:1fr 1fr 72px 1fr 1fr;align-items:center;position:relative}
+.nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;color:#6E6E73;font-size:12px;cursor:pointer;user-select:none;padding-top:4px}
+.nav a.on{color:#C8102E}
+.nav a i{font-style:normal;font-size:19px;line-height:1}
+.nav .fab{position:absolute;left:50%;top:-18px;transform:translateX(-50%);width:52px;height:52px;border-radius:50%;background:#FF2442;color:#fff;font-size:27px;line-height:52px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.14);cursor:pointer;font-weight:300}
+.detail{flex:1;overflow-y:auto;padding:0 16px}
+.detail h2{font-size:24px;font-weight:700;line-height:1.4;padding:18px 0 8px;letter-spacing:-.01em}
+.detail .mt{font-size:12px;color:#6E6E73;padding-bottom:16px;display:flex;gap:8px;align-items:center}
+.aiprop{border:1px dashed #D8D8DC;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+.aiprop .t{font-size:13px;color:#6E6E73;letter-spacing:.06em;margin-bottom:4px}
+.aiprop .c{font-size:14px;color:#6E6E73;line-height:1.55}
+.aiprop .acts{display:flex;gap:8px;margin-top:9px}
+.aiprop .acts span{font-size:12px;padding:5px 11px;border:1px solid #E0E0E4;border-radius:14px;color:#6E6E73;cursor:pointer}
+.aiprop .acts span.pri{background:#D9163A;color:#fff;border-color:#D9163A}
+.attr{display:flex;gap:12px;align-items:center;padding:11px 0;border-top:1px solid #E8E8EC;font-size:14px}
+.attr b{width:46px;flex:none;font-weight:400;font-size:13px;color:#6E6E73}
+.attr .v{flex:1;min-width:0}
+.attr .v u{text-decoration:none;border-bottom:1px solid #D0D0D6;cursor:pointer}
+.bd{font-size:15px;line-height:1.75;padding:14px 0;border-top:1px solid #E8E8EC;white-space:pre-wrap}
+.dstate{flex:none;display:flex;gap:8px;padding:10px 16px;background:#fff;border-top:1px solid #E5E5E7}
+.dstate button{flex:1;padding:11px 0;font-family:inherit;font-size:14px;background:#F5F5F7;border:none;border-radius:20px;cursor:pointer;color:#6E6E73}
+.dstate button.on{background:#D9163A;color:#fff;font-weight:600}
+.caplay{position:absolute;inset:0;background:#fff;z-index:50;display:flex;flex-direction:column}
+.caplay textarea{flex:1;border:none;outline:none;font-family:inherit;font-size:17px;line-height:1.6;padding:18px 16px;resize:none}
+.caplay__bar{flex:none;padding:12px 16px;border-top:1px solid #E5E5E7;display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#6E6E73}
+.caplay__bar b{color:#D9163A;font-weight:600;cursor:pointer}
+.sumbar{flex:none;display:flex;gap:30px;padding:11px 14px;background:#fff;border-bottom:1px solid #E5E5E7}
+.sumbar b{display:block;font-size:19px;font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.sumbar span{display:block;font-size:12px;color:#6E6E73;margin-top:4px}
+.tl{flex:1;overflow-y:auto;padding:8px 14px 16px}
+.tl__d{font-size:12px;color:#6E6E73;padding:12px 0 6px}
+.tl__r{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #E8E8EC;cursor:pointer}
+.tl__b{width:3px;border-radius:2px;flex:none}
+.tl__x{font-size:15px;line-height:1.45}
+.tl__m{display:block;font-size:12px;color:#6E6E73;margin-top:4px}
+.catrow{display:flex;gap:8px;padding:10px 12px;overflow-x:auto;scrollbar-width:none}
+.catrow::-webkit-scrollbar{display:none}
+.catrow a{flex:none;display:flex;flex-direction:column;gap:6px;align-items:center;min-width:60px;cursor:pointer;user-select:none}
+.catrow a span{font-size:12px;color:#6E6E73}
+.catrow a.on span{color:#1A1A1A;font-weight:600}
+.catrow a i{width:38px;height:38px;border-radius:50%;display:block}
+.sheet{position:absolute;inset:0;background:rgba(0,0,0,.4);z-index:40;display:flex;align-items:flex-end}
+.sheet__in{width:100%;background:#fff;border-radius:16px 16px 0 0;padding:16px 16px 24px}
+.sheet__in h4{font-size:14px;font-weight:600;margin-bottom:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:8px 14px;border-radius:18px;background:#F0F0F3;font-size:14px;cursor:pointer;user-select:none}
+.chip.on{background:#D9163A;color:#fff}
+.msg{position:absolute;left:14px;right:14px;bottom:72px;background:#1A1A1A;color:#fff;font-size:13px;padding:11px 14px;border-radius:10px;z-index:60;line-height:1.5}
+.empty{padding:64px 24px;text-align:center;color:#6E6E73;font-size:14px;line-height:1.9}
+.empty b{display:block;color:#1A1A1A;font-size:16px;font-weight:600;margin-bottom:8px}
+.cap{font-size:14px;color:#5F5F63;margin-top:14px;line-height:1.7}
+.cap b{color:#1A1A1A;font-weight:600}
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="head">
+    <div class="head__t">Z-Note · 收集箱是信息流<small>双列瀑布流 · 底部一级导航 · 同一份数据，不同排布</small></div>
+    <div class="head__r">Z-Note 的收集箱内容<b>长度极不均匀</b> —— 一句随手记 vs 一段学习笔记。<br>双列瀑布流的全部价值就是<b>「不假装每条一样长」</b>。<br>底部导航一次补上了 25 屏规格里缺的一级导航。</div>
+  </div>
+  <div class="stage">
+    <div class="col">
+      <div>
+        <div class="phone phone--hero" data-idx="0">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="0" data-view="inbox"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>收集箱 · 双列瀑布流</b> —— 顶部频道标签切换类型，底部导航切换排布。点卡片进详情。</div>
+      </div>
+    </div>
+    <div class="col col--right">
+      <div>
+        <div class="phone" data-idx="1">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="1" data-view="today"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>今日 tab</b> —— 轻量汇总条（到期 3 · 复习 1）压顶，今日项带红点置顶。</div>
+      </div>
+      <div>
+        <div class="phone" data-idx="2">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="2" data-view="timeline"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>时间线 tab</b> —— 同一个底部导航，换成<b>单列</b>按日分组。同一份数据，不同排布。</div>
+      </div>
+      <div style="margin-top:56px">
+        <div class="phone" data-idx="3">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="3" data-view="category"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>分类 tab</b> —— 类型是横向入口（色块 + 计数），点进去是该类型的卡片流。</div>
+      </div>
+      <div>
+        <div class="phone" data-idx="4">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="4" data-view="detail"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>条目详情</b> —— AI 属性虚线框 + 「转正 / 忽略」，底部三态流转。</div>
+      </div>
+      <div>
+        <div class="phone" data-idx="5">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="5" data-view="capture"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="cap"><b>捕获页</b> —— 点底部中间的 + 号进入。屏幕上只有输入框 + 保存。</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+const TYPE={todo:{l:"待办",c:"#FF5A3C"},study:{l:"学习",c:"#3B82F6"},material:{l:"素材",c:"#A855F7"},daily:{l:"日常",c:"#10B981"}};
+const ST={inbox:{l:"收集箱",c:"#8E8E96"},open:{l:"进行中",c:"#FF5A3C"},done:{l:"完成",c:"#2E6B4F"}};
+const CHANS=["收集箱","待办","学习","素材","日常","全部"];
+const SEED=[
+{id:"n1",t:"todo",b:"下周一 14:00 交渲染测试报告",s:"周五前要交第一版渲染测试报告",due:"2026-11-09",st:"open",tags:["工作","渲染"],tm:"11-05 21:40",ai:1},
+{id:"n2",t:"todo",b:"周五前还《渲染农场》",s:"下周三前还书",due:"2026-11-06",st:"inbox",tags:["个人"],tm:"11-05 19:12"},
+{id:"n3",t:"todo",b:"给 TD 组同步 UE5 Nanite 排查结论",s:"把排查结论整理成文档同步给 TD 组",due:"2026-11-12",st:"open",tags:["工作","UE5"],tm:"11-04 23:05"},
+{id:"n4",t:"study",st:"inbox",b:"Nanite 的 Virtualized Geometry 原理",s:"分簇 → 简化 → 合并三阶段，把几何体切成 cluster",tags:["UE5","图形"],tm:"11-04 22:18",ai:1,body:"先按屏幕空间误差做 cluster 划分，再对每个 cluster 简化，最后合并 LOD。关键在于简化误差在合并后依然可控。"},
+{id:"n5",t:"study",st:"inbox",b:"Principled BSDF 各通道含义与常见误用",s:"Metallic / Roughness / IOR 三个通道最容易配错",tags:["Blender","着色"],tm:"11-03 15:30",body:"常见误用：把 Metallic 当 0/1 之外的值用；Roughness 贴图没接法线；IOR 保持 1.45 但基底是金属。"},
+{id:"n6",t:"study",st:"inbox",b:"色彩管理：ACES vs AgX 的取舍",s:"ACES 保留高光色相更激进，AgX 更保守但更正确",tags:["色彩","管线"],tm:"11-02 20:44"},
+{id:"n7",t:"material",st:"inbox",b:"leibox.pantoria.cn/docs —— 玻璃拟态交互合集",s:"一套可运行的玻璃/流体/粒子交互归档，含源码与许可",tags:["交互","参考"],tm:"11-05 18:02",ph:1},
+{id:"n8",t:"material",st:"inbox",b:"角色设计短片：Acne Studios 的材质分层思路",s:"短片里拆解了三种材质的分层与过渡",tags:["参考","角色"],tm:"11-04 12:20",ph:1},
+{id:"n9",t:"material",st:"inbox",b:"Procreate 笔刷参数速查",s:"常用笔刷的间距/流量/压感参数对照表",tags:["工具","绘画"],tm:"11-01 09:15"},
+{id:"n10",t:"daily",st:"inbox",b:"周三下午和 A 工作室确认外包报价",s:"约周三下午两点，核对报价单第二页",tags:["工作","外包"],tm:"11-05 12:30"},
+{id:"n11",t:"daily",st:"inbox",b:"楼下咖啡店换了新的烘豆机（浅烘）",s:"浅烘豆子，磨好第二天风味更干净",tags:["日常"],tm:"11-04 08:05"},
+{id:"n12",t:"daily",st:"inbox",b:"周五前把旧显卡的线材理一下",s:"机箱后面理线，顺便换掉发黄的两根",tags:["日常"],tm:"11-03 21:11"}
+];
+const STATES={};
+function newState(v){return{view:v||"inbox",chan:"收集箱",items:SEED.map(function(x){return Object.assign({},x)}),sel:"n1",sheet:null,toast:null,draft:"",cat:""};}
+document.querySelectorAll(".app").forEach(function(el){STATES[el.dataset.idx]=newState(el.dataset.view);});
+const esc=function(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});};
+function chanFilter(st){
+  var list=st.items;
+  if(st.chan==="收集箱") list=list.filter(function(n){return n.st!=="done";});
+  else if(st.chan==="全部") list=list.slice();
+  else if(TYPE[st.chan]) list=list.filter(function(n){return n.t===st.chan;});
+  return list;
+}
+function cardHtml(n){
+  var T=TYPE[n.t];
+  return '<div class="card" data-act="open" data-id="'+n.id+'">'+
+    '<div class="card__tag" style="background:'+T.c+'"></div>'+
+    '<div class="card__in"><h3>'+esc(n.b)+'</h3>'+
+    (n.ai?'<div class="ai">'+esc(n.s)+'</div>':"")+
+    '<div class="lb"><span class="dot" style="background:'+ST[n.st].c+'"></span>'+esc(T.l)+' · '+esc(n.tm)+(n.due?" · 到期 "+esc(n.due.slice(5)):"")+'</div>'+
+    '</div>'+
+    (n.ph?'<div class="card__ph"><span>图片附件 4:3</span></div>':"")+
+  '</div>';
+}
+function chanBar(st){
+  return '<div class="chan">'+CHANS.map(function(c){
+      return '<a data-act="chan" data-c="'+c+'" class="'+(st.chan===c?"on":"")+'">'+c+'</a>';
+    }).join("")+'<span class="sp"></span><span class="srch" data-act="search"></span></div>';
+}
+function navBar(st){
+  var tabs=[["inbox","收集箱","▤"],["today","今日","◉"],["timeline","时间线","☰"],["category","分类","◧"]];
+  return '<div class="nav">'+tabs.map(function(t){
+      return '<a data-act="nav" data-v="'+t[0]+'" class="'+(st.view===t[0]?"on":"")+'"><i>'+t[2]+'</i>'+t[1]+'</a>';
+    }).join("")+'<div class="fab" data-act="cap">＋</div></div>';
+}
+function viewInbox(st){
+  var list=chanFilter(st);
+  var h=chanBar(st);
+  h+='<div class="grid">';
+  h+=list.length?list.map(cardHtml).join(""):'<div class="empty" style="column-span:all"><b>这里还没有内容</b>从任意 App 分享一段文字过来</div>';
+  h+='</div>'+navBar(st);
+  return h;
+}
+function viewToday(st){
+  var due=st.items.filter(function(n){return n.due&&n.st!=="done";});
+  var inbox=st.items.filter(function(n){return n.st==="inbox";});
+  var h=chanBar(st);
+  h+='<div class="sumbar"><div><b>'+due.length+'</b><span>到期</span></div><div><b>1</b><span>复习</span></div><div><b>'+inbox.length+'</b><span>待整理</span></div></div>';
+  h+='<div class="grid">';
+  h+=due.map(cardHtml).join("")+inbox.map(cardHtml).join("");
+  h+='</div>'+navBar(st);
+  return h;
+}
+function viewTimeline(st){
+  var list=st.items.slice().sort(function(a,b){return a.tm<b.tm?1:a.tm>b.tm?-1:0;});
+  var h=chanBar(st);
+  h+='<div class="tl">';
+  var last=null;
+  list.forEach(function(n){
+    var day=n.tm.slice(0,5);
+    if(day!==last){ h+='<div class="tl__d">'+esc(day.replace("-"," 月 ")+" 日")+'</div>'; last=day; }
+    h+='<div class="tl__r" data-act="open" data-id="'+n.id+'"><span class="tl__b" style="background:'+TYPE[n.t].c+'"></span>'+
+       '<span class="tl__x">'+esc(n.b)+'<span class="tl__m">'+esc(TYPE[n.t].l)+' · '+esc(n.tm)+'</span></span></div>';
+  });
+  h+='</div>'+navBar(st);
+  return h;
+}
+function viewCategory(st){
+  var c={todo:0,study:0,material:0,daily:0};
+  st.items.forEach(function(n){c[n.t]++;});
+  var h=chanBar(st);
+  h+='<div class="catrow">'+Object.keys(TYPE).map(function(t){
+      return '<a data-act="cat" data-t="'+t+'" class="'+(st.cat===t?"on":"")+'"><i style="background:'+TYPE[t].c+'"></i><span>'+TYPE[t].l+' '+c[t]+'</span></a>';
+    }).join("")+'</div>';
+  var list=st.cat?st.items.filter(function(n){return n.t===st.cat;}):[];
+  h+='<div class="grid">';
+  h+=list.length?list.map(cardHtml).join(""):'<div class="empty" style="column-span:all"><b>'+(st.cat?TYPE[st.cat].l+"还没有内容":"选一个类型看看")+'</b>类型即数据 —— 改类型不用发版</div>';
+  h+='</div>'+navBar(st);
+  return h;
+}
+function viewDetail(st){
+  var n=st.items.filter(function(x){return x.id===st.sel;})[0]||st.items[0];
+  var h='<div class="detail">';
+  h+='<h2>'+esc(n.b)+'</h2>';
+  h+='<div class="mt"><span class="dot" style="background:'+ST[n.st].c+'"></span>'+esc(TYPE[n.t].l)+' · '+esc(ST[n.st].l)+' · '+esc(n.tm)+'</div>';
+  if(n.s){
+    h+='<div class="aiprop"><div class="t">AI 生成 · 未确认</div><div class="c">'+esc(n.s)+'</div>'+
+       '<div class="acts"><span class="pri" data-act="promote">转正</span><span data-act="ignore">忽略</span></div></div>';
+  }
+  h+='<div class="attr"><b>截止</b><span class="v"><u data-act="sheet" data-k="due">'+(n.due?esc(n.due):"未设置")+'</u></span></div>';
+  h+='<div class="attr"><b>标签</b><span class="v">'+((n.tags&&n.tags.length)?n.tags:["—"]).map(function(x){return '#'+esc(x);}).join(" ")+'</span></div>';
+  h+='<div class="attr"><b>次数</b><span class="v">3</span></div>';
+  h+='<div class="bd">'+(n.body?esc(n.body):'（这条还没有正文）')+'</div>';
+  h+='</div>';
+  h+='<div class="dstate">'+["inbox","open","done"].map(function(s){
+      return '<button data-act="state" data-s="'+s+'" class="'+(n.st===s?"on":"")+'">'+ST[s].l+'</button>';
+    }).join("")+'</div>';
+  if(st.sheet==="due"){
+    h+='<div class="sheet" data-act="sheet-close"><div class="sheet__in"><h4>截止日期</h4><div class="chips">'+
+      [["今天","2026-11-06"],["明天","2026-11-07"],["下周","2026-11-13"],["清除",""]].map(function(p){
+        return '<div class="chip'+(n.due===p[1]?" on":"")+'" data-act="due" data-v="'+p[1]+'">'+p[0]+'</div>';
+      }).join("")+'</div></div></div>';
+  }
+  return h;
+}
+function viewCapture(st){
+  return '<div class="caplay"><textarea data-act="draft" placeholder="记一条…">'+esc(st.draft)+'</textarea>'+
+    '<div class="caplay__bar"><span data-act="cap-close">取消</span><b data-act="cap-save">保存</b></div></div>';
+}
+function render(st){
+  var h;
+  if(st.view==="today") h=viewToday(st);
+  else if(st.view==="timeline") h=viewTimeline(st);
+  else if(st.view==="category") h=viewCategory(st);
+  else if(st.view==="detail") h=viewDetail(st);
+  else if(st.view==="capture") h=viewCapture(st);
+  else h=viewInbox(st);
+  if(st.toast) h+='<div class="msg">'+esc(st.toast)+'</div>';
+  return h;
+}
+function paint(){
+  document.querySelectorAll(".app").forEach(function(el){
+    var st=STATES[el.dataset.idx];
+    var d=el.querySelector('textarea[data-act="draft"]');
+    if(d) d.value=st.draft;
+    el.innerHTML=render(st);
+  });
+}
+var MSG_T=null;
+function msg(st,m){st.toast=m;paint();clearTimeout(MSG_T);MSG_T=setTimeout(function(){st.toast=null;paint();},2200);}
+document.addEventListener("click",function(e){
+  var el=e.target.closest("[data-act]");
+  if(!el) return;
+  var app=el.closest(".app"); if(!app) return;
+  var st=STATES[app.dataset.idx];
+  var act=el.dataset.act;
+  if(act==="nav"){ st.view=el.dataset.v; }
+  else if(act==="chan"){ st.chan=el.dataset.c; if(st.view!=="inbox"&&st.view!=="today") st.view="inbox"; }
+  else if(act==="cat"){ st.cat=st.cat===el.dataset.t?"":el.dataset.t; }
+  else if(act==="open"){ st.sel=el.dataset.id; st.view="detail"; }
+  else if(act==="state"){ var n=st.items.filter(function(x){return x.id===st.sel;})[0]; if(n){n.st=el.dataset.s; msg(st,"已标记为"+ST[n.st].l);} }
+  else if(act==="promote"){ msg(st,"AI 属性已转正 → 写入属性"); }
+  else if(act==="ignore"){ msg(st,"已忽略这条 AI 属性"); }
+  else if(act==="sheet"){ st.sheet=el.dataset.k; }
+  else if(act==="sheet-close"){ if(e.target.closest(".sheet__in"))return; st.sheet=null; }
+  else if(act==="due"){ e.stopPropagation(); var n2=st.items.filter(function(x){return x.id===st.sel;})[0]; if(n2) n2.due=el.dataset.v; st.sheet=null; msg(st,"截止日期已更新"); }
+  else if(act==="cap"){ st.view="capture"; st.draft=""; }
+  else if(act==="cap-close"){ st.view="inbox"; }
+  else if(act==="cap-save"){
+    var ta=app.querySelector("textarea"); var v=(ta&&ta.value||"").trim();
+    if(!v){ msg(st,"先写点什么再保存"); return; }
+    st.items.unshift({id:"x"+Date.now(),t:"todo",b:v,s:"",st:"inbox",tags:[],tm:"刚刚",due:null});
+    st.draft=""; st.view="inbox"; msg(st,"已记一条 · 收集箱");
+  }
+  else if(act==="search"){ st.view="detail"; st.sel=st.items[0].id; msg(st,"搜索入口：全文检索正文 / 标题 / 标签 / 类型名"); }
+  paint();
+});
+document.addEventListener("input",function(e){
+  var el=e.target.closest("[data-act]");
+  if(!el) return;
+  var app=el.closest(".app"); if(!app) return;
+  var st=STATES[app.dataset.idx];
+  if(el.dataset.act==="draft") st.draft=el.value;
+});
+paint();
+</script>
+</body>
+</html>

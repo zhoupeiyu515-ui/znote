@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Z-Note · 方案 C · 固定色板 + 自建组件 + 自建排版</title>
+<style>
+/* =====================================================================
+   Z-Note · 方案 C 落地稿
+   固定品牌色板（放弃 Material You 动态取色） + 自建组件 + 自建字阶
+   所有材质在 Compose 里都有对应实现，不含逐像素折射
+   ===================================================================== */
+:root{
+  /* ---- 品牌色板（固定） ---- */
+  --brand-amber:#E8B87A;      /* 强调 · 到期 / 关键数据 */
+  --brand-cyan:#7FD7E8;       /* 次强调 · 选中 / 链接 */
+  --brand-green:#9CD5AE;      /* 完成（D30.4：固定，不随主题） */
+  --brand-danger:#E0705A;     /* 危险 · 删除确认 */
+  --type-cjk:#B9C6D2;         /* 类型色 · 素材 */
+  --type-note:#C7A98C;        /* 类型色 · 学习 */
+  /* ---- 表面 ---- */
+  --surface-base:#07070A;
+  --surface-raise:rgba(255,255,255,.06);
+  --surface-raise-2:rgba(255,255,255,.085);
+  --glass-line:rgba(255,255,255,.14);
+  --hair:rgba(255,255,255,.09);
+  --hair-2:rgba(255,255,255,.16);
+  /* ---- 文字 ---- */
+  --text-1:#F2F2F4;
+  --text-2:rgba(255,255,255,.66);
+  --text-3:rgba(255,255,255,.52);
+  /* ---- 字阶（自建，不用 M3 type scale） ---- */
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","SimSun",Georgia,serif;
+  --sans:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+  --mono:"Consolas","SF Mono","Courier New",monospace;
+  /* ---- 间距（4 的倍数，沿用项目 Space token） ---- */
+  --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:24px;--sp-6:32px;
+  --noise:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)'/%3E%3C/svg%3E");
+  --pill-bg:#20232E;
+  --pill-line:rgba(255,255,255,.22);
+  --pill-shadow:rgba(0,0,0,.55);
+  --pill-socket:#14171F;
+  --fab-bg:linear-gradient(180deg,#F0C78E,#E0A765);
+  --fab-line:rgba(120,80,20,.30);
+  --fab-ink:#201A10;
+  --fab-shadow:0 12px 26px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.40),0 0 0 1px rgba(0,0,0,.25);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--sans);background:var(--surface-base);color:var(--text-1);-webkit-font-smoothing:antialiased}
+
+/* ================= 展板 ================= */
+.board{max-width:1680px;min-width:1620px;margin:0 auto;padding:48px 40px 96px}
+.head{display:flex;gap:56px;align-items:flex-start;justify-content:space-between;
+  padding-bottom:30px;margin-bottom:40px;border-bottom:1px solid var(--hair-2)}
+.head__k{font-size:14px;letter-spacing:.22em;color:var(--text-3);text-transform:uppercase}
+.head__t{font-family:var(--serif);font-size:58px;font-weight:700;line-height:1;margin:16px 0 0}
+.head__s{font-size:15px;line-height:1.9;color:var(--text-2);margin-top:18px;max-width:660px}
+.head__s b{color:#fff;font-weight:600}
+.head__rule{width:64px;height:1px;background:var(--hair-2);margin:20px 0 0}
+
+/* 规范卡 */
+.spec{width:600px;flex:none;border-radius:20px;background:var(--surface-raise);border:1px solid var(--glass-line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 16px 40px rgba(0,0,0,.5);overflow:hidden}
+.spec__t{font-family:var(--serif);font-size:22px;font-weight:600;padding:22px 26px 0}
+.spec__s{font-size:14px;line-height:1.75;color:var(--text-2);padding:8px 26px 0}
+.sec{padding:20px 26px 4px;border-top:1px solid var(--hair);margin-top:18px}
+.sec:first-of-type{margin-top:18px}
+.sec__h{font-size:12px;letter-spacing:.20em;color:var(--text-3);text-transform:uppercase;margin-bottom:14px}
+.sw{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.sw div i{display:block;height:38px;border-radius:9px;border:1px solid rgba(255,255,255,.12)}
+.sw div b{display:block;font-size:12px;color:var(--text-2);margin-top:7px;font-weight:500}
+.sw div span{display:block;font-family:var(--mono);font-size:12px;color:var(--text-3);margin-top:2px}
+.type-row{display:flex;align-items:baseline;gap:14px;padding:9px 0;border-top:1px solid var(--hair)}
+.type-row:first-of-type{border-top:none}
+.type-row em{font-style:normal;width:96px;flex:none;font-family:var(--mono);font-size:12px;color:var(--text-3)}
+.type-row b{font-weight:400;color:var(--text-1)}
+.type-row span{margin-left:auto;font-size:12px;color:var(--text-3)}
+.comp{display:grid;grid-template-columns:repeat(2,1fr);gap:8px 16px}
+.comp div{font-size:13px;color:var(--text-2);display:flex;gap:9px;align-items:baseline}
+.comp div u{text-decoration:none;font-family:var(--mono);font-size:12px;color:var(--brand-cyan);flex:none}
+.spec__ft{padding:16px 26px 22px;font-size:14px;line-height:1.8;color:var(--text-2);border-top:1px solid var(--hair);margin-top:18px}
+.spec__ft b{color:var(--brand-amber);font-weight:600}
+.spec__ft code{font-family:var(--mono);font-size:14px;color:var(--brand-cyan)}
+
+/* ================= 展板构图 ================= */
+.stage{display:flex;gap:48px;align-items:flex-start}
+.col--left{width:600px;flex:none}
+.col--right{flex:1;display:grid;grid-template-columns:repeat(3,432px);gap:44px 40px;align-items:start}
+
+/* ================= 设备框（照搬 android_frame.jsx） ================= */
+.phone{width:432px}
+.phone--hero{width:540px;min-height:1140px}
+.phone__frame{box-sizing:content-box;position:relative;width:412px;height:892px;padding:10px;background:#191a1e;
+  border-radius:44px;box-shadow:0 0 0 2px #2a2b31,0 20px 60px rgba(0,0,0,.45)}
+.phone--hero .phone__frame{transform:scale(1.25);transform-origin:top left}
+.phone__screen{position:relative;width:412px;height:892px;border-radius:36px;overflow:hidden;background:var(--surface-base)}
+.sbar{position:absolute;top:0;left:0;right:0;height:32px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 24px;font-size:14px;font-weight:500;color:var(--text-1);z-index:20;pointer-events:none}
+.sbar .sg{display:flex;align-items:center;gap:6px}
+.batt{width:22px;height:10px;border:1.5px solid currentColor;border-radius:2px;position:relative;padding:1px}
+.batt u{position:absolute;left:1px;top:1px;bottom:1px;background:currentColor;border-radius:1px}
+.punch{position:absolute;top:10px;left:50%;transform:translateX(-50%);width:14px;height:14px;background:#000;border-radius:50%;z-index:30}
+.navbar{position:absolute;bottom:0;left:0;right:0;height:24px;display:flex;align-items:center;justify-content:center;z-index:10}
+.navbar i{display:block;width:100px;height:4px;border-radius:999px;background:rgba(255,255,255,.34)}
+.caption{font-size:14px;line-height:1.8;color:var(--text-3);max-width:432px;margin-top:16px;padding-top:12px;border-top:1px solid var(--hair)}
+.caption b{color:#fff;font-weight:600;font-family:var(--serif);font-size:15px}
+/* ---- 胶囊标签 Chip ---- */
+.chips{display:flex;gap:8px;margin:14px 0 4px;overflow-x:auto;scrollbar-width:none}
+.chips::-webkit-scrollbar{display:none}
+.chip{flex:none;font-size:13px;padding:6px 14px;border-radius:999px;border:1px solid var(--hair);
+  background:rgba(255,255,255,.04);color:var(--text-2);cursor:pointer;user-select:none}
+.chip.on{border-color:rgba(127,215,232,.5);color:#CDEBF2;background:rgba(127,215,232,.13);font-weight:600}
+
+/* ================= 材质：玻璃面（Compose 可实现） ================= */
+.glass{position:relative;border-radius:20px;background:var(--surface-raise);border:1px solid var(--glass-line);
+  -webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.40),inset 0 -1px 0 rgba(255,255,255,.05),
+    inset 1px 1px 0 rgba(140,200,255,.22),inset -1px -1px 0 rgba(255,190,150,.18),
+    0 14px 30px rgba(0,0,0,.45);
+  overflow:hidden}
+.glass::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:.05;mix-blend-mode:overlay;
+  background-image:var(--noise);background-size:180px 180px}
+.glass--pill{border-radius:999px}
+.glass--flat{background:var(--surface-raise-2)}
+
+/* ================= 屏内 ================= */
+.app{position:absolute;top:32px;left:0;right:0;bottom:24px;overflow:hidden;background:var(--surface-base);color:var(--text-1)}
+/* 玻璃下方铺真实内容（模糊）—— 玻璃才有东西可"折" */
+.flow{position:absolute;inset:-26px;z-index:0;pointer-events:none;filter:blur(14px);opacity:.75}
+.flow__l{display:flex;align-items:baseline;gap:14px;margin:0 0 24px;white-space:nowrap}
+.flow__v{font-size:18px;color:rgba(255,255,255,.98)}
+.flow__d{font-size:12px;color:rgba(255,255,255,.98);margin-left:auto}
+.flow__b{height:1px;background:rgba(255,255,255,.30);margin:0 0 26px}
+.scroll{position:absolute;inset:0;z-index:2;overflow-y:auto;padding:0 16px 150px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+
+/* ---- 刊头 Masthead ---- */
+.mast{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;
+  padding:20px 2px 14px;margin-bottom:16px;border-bottom:1px solid var(--hair)}
+.mast__k{font-size:12px;letter-spacing:.18em;color:var(--text-3);text-transform:uppercase}
+.mast__t{font-family:var(--serif);font-size:34px;font-weight:600;line-height:1.12;margin:10px 0 0;letter-spacing:.01em;color:#fff}
+.mast__s{font-size:14px;line-height:1.7;color:var(--text-2);margin-top:8px}
+.mast__n{font-family:var(--mono);font-size:12px;color:var(--text-3);letter-spacing:.08em;padding-top:4px;flex:none}
+
+/* ---- 玻璃搜索槽 SearchSlot ---- */
+.gsearch{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;
+  background:rgba(255,255,255,.05);border:1px solid var(--glass-line);
+  -webkit-backdrop-filter:blur(18px) saturate(170%);backdrop-filter:blur(18px) saturate(170%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.30);cursor:pointer}
+.gsearch input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-family:inherit;font-size:14px;color:var(--text-1)}
+.gsearch input::placeholder{color:var(--text-3)}
+.gsearch .hint{font-family:var(--mono);font-size:12px;color:var(--text-3);flex:none}
+.gsearch svg{width:17px;height:17px;flex:none;color:var(--text-2)}
+
+/* ---- 捕获窗 ---- */
+.win{padding:18px 20px 20px;margin-top:14px}
+.win__k{font-size:12px;letter-spacing:.20em;color:var(--brand-cyan);text-transform:uppercase}
+.win__t{font-family:var(--serif);font-size:26px;font-weight:600;margin:10px 0 14px;color:#fff}
+.win__row{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:12px;
+  background:rgba(0,0,0,.28);border:1px solid rgba(255,255,255,.10)}
+.win__row input{flex:1;min-width:0;border:none;outline:none;background:transparent;font-family:inherit;font-size:14.5px;color:var(--text-1)}
+.win__row input::placeholder{color:var(--text-3)}
+.win__act{display:flex;align-items:center;gap:12px;margin-top:14px}
+.win__hint{font-size:12.5px;color:var(--text-3);flex:1}
+.btn{border:none;border-radius:999px;padding:11px 26px;font-family:inherit;font-size:14.5px;font-weight:700;cursor:pointer;
+  background:linear-gradient(135deg,#F0C78E,#E0A765);color:#201A10;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+.btn:active{transform:scale(.98)}
+
+/* ---- 数据片 StatTile ---- */
+.stats{display:flex;gap:10px;margin-top:16px}
+.stat{flex:1;min-width:0;padding:13px 10px 12px;cursor:pointer;transition:transform .12s}
+.stat:active{transform:scale(.985)}
+.stat__k{font-size:12px;letter-spacing:.16em;color:var(--text-3);text-transform:uppercase}
+.stat__n{font-family:var(--mono);font-size:26px;line-height:1;margin:9px 0 3px;color:#fff}
+.stat__n--a{color:var(--brand-amber)}
+.stat__n--c{color:var(--brand-cyan)}
+.stat__n--g{color:var(--brand-green)}
+.stat__u{font-size:12px;color:var(--text-3)}
+
+/* ---- 区块标题 ---- */
+.sect{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:22px 2px 10px;
+  padding-bottom:8px;border-bottom:1px solid var(--hair)}
+.sect h2{font-family:var(--serif);font-size:19px;font-weight:600}
+.sect span{font-size:12.5px;color:var(--text-3);cursor:pointer}
+.sect i{font-family:var(--mono);font-style:normal;font-size:12px;color:var(--text-3);margin-right:9px}
+
+/* ---- 玻璃条 GlassStrip ---- */
+.strip{padding:13px 15px;margin-bottom:10px;cursor:pointer;transition:transform .12s}
+.strip:active{transform:scale(.99)}
+.strip__t{display:flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.14em;color:var(--text-3);text-transform:uppercase}
+.strip__t b{color:var(--brand-amber);font-weight:600}
+.strip__t em{font-style:normal;margin-left:auto;font-family:var(--mono);letter-spacing:.06em}
+.strip__h{font-size:15.5px;font-weight:600;line-height:1.45;margin:8px 0 0}
+.strip__f{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12px;color:var(--text-3)}
+.tag{padding:2px 8px;border-radius:6px;background:rgba(255,255,255,.07);color:var(--text-2)}
+.tag--due{background:rgba(232,184,122,.16);color:var(--brand-amber)}
+
+/* ---- 空态 ---- */
+.empty{text-align:center;padding:44px 20px;color:var(--text-3);font-size:14px;line-height:1.9}
+.empty b{display:block;font-size:15px;color:var(--text-2);margin-bottom:8px}
+
+/* ---- 底部导航 Dock：两侧浅凹 + 中央圆凸起，圆形捕获键坐在凸起上 ---- */
+/* 悬浮药丸 + 顶边被圆形按钮挖出凹口（凹口圆 = 按钮圆，完美咬合） */
+/* ---- 底部导航 Dock：悬浮药丸 + 顶边被圆形按钮挖出马鞍凹口 ----
+   几何照参考图：按钮圆心落在药丸顶边线上，凹口深度 = 按钮半径 */
+/* ---- 底部导航 Dock：悬浮药丸 + 顶边被圆形按钮挖出马鞍凹口 ----
+   几何照参考图：按钮圆心落在药丸顶边线上，凹口深度 = 按钮半径（26 = 26）
+   药丸必须「实心浮起」：半透明会让背后条目透上来，tab 标签直接糊掉 */
+/* ---- 底部导航 Dock：悬浮药丸 + 顶边被圆形按钮挖出马鞍凹口 ----
+   几何照参考图：按钮圆心落在药丸顶边线上；凹口半径 30 > 按钮半径 26 → 露出一圈窝边
+   轮廓用 SVG path 画（描边会顺着凹口弧线走），不用 mask —— mask 的切边是硬边 + 锯齿 */
+.dockwrap{position:absolute;left:35px;right:35px;bottom:16px;z-index:20;height:68px;pointer-events:none}
+.dock__svg{position:absolute;left:0;top:0;width:100%;height:68px;overflow:visible;
+  filter:drop-shadow(0 10px 24px var(--pill-shadow))}
+.dockfade{position:absolute;left:0;right:0;bottom:0;z-index:19;height:104px;pointer-events:none;
+  background:linear-gradient(to top,var(--fade-bg),var(--fade-0))}
+.dockwrap:before{content:"";position:absolute;left:50%;top:-30px;width:60px;height:60px;margin-left:-30px;
+  border-radius:50%;background:var(--pill-socket);z-index:0}
+.docktabs{position:absolute;inset:0;display:flex;align-items:center;padding:0 18px;pointer-events:none;z-index:1}
+.docktabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--text-3);font-size:12px;
+  cursor:pointer;user-select:none;pointer-events:auto}
+.docktabs a.on{color:var(--text-1)}
+.docktabs a svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;opacity:.75}
+.docktabs a.on svg{opacity:1;stroke-width:2.1}
+.dockgap{flex:none;width:52px}
+.fab{position:absolute;left:50%;top:-26px;width:52px;height:52px;margin-left:-26px;border-radius:50%;z-index:2;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;
+  background:var(--fab-bg);border:1px solid var(--fab-line);box-shadow:var(--fab-shadow)}
+.fab svg{width:25px;height:25px;fill:var(--fab-ink);stroke:none;fill-rule:evenodd}
+.fab:active{transform:scale(.96)}
+
+
+
+
+/* ---- 刊头铃铛（通知设置入口） ---- */
+.mast__k{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.mast__k b{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--text-3);letter-spacing:.06em}
+.mast__bell{position:relative;width:34px;height:34px;border-radius:11px;border:1px solid var(--hair);
+  background:rgba(255,255,255,.04);display:flex;align-items:center;justify-content:center;cursor:pointer;
+  color:var(--text-2);flex:none}
+.mast__bell svg{width:17px;height:17px}
+.mast__bell i{position:absolute;top:6px;right:6px;width:6px;height:6px;border-radius:50%;
+  background:var(--brand-amber);box-shadow:0 0 0 2px #0A0A0C}
+
+/* ---- 日历选择器 Calendar ---- */
+.cal{margin-bottom:14px}
+.cal__top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.cal__arrow{width:30px;height:30px;border-radius:10px;border:1px solid var(--hair);background:rgba(255,255,255,.04);
+  display:flex;align-items:center;justify-content:center;color:var(--text-2);font-size:15px;cursor:pointer;flex:none;line-height:1}
+.cal__range{flex:1;min-width:0;display:flex;align-items:center;gap:9px;font-size:13px;color:var(--text-1);letter-spacing:.04em}
+.cal__range svg{width:16px;height:16px;color:var(--text-2);flex:none}
+.cal__today{font-size:12px;padding:6px 13px;border-radius:999px;border:1px solid rgba(127,215,232,.45);
+  color:#CDEBF2;background:rgba(127,215,232,.10);cursor:pointer;flex:none}
+.seg{display:flex;gap:4px;padding:3px;border-radius:999px;background:rgba(255,255,255,.04);border:1px solid var(--hair);margin-bottom:14px}
+.seg span{flex:1;text-align:center;font-size:13px;padding:7px 0;border-radius:999px;color:var(--text-2);cursor:pointer;user-select:none}
+.seg span.on{background:rgba(127,215,232,.15);border:1px solid rgba(127,215,232,.45);color:#CDEBF2;font-weight:600}
+.wk{display:flex;gap:2px}
+.wk__d{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 0 8px;border-radius:16px;
+  cursor:pointer;user-select:none}
+.wk__w{font-size:11px;color:var(--text-3)}
+.wk__n{font-family:var(--mono);font-size:15px;color:var(--text-1);width:34px;height:34px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center}
+.wk__d.on .wk__n{background:var(--brand-amber);color:#201A10;font-weight:700;box-shadow:0 4px 12px rgba(0,0,0,.45)}
+.wk__p{width:5px;height:5px;border-radius:50%;background:rgba(255,255,255,.26)}
+.wk__d.on .wk__p{background:var(--brand-amber)}
+
+
+/* ---- 日历补充 ---- */
+.cal__clear{margin-top:12px;font-size:12.5px;color:var(--brand-cyan);cursor:pointer;text-align:center}
+.wk--month{flex-wrap:wrap}
+.wk--month .wk__d{flex:0 0 calc(100%/7);padding:3px 0 5px}
+.wk--month .wk__n{width:28px;height:28px}
+.cal-note{font-size:12px;line-height:1.7;color:var(--text-3);margin:14px 0 0;padding-top:12px;border-top:1px solid var(--hair)}
+/* ---- 通知设置面板 ---- */
+.notif{padding:2px 0}
+.notif__row{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--hair)}
+.notif__row:first-child{border-top:none}
+.notif__row b{flex:1;min-width:0;font-size:14px;font-weight:500}
+.notif__row b small{display:block;font-size:12px;color:var(--text-3);margin-top:4px;line-height:1.6;font-weight:400}
+.notif__row .val{font-size:13px;color:var(--brand-cyan);flex:none}
+.sw-toggle{width:42px;height:24px;border-radius:999px;background:rgba(255,255,255,.10);position:relative;flex:none;cursor:pointer;
+  border:1px solid var(--hair)}
+.sw-toggle.on{background:rgba(127,215,232,.35);border-color:rgba(127,215,232,.55)}
+.sw-toggle:after{content:"";position:absolute;left:3px;top:2px;width:18px;height:18px;border-radius:50%;background:#fff}
+.sw-toggle.on:after{transform:translateX(18px)}
+
+/* ---- 竖向时间线轨 TimelineRail ---- */
+.rail{position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:4;width:14px;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;pointer-events:none}
+.rail__d{position:relative;width:14px;height:64px;display:flex;align-items:center;justify-content:center}
+.rail__d:before{content:"";position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.16)}
+.rail__d:first-child:before{top:50%}
+.rail__d:last-child:before{bottom:50%}
+.rail__d i{position:relative;width:9px;height:9px;border-radius:50%;background:transparent;
+  border:1.5px solid rgba(255,255,255,.34);display:block}
+.rail__d.on i{background:var(--brand-amber);border-color:var(--brand-amber);box-shadow:0 0 0 3px rgba(232,184,122,.18)}
+
+/* ---- 天分组 ---- */
+.daygrp{margin-bottom:4px}
+.daygrp__h{display:flex;align-items:baseline;gap:10px;padding:16px 2px 10px 26px}
+.daygrp__h b{font-family:var(--serif);font-size:17px;font-weight:600}
+.daygrp__h span{font-size:12px;color:var(--text-3);margin-left:auto;font-family:var(--mono)}
+.daygrp .strip{margin-left:26px}
+
+/* ---- 详情 ---- */
+.dhead{display:flex;align-items:baseline;gap:10px;padding:18px 2px 12px;border-bottom:1px solid var(--hair-2)}
+.dhead b{font-size:13px;color:var(--text-2);font-weight:500}
+.dhead .x{margin-left:auto;width:30px;height:30px;border-radius:9px;border:1px solid var(--hair);background:rgba(255,255,255,.05);
+  display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--text-2);cursor:pointer}
+.det{padding:18px;margin-top:14px}
+.det h2{font-size:20px;font-weight:700;line-height:1.45;margin-bottom:12px}
+.aibox{border:1px dashed rgba(127,215,232,.45);background:rgba(127,215,232,.07);border-radius:12px;padding:12px 13px;margin:12px 0}
+.aibox .t{font-size:12px;color:var(--brand-cyan);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.aibox .c{font-size:14px;color:#CDEBF2;line-height:1.65}
+.aibox .acts{display:flex;gap:8px;margin-top:11px}
+.aibox .acts span{font-size:13px;padding:6px 13px;border-radius:9px;border:1px solid var(--hair-2);color:var(--text-2);cursor:pointer;user-select:none;background:rgba(255,255,255,.05)}
+.aibox .acts span.pri{background:var(--brand-cyan);border-color:var(--brand-cyan);color:#06222A;font-weight:700}
+.attr{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--hair);font-size:14px}
+.attr b{width:40px;flex:none;font-weight:400;font-size:13px;color:var(--text-3)}
+.attr .v{flex:1;min-width:0;color:var(--text-1)}
+.attr .v u{text-decoration:none;border-bottom:1px dashed rgba(255,255,255,.30);cursor:pointer}
+.body{font-size:14.5px;line-height:1.85;padding:14px 0;border-top:1px solid var(--hair);white-space:pre-wrap;color:var(--text-2)}
+.state{position:absolute;left:0;right:0;bottom:0;z-index:22;display:flex;gap:8px;padding:11px 16px 14px;
+  background:rgba(10,10,16,.78);border-top:1px solid var(--hair);
+  -webkit-backdrop-filter:blur(22px);backdrop-filter:blur(22px)}
+.state button{flex:1;height:42px;border-radius:12px;border:1px solid var(--hair);background:rgba(255,255,255,.05);color:var(--text-2);
+  font-family:inherit;font-size:14px;cursor:pointer}
+.state button.on{background:rgba(127,215,232,.15);border-color:rgba(127,215,232,.5);color:#CDEBF2;font-weight:600}
+
+/* ---- 类型 / 统计 ---- */
+.trow{padding:14px 16px;margin-bottom:10px}
+.trow__h{display:flex;align-items:center;gap:9px;font-size:14px}
+.trow__h i{width:8px;height:8px;border-radius:2px;flex:none}
+.trow__h b{font-weight:600}
+.trow__h span{margin-left:auto;font-family:var(--mono);font-size:13px;color:var(--text-3)}
+.tbar{height:3px;border-radius:999px;background:rgba(255,255,255,.09);overflow:hidden;margin-top:10px}
+.tbar u{display:block;height:100%;border-radius:999px}
+.tile{padding:14px 16px;margin-bottom:10px;cursor:pointer}
+.tile__h{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600}
+.tile__h span{margin-left:auto;font-size:12px;color:var(--text-3);font-weight:400}
+.tile p{font-size:14px;color:var(--text-2);line-height:1.7;margin-top:8px}
+
+/* ---- 底部弹层 / 提示 ---- */
+.sheet{position:absolute;inset:0;background:rgba(3,4,8,.66);z-index:40;display:flex;align-items:flex-end;
+  -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.sheet__in{width:100%;background:#121218;border-top:1px solid var(--hair-2);border-radius:20px 20px 0 0;padding:18px 18px 24px}
+.sheet__in h4{font-size:15px;font-weight:600;margin-bottom:14px}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opts span{padding:8px 15px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--hair);font-size:14px;color:var(--text-2);cursor:pointer;user-select:none}
+.opts span.on{background:rgba(127,215,232,.16);border-color:rgba(127,215,232,.5);color:#CDEBF2;font-weight:600}
+.msg{position:absolute;left:16px;right:16px;bottom:88px;z-index:60;padding:11px 15px;border-radius:12px;font-size:13px;line-height:1.5;
+  background:#1B1B23;border:1px solid var(--hair-2);color:var(--text-1);box-shadow:0 12px 28px rgba(0,0,0,.55)}
+
+/* ---- 捕获层 ---- */
+.capture{position:absolute;inset:0;z-index:46;background:var(--surface-base);display:flex;flex-direction:column;padding:16px 16px 20px}
+.capture h3{font-family:var(--serif);font-size:26px;font-weight:600;margin:12px 0 4px}
+.capture p{font-size:13px;color:var(--text-2);margin-bottom:16px}
+.capture textarea{flex:1;width:100%;background:rgba(255,255,255,.05);border:1px solid var(--glass-line);border-radius:14px;padding:14px;
+  font-family:inherit;font-size:15px;line-height:1.7;color:var(--text-1);resize:none;outline:none}
+.capture textarea::placeholder{color:var(--text-3)}
+.capture .save{width:100%;height:48px;margin-top:12px;border:none;border-radius:999px;font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;
+  background:linear-gradient(135deg,#F0C78E,#E0A765);color:#201A10}
+.capture .close{position:absolute;top:20px;right:20px;width:30px;height:30px;border-radius:9px;border:1px solid var(--hair);
+  background:rgba(255,255,255,.05);color:var(--text-2);font-size:13px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+</style>
+</head>
+<body>
+<div class="board">
+  <div class="head">
+    <div>
+      <div class="head__k">Z-Note / Approach C / Fixed palette · Own components · Own type scale</div>
+      <h1 class="head__t">方案 C 落地稿</h1>
+      <p class="head__s">放弃 Material You 动态取色，改成<b>固定品牌色板 + 自建组件 + 自建字阶</b>。<br>
+        材质全部<b>在 Compose 里可实现</b>（不含逐像素折射），每个组件都有明确对应关系。<br>
+        这不是探索稿 —— 它是<b>照着写就能落 Compose</b>的规格级原型。</p>
+      <div class="head__rule"></div>
+    </div>
+    <div class="spec">
+      <div class="spec__t">设计规范摘要</div>
+      <p class="spec__s">左边这块卡就是这版的设计系统本体：色板、字阶、组件清单、材质配方。四样都<b>自建</b>，不依赖 M3。</p>
+
+      <div class="sec">
+        <div class="sec__h">品牌色板 · 固定</div>
+        <div class="sw">
+          <div><i style="background:#E8B87A"></i><b>强调 · 到期</b><span>#E8B87A</span></div>
+          <div><i style="background:#7FD7E8"></i><b>次强调 · 选中</b><span>#7FD7E8</span></div>
+          <div><i style="background:#9CD5AE"></i><b>完成（固定）</b><span>#9CD5AE</span></div>
+          <div><i style="background:#E0705A"></i><b>危险</b><span>#E0705A</span></div>
+          <div><i style="background:#F2F2F4"></i><b>文字主</b><span>#F2F2F4</span></div>
+          <div><i style="background:rgba(255,255,255,.66)"></i><b>文字次</b><span>W 66%</span></div>
+          <div><i style="background:rgba(255,255,255,.52)"></i><b>文字三级</b><span>W 52%</span></div>
+          <div><i style="background:#07070A"></i><b>表面底</b><span>#07070A</span></div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec__h">字阶 · 自建</div>
+        <div class="type-row"><em>display 34/600</em><b style="font-family:var(--serif);font-size:22px;font-weight:600">今日</b><span>衬线 · Noto Serif SC</span></div>
+        <div class="type-row"><em>title 22/600</em><b style="font-family:var(--serif);font-size:17px;font-weight:600">唤醒队列</b><span>衬线</span></div>
+        <div class="type-row"><em>body 14.5</em><b>下周一 14:00 交渲染测试报告</b><span>无衬线</span></div>
+        <div class="type-row"><em>label 12/.18em</em><b style="font-size:12px;letter-spacing:.18em;color:var(--text-3)">Z-NOTE / TODAY</b><span>全大写</span></div>
+        <div class="type-row"><em>numeral 30</em><b style="font-family:var(--mono);font-size:20px">3 / 1 / 2 / 4</b><span>等宽</span></div>
+      </div>
+
+      <div class="sec">
+        <div class="sec__h">组件清单 · 自建</div>
+        <div class="comp">
+          <div><u>GlassSurface</u>玻璃面</div>
+          <div><u>GlassStrip</u>玻璃条</div>
+          <div><u>Masthead</u>刊头</div>
+          <div><u>StatTile</u>数据片</div>
+          <div><u>NoteRow</u>条目行</div>
+          <div><u>Chip</u>胶囊标签</div>
+          <div><u>SearchSlot</u>搜索槽</div>
+          <div><u>StateBar</u>状态条</div>
+          <div><u>Dock</u>底部导航</div>
+          <div><u>Sheet</u>底部弹层</div>
+          <div><u>Toast</u>提示条</div>
+        </div>
+      </div>
+
+      <div class="sec">
+        <div class="sec__h">材质配方 · Compose 可实现</div>
+        <div class="type-row"><em>玻璃面</em><b style="font-size:13.5px;color:var(--text-2)">半透明 + 背景模糊 + 顶缘高光</b><span>Modifier.blur</span></div>
+        <div class="type-row"><em>边缘色散</em><b style="font-size:13.5px;color:var(--text-2)">左上冷 / 右下暖双色 inset</b><span>双层 shadow</span></div>
+        <div class="type-row"><em>噪点</em><b style="font-size:13.5px;color:var(--text-2)">程序化生成 180×180 贴图</b><span>ImageShader</span></div>
+        <div class="type-row"><em>厚度</em><b style="font-size:13.5px;color:var(--text-2)">多层 inset + 环境色投影</b><span>shadow 组合</span></div>
+      </div>
+
+      <div class="spec__ft">
+        <b>落地代价</b>：玻璃面 = <code>Modifier.blur(20dp)</code> + 半透明 + 双层 inset，<b>API 31+ 全覆盖，无降级分支</b>；
+        噪点贴图运行时程序化生成（一张 180×180 PNG）；<b>唯一做不到的是逐像素折射</b> —— 那是 AGSL/Shader 的事，本方案<b>主动放弃</b>，
+        改用「玻璃下方铺真实内容 + 模糊」来制造层次。<b>对比：Liquid Glass 真折射版要 AGSL（API 33+）+ 低版本降级，多数用户看到降级版。</b>
+      </div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="col--left">
+      <div class="phone phone--hero" data-idx="0">
+        <div class="phone__frame"><div class="phone__screen">
+          <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+          <div class="punch"></div>
+          <div class="app" data-idx="0" data-view="today"></div>
+          <div class="navbar"><i></i></div>
+        </div></div>
+      </div>
+      <div class="caption"><b>今日</b> —— 刊头（衬线 display + 全大写 label + 01/05）→ 玻璃搜索槽 → 玻璃捕获窗 → 四块玻璃数据片 → 玻璃条流。玻璃下方铺的是条目本身，所以玻璃是有东西可"折"的。</div>
+    </div>
+    <div class="col--right">
+      <div>
+        <div class="phone" data-idx="1">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="1" data-view="search"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="caption"><b>检索</b> —— 输入即过滤，覆盖正文 / 标题 / 标签 / 类型名；玻璃条结果 + 空态。</div>
+      </div>
+      <div>
+        <div class="phone" data-idx="2">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="2" data-view="detail"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="caption"><b>条目详情</b> —— 玻璃卡 + 属性行 + AI 虚线块（可转正 / 忽略）+ 底部状态条。</div>
+      </div>
+      <div>
+        <div class="phone" data-idx="3">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="3" data-view="queue"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="caption"><b>队列</b> —— 到期 / 复习 / 回顾 / 待整理四类互斥划分，之和 === 队列总数。</div>
+      </div>
+      <div>
+        <div class="phone" data-idx="4">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="4" data-view="types"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="caption"><b>类型</b> —— 类型即数据，可自增删改排序；色码 + 计数双通道识别。</div>
+      </div>
+      <div>
+        <div class="phone" data-idx="5">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="5" data-view="me"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="caption"><b>我的</b> —— 捕获入口、数据导出、回收站、同步与加密状态。</div>
+      </div>
+      <div>
+        <div class="phone" data-idx="6">
+          <div class="phone__frame"><div class="phone__screen">
+            <div class="sbar"><i>9:41</i><span class="sg"><i>▮▮▮</i><i>◗</i><span class="batt"><u style="width:72%"></u></span></span></div>
+            <div class="punch"></div>
+            <div class="app" data-idx="6" data-view="capture"></div>
+            <div class="navbar"><i></i></div>
+          </div></div>
+        </div>
+        <div class="caption"><b>捕获</b> —— 整屏只有输入框 + 保存，不选类型、不选标签，写完直接存。</div>
+      </div>
+    </div>
+  </div>
+</div>
+<script>
+/* ================= 数据（BUILD-NOTES §2 那 12 条，十五版共用同一批） ================= */
+var NOTES=[
+ {id:'n1',t:'todo',b:'下周一 14:00 交渲染测试报告',s:'周五前要交第一版渲染测试报告',due:'2026-11-09',st:'open',tags:['工作','渲染'],tm:'11-05 21:40',ai:1},
+ {id:'n2',t:'todo',b:'周五前还《渲染农场》',s:'下周三前还书',due:'2026-11-06',st:'inbox',tags:['个人'],tm:'11-05 19:12'},
+ {id:'n3',t:'todo',b:'给 TD 组同步 UE5 Nanite 排查结论',s:'把 Nanite 排查结论整理成文档同步给 TD 组',due:'2026-11-12',st:'open',tags:['工作','UE5'],tm:'11-04 23:05'},
+ {id:'n4',t:'study',b:'Nanite 的 Virtualized Geometry 原理',s:'分簇 → 简化 → 合并三阶段，把几何体切成 cluster',st:'open',tags:['UE5','图形'],tm:'11-04 22:18',ai:1,
+  body2:'先按屏幕空间误差做 cluster 划分，再对每个 cluster 简化，最后合并 LOD。关键是简化误差要在合并后依然可控。'},
+ {id:'n5',t:'study',b:'Principled BSDF 各通道含义与常见误用',s:'Metallic / Roughness / IOR 三个通道最容易配错',st:'inbox',tags:['Blender','着色'],tm:'11-03 15:30',
+  body2:'常见误用：把 Metallic 当 0/1 之外的值用；Roughness 贴图没接法线；IOR 保持 1.45 但基底是金属。'},
+ {id:'n6',t:'study',b:'色彩管理：ACES vs AgX 的取舍',s:'ACES 保留高光色相更激进，AgX 更保守但更"正确"',st:'inbox',tags:['色彩','管线'],tm:'11-02 20:44'},
+ {id:'n7',t:'material',b:'leibox.pantoria.cn/docs —— 玻璃拟态交互合集',s:'一套可运行的玻璃/流体/粒子交互归档，含源码与许可',st:'inbox',tags:['交互','参考'],tm:'11-05 18:02'},
+ {id:'n8',t:'material',b:'角色设计短片：Acne Studios 的材质分层思路',s:'短片里拆解了三种材质的分层与过渡',st:'inbox',tags:['参考','角色'],tm:'11-04 12:20'},
+ {id:'n9',t:'material',b:'Procreate 笔刷参数速查',s:'常用笔刷的间距/流量/压感参数对照表',st:'done',tags:['工具','绘画'],tm:'11-01 09:15'},
+ {id:'n10',t:'daily',b:'周三下午和 A 工作室确认外包报价',s:'约周三下午两点，核对报价单第二页',st:'inbox',tags:['工作','外包'],tm:'11-05 12:30'},
+ {id:'n11',t:'daily',b:'楼下咖啡店换了新的烘豆机（浅烘）',s:'浅烘豆子，磨好第二天风味更干净',st:'inbox',tags:['日常'],tm:'11-04 08:05'},
+ {id:'n12',t:'daily',b:'周五前把旧显卡的线材理一下',s:'机箱后面理线，顺便换掉发黄的两根',st:'open',tags:['日常'],tm:'11-03 21:11'}
+];
+var TYPE={todo:{l:'待办',k:'TODO',c:'#7FD7E8'},study:{l:'学习',k:'STUDY',c:'#C7A98C'},material:{l:'素材',k:'MATERIAL',c:'#B9C6D2'},daily:{l:'日常',k:'DAILY',c:'#9FB0C8'}};
+var ST={inbox:{l:'收集箱'},open:{l:'进行中'},done:{l:'完成'}};
+var DUE_IDS=['n1','n2','n3'],REVIEW_IDS=['n4'],RECAP_IDS=['n6','n8'];
+var CHIPS=['全部','今日','待办','学习','素材','日常'];
+var TABTXT={today:'▤',timeline:'≡',types:'⊞',me:'◍'};
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
+function byId(st,id){for(var i=0;i<st.items.length;i++)if(st.items[i].id===id)return st.items[i];return null;}
+function inboxItems(st){return st.items.filter(function(n){return n.st==='inbox';});}
+/* 四类来源互斥划分：每条只归一类，之和 === 队列总数 */
+function queueIds(st){return DUE_IDS.concat(REVIEW_IDS).concat(RECAP_IDS).concat(inboxItems(st).map(function(n){return n.id;}));}
+function queueBreakdown(st){
+  var seen={},c={due:0,review:0,recap:0,inbox:0};
+  queueIds(st).forEach(function(id){
+    if(seen[id])return;seen[id]=1;
+    var n=byId(st,id);if(!n||n.st==='done')return;
+    if(DUE_IDS.indexOf(id)>=0)c.due++;else if(REVIEW_IDS.indexOf(id)>=0)c.review++;
+    else if(RECAP_IDS.indexOf(id)>=0)c.recap++;else c.inbox++;
+  });
+  return c;
+}
+function queueUnion(st){
+  var seen={},out=[];
+  queueIds(st).forEach(function(id){
+    if(seen[id])return;seen[id]=1;var n=byId(st,id);if(n&&n.st!=='done')out.push(n);
+  });
+  out.sort(function(a,b){var x=a.due||'9999-99-99',y=b.due||'9999-99-99';if(x!==y)return x<y?-1:1;return a.tm<b.tm?1:-1;});
+  return out;
+}
+function matches(st,n,q){
+  q=(q||'').trim().toLowerCase();if(!q)return true;
+  return (n.b+' '+(n.s||'')+' '+(n.tags||[]).join(' ')+' '+TYPE[n.t].l).toLowerCase().indexOf(q)>=0;
+}
+function chipFilter(st,list){
+  if(st.chip==='全部')return list;
+  if(st.chip==='今日')return queueUnion(st);
+  var m={待办:'todo',学习:'study',素材:'material',日常:'daily'};
+  return list.filter(function(n){return n.t===m[st.chip];});
+}
+function filtered(st){return chipFilter(st,st.items.filter(function(n){return matches(st,n,st.query);}));}
+var STATES={};
+function newState(view){
+  return {view:view||'today',query:(view==='search')?'Nanite':'',chip:'全部',
+    items:NOTES.map(function(x){var o={};for(var k in x)o[k]=x[k];o.tags=x.tags?x.tags.slice():[];return o;}),
+    sel:(view==='detail')?'n4':'n1',sheet:null,toast:null,day:'',src:'',activeDay:0,calMode:'week',n1:true,n2:false};
+}
+/* ================= 组件 ================= */
+var BELL_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+
+  '<path d="M18 15.5V11a6 6 0 1 0-12 0v4.5L4.5 18h15L18 15.5z"></path><path d="M9.8 21h4.4"></path></svg>';
+function mastHtml(kicker,title,sub,no){
+  return '<div class="mast"><div><div class="mast__k"><span>'+kicker+'</span><b>'+no+'</b></div>'+
+    '<h1 class="mast__t">'+title+'</h1><p class="mast__s">'+sub+'</p></div>'+
+    '<button class="mast__bell" data-act="notif">'+BELL_SVG+'<i></i></button></div>';
+}
+function searchHtml(st,ph){
+  return '<div class="gsearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'+
+    '<circle cx="11" cy="11" r="7"></circle><path d="M16.5 16.5 21 21"></path></svg>'+
+    '<input data-act="q" value="'+esc(st.query)+'" placeholder="'+ph+'">'+
+    '<span class="hint" data-hint>'+st.items.length+'</span></div>';
+}
+function chipsHtml(st){
+  return '<div class="chips">'+CHIPS.map(function(c){
+    return '<span class="chip'+(st.chip===c?' on':'')+'" data-act="chip" data-c="'+c+'">'+c+'</span>';
+  }).join('')+'</div>';
+}
+function stripHtml(n){
+  var T=TYPE[n.t];
+  var tags=(n.tags||[]).map(function(x){return '<span class="tag">#'+esc(x)+'</span>';}).join('');
+  var due=n.due?'<span class="tag tag--due">DUE '+esc(n.due.slice(5))+'</span>':'';
+  return '<div class="strip glass" data-act="open" data-id="'+n.id+'">'+
+    '<div class="strip__t"><b>'+T.k+'</b><span>'+T.l+'</span><em>'+ST[n.st].l+'</em></div>'+
+    '<div class="strip__h">'+esc(n.b)+'</div>'+
+    '<div class="strip__f">'+tags+due+
+    '<span style="margin-left:auto" class="mono">'+esc(n.tm)+'</span></div></div>';
+}
+function dockHtml(st,active){
+  var icons={
+    today:'<path d="M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/>',
+    timeline:'<path d="M6 4h12l-1.4 16.4a2 2 0 0 1-2 1.9H9.4a2 2 0 0 1-2-1.9z"/><path d="M10 10h4M10 14h4"/>',
+    types:'<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>',
+    me:'<circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.5c.6-4 3.5-6.4 7.2-6.4s6.6 2.4 7.2 6.4"/>'
+  };
+  var tabs=[['today','今日'],['timeline','时间线'],['types','类型'],['me','我的']];
+  function a(t){
+    return '<a data-act="tab" data-v="'+t[0]+'" class="'+(active===t[0]?'on':'')+'">'+
+      '<svg viewBox="0 0 24 24">'+icons[t[0]]+'</svg>'+t[1]+'</a>';
+  }
+  return '<div class="dockfade"></div><div class="dockwrap">'+
+    '<svg class="dock__svg" viewBox="0 0 342 68" preserveAspectRatio="none"><path d="M0,34A34,34 0 0 1 34,0L141,0A30,30 0 1 0 201,0L308,0A34,34 0 0 1 342,34A34,34 0 0 1 308,68L34,68A34,34 0 0 1 0,34Z" style="fill:var(--pill-bg);stroke:var(--pill-line)" stroke-width="1"/></svg><div class="docktabs">'+tabs.slice(0,2).map(a).join('')+'<span class="dockgap"></span>'+tabs.slice(2).map(a).join('')+'</div>'+
+    '<div class="fab" data-act="cap"><svg viewBox="0 0 24 24"><path fill-rule="evenodd" d="M9 4.5V3.75A1.25 1.25 0 0 1 10.25 2.5h3.5A1.25 1.25 0 0 1 15 3.75V4.5h1.25A1.75 1.75 0 0 1 18 6.25v12.5A1.75 1.75 0 0 1 16.25 20.5H7.75A1.75 1.75 0 0 1 6 18.75V6.25A1.75 1.75 0 0 1 7.75 4.5H9zM8.25 9.5h7.5v1.8h-7.5zM8.25 13.4h5v1.8h-5z"/></svg></div></div>';
+}
+/* ---- 时间线：横向日期条 + 天分组 + 竖向轨 ---- */
+var DAYS=[{d:'11-01',w:'六'},{d:'11-02',w:'日'},{d:'11-03',w:'一'},{d:'11-04',w:'二'},
+          {d:'11-05',w:'三'},{d:'11-06',w:'四'},{d:'11-07',w:'五'}];
+var DAYMAP={'11-01':'11 月 1 日 · 星期六','11-02':'11 月 2 日 · 星期日','11-03':'11 月 3 日 · 星期一',
+  '11-04':'11 月 4 日 · 星期二','11-05':'11 月 5 日 · 星期三','11-06':'11 月 6 日 · 星期四','11-07':'11 月 7 日 · 星期五'};
+var SRCNAME={due:'到期',review:'复习',recap:'回顾',inbox:'待整理'};
+function srcOf(n){
+  if(DUE_IDS.indexOf(n.id)>=0)return 'due';
+  if(REVIEW_IDS.indexOf(n.id)>=0)return 'review';
+  if(RECAP_IDS.indexOf(n.id)>=0)return 'recap';
+  return 'inbox';
+}
+
+/* ---- 日历选择器（周/月切换 + 有内容的日子打点） ---- */
+var CAL_DAYS=[{d:'11-01',w:'六'},{d:'11-02',w:'日'},{d:'11-03',w:'一'},{d:'11-04',w:'二'},
+              {d:'11-05',w:'三'},{d:'11-06',w:'四'},{d:'11-07',w:'五'}];
+function hasOn(st,d){for(var i=0;i<st.items.length;i++)if(st.items[i].tm.slice(0,5)===d)return true;return false;}
+function calHtml(st){
+  var h='<div class="cal">';
+  h+='<div class="cal__top"><div class="cal__arrow" data-act="cal-prev">‹</div>'+
+     '<div class="cal__range"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round">'+
+     '<rect x="3" y="5" width="18" height="16" rx="3"></rect><path d="M8 3v4M16 3v4M3 10h18"></path></svg>NOV 2026 — DEC 2026</div>'+
+     '<div class="cal__today" data-act="cal-today">今天</div></div>';
+  h+='<div class="seg"><span class="'+(st.calMode!=='month'?'on':'')+'" data-act="cal-mode" data-v="week">周</span>'+
+     '<span class="'+(st.calMode==='month'?'on':'')+'" data-act="cal-mode" data-v="month">月</span></div>';
+  if(st.calMode!=='month'){
+    h+='<div class="wk">'+CAL_DAYS.map(function(d){
+      return '<div class="wk__d'+(st.day===d.d?' on':'')+'" data-act="cal-day" data-v="'+d.d+'">'+
+        '<div class="wk__w">'+d.w+'</div><div class="wk__n">'+d.d.slice(3)+'</div>'+
+        '<div class="wk__p" style="'+(hasOn(st,d.d)?'':'opacity:0')+'"></div></div>';
+    }).join('')+'</div>';
+  }else{
+    var cells='';
+    for(var b=0;b<5;b++)cells+='<div class="wk__d" style="visibility:hidden"></div>';
+    for(var i=1;i<=30;i++){
+      var d='11-'+(i<10?'0'+i:''+i);
+      cells+='<div class="wk__d'+(st.day===d?' on':'')+'" data-act="cal-day" data-v="'+d+'">'+
+        '<div class="wk__n" style="font-size:13px">'+i+'</div>'+
+        '<div class="wk__p" style="'+(hasOn(st,d)?'':'opacity:0')+'"></div></div>';
+    }
+    h+='<div class="wk wk--month">'+cells+'</div>';
+  }
+  if(st.day)h+='<div class="cal__clear" data-act="cal-clear">显示全部 ›</div>';
+  return h+'</div>';
+}
+/* ---- 玻璃下方的模糊内容流：玻璃才有东西可"折" ---- */
+function flowHtml(st){
+  var h='<div class="flow">';
+  st.items.slice(0,7).forEach(function(n){
+    h+='<div class="flow__l"><span class="flow__v">'+esc(n.b)+'</span><span class="flow__d">'+esc(n.tm)+'</span></div>';
+    h+='<div class="flow__b"></div>';
+  });
+  return h+'</div>';
+}
+
+/* ================= 视图 ================= */
+function viewToday(st){
+  var q=queueUnion(st),bd=queueBreakdown(st);
+  var h=flowHtml(st);
+  h+='<div class="scroll">';
+  h+=mastHtml('Z-NOTE / TODAY','今日',bd.due+' 项今天到期 · '+inboxItems(st).length+' 条在收集箱','01 / 05');
+  h+='<div class="gsearch" data-act="to-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">'+
+     '<circle cx="11" cy="11" r="7"></circle><path d="M16.5 16.5 21 21"></path></svg>'+
+     '<span style="flex:1;font-size:14px;color:var(--text-3)">搜索正文 / 标题 / 标签 / 类型名</span><span class="hint">FTS5</span></div>';
+  h+='<div class="win glass"><div class="win__k">QUICK CAPTURE</div>'+
+     '<div class="win__t">今天要完成什么</div>'+
+     '<div class="win__row"><span style="color:var(--brand-cyan)">✦</span>'+
+     '<input data-act="draft" value="'+esc(st.draft||'')+'" placeholder="写一句就存，类型与标签自动归位"></div>'+
+     '<div class="win__act"><span class="win__hint">零决策捕获：不选类型、不选标签</span>'+
+     '<button class="btn" data-act="save">保存</button></div></div>';
+  h+='<div class="stats">'+
+     '<div class="stat glass" data-act="src" data-v="due"><div class="stat__k">DUE</div><div class="stat__n stat__n--a">'+bd.due+'</div><div class="stat__u">项到期</div></div>'+
+     '<div class="stat glass" data-act="src" data-v="review"><div class="stat__k">REVIEW</div><div class="stat__n stat__n--c">'+bd.review+'</div><div class="stat__u">项复习</div></div>'+
+     '<div class="stat glass" data-act="src" data-v="recap"><div class="stat__k">RECAP</div><div class="stat__n stat__n--a">'+bd.recap+'</div><div class="stat__u">项回顾</div></div>'+
+     '<div class="stat glass" data-act="src" data-v="inbox"><div class="stat__k">INBOX</div><div class="stat__n stat__n--g">'+bd.inbox+'</div><div class="stat__u">条待整理</div></div>'+
+     '</div>';
+  h+='<div class="sect"><h2><i>02</i>唤醒队列</h2><span data-act="timeline">查看全部 '+q.length+' 项</span></div>';
+  var top=q.slice(0,3);
+  h+=top.length?top.map(stripHtml).join(''):'<div class="empty"><b>今天没有到期项</b>队列为空时这一整块不渲染</div>';
+  h+='</div>'+dockHtml(st,'today');
+  return h;
+}
+function viewSearch(st){
+  var list=filtered(st);
+  var h=flowHtml(st);
+  h+='<div class="scroll">';
+  h+=mastHtml('Z-NOTE / SEARCH','检索','正文 · 标题 · 标签 · 类型名 · 全部本地','02 / 05');
+  h+=searchHtml(st,'搜索本地库');
+  h+=chipsHtml(st);
+  h+='<div data-results>'+(list.length?list.map(stripHtml).join(''):
+    '<div class="empty"><b>没找到匹配的内容</b>换个词试试 —— 检索完全在本地，不联网</div>')+'</div>';
+  h+='</div>'+dockHtml(st,'today');
+  return h;
+}
+function viewDetail(st){
+  var n=byId(st,st.sel)||st.items[0],T=TYPE[n.t],S=ST[n.st];
+  var h='<div class="scroll">';
+  h+='<div class="dhead"><b>'+esc(T.l)+'</b><span class="mono" style="font-size:12px;color:var(--text-3)">'+esc(n.tm)+'</span><div class="x" data-act="back">✕</div></div>';
+  h+='<div class="det glass"><h2>'+esc(n.b)+'</h2>';
+  if(n.s)h+='<div class="aibox"><div class="t">✦ AI 生成 · 未确认</div><div class="c">'+esc(n.s)+'</div>'+
+    '<div class="acts"><span class="pri" data-act="promote">转正</span><span data-act="ignore">忽略</span></div></div>';
+  h+='<div class="attr"><b>截止</b><span class="v"><u data-act="sheet" data-k="due">'+(n.due?esc(n.due):'未设置')+'</u></span></div>';
+  h+='<div class="attr"><b>标签</b><span class="v">'+((n.tags&&n.tags.length)?n.tags.map(function(x){return '#'+esc(x);}).join(' '):'—')+'</span></div>';
+  h+='<div class="attr"><b>类型</b><span class="v">'+esc(T.l)+'</span></div>';
+  h+='<div class="attr"><b>来源</b><span class="v">'+esc(n.tm)+' 手记捕获</span></div>';
+  h+='<div class="body">'+(n.body2?esc(n.body2):esc(n.b))+'</div></div>';
+  h+='</div>';
+  h+='<div class="state">'+["inbox","open","done"].map(function(s){
+      return '<button data-act="state" data-s="'+s+'" class="'+(n.st===s?'on':'')+'">'+ST[s].l+'</button>';
+    }).join('')+'</div>';
+  if(st.sheet==='due'){
+    h+='<div class="sheet" data-act="sheet-close"><div class="sheet__in" onclick="event.stopPropagation()"><h4>截止日期</h4><div class="opts">'+
+      [["今天","2026-11-07"],["明天","2026-11-08"],["下周","2026-11-14"],["清除",""]].map(function(p){
+        return '<span data-act="due" data-v="'+p[1]+'" class="'+(n.due===p[1]?'on':'')+'">'+p[0]+'</span>';
+      }).join('')+'</div></div></div>';
+  }
+  return h;
+}
+function viewTimeline(st){
+  var src=st.src||'';
+  var list=st.items.filter(function(n){return n.st!=='done';});
+  if(src)list=list.filter(function(n){return srcOf(n)===src;});
+  if(st.day)list=list.filter(function(n){return n.tm.slice(0,5)===st.day;});
+  var groups=[],map={};
+  list.forEach(function(n){
+    var k=n.tm.slice(0,5);
+    if(!map[k]){map[k]={k:k,items:[]};groups.push(map[k]);}
+    map[k].items.push(n);
+  });
+  groups.sort(function(a,b){return a.k<b.k?1:-1;});
+  groups.forEach(function(g){g.items.sort(function(a,b){return a.tm<b.tm?1:-1;});});
+  var h=flowHtml(st);
+  h+='<div class="scroll">';
+  h+=mastHtml('Z-NOTE / TIMELINE','时间线',(src?('来源 · '+SRCNAME[src]):'全部内容按捕获时间倒序')+' · '+list.length+' 条','03 / 05');
+  h+=calHtml(st);
+  if(src)h+='<div class="sect"><h2><i>筛选</i>'+SRCNAME[src]+'</h2><span data-act="src-clear">清除</span></div>';
+  if(!groups.length){
+    h+='<div class="empty"><b>这一天没有内容</b>换一天看看，或从任意 App 分享过来</div>';
+  }
+  groups.forEach(function(g,i){
+    h+='<div class="daygrp"><div class="daygrp__h"><b>'+(DAYMAP[g.k]||g.k)+'</b><span>'+g.items.length+' 条</span></div>'+
+       g.items.map(stripHtml).join('')+'</div>';
+  });
+  h+='</div>';
+  h+='<div class="rail">'+groups.map(function(g,i){return '<div class="rail__d'+(i===0?' on':'')+'"><i></i></div>';}).join('')+'</div>';
+  h+=dockHtml(st,'timeline');
+  return h;
+}
+function viewTypes(st){
+  var cnt={todo:0,study:0,material:0,daily:0};
+  st.items.forEach(function(n){cnt[n.t]++;});
+  var tot=st.items.length||1;
+  var h=flowHtml(st);
+  h+='<div class="scroll">';
+  h+=mastHtml('Z-NOTE / TYPES','类型','类型即数据 · 可自增删改排序 · 零发版','04 / 05');
+  ["todo","study","material","daily"].forEach(function(t){
+    var pct=Math.round(cnt[t]/tot*100);
+    h+='<div class="trow glass"><div class="trow__h"><i style="background:'+TYPE[t].c+'"></i><b>'+TYPE[t].l+'</b>'+
+       '<span>'+cnt[t]+' 条 · '+pct+'%</span></div><div class="tbar"><u style="width:'+pct+'%;background:'+TYPE[t].c+'"></u></div></div>';
+  });
+  h+='<div class="tile glass" data-act="canvas"><div class="tile__h">空间画布<span>阶段 B</span></div>'+
+     '<p>把某个类型的条目按位置摆开 —— 位置即语义。画布失败自动回落，<b>列表永远可达</b>。</p></div>';
+  h+='<div class="tile glass" data-act="toast" data-m="类型可自增删改排序，改完立即生效，不用发版"><div class="tile__h">新增类型<span>零发版</span></div>'+
+     '<p>类型定义存数据库 <span class="mono">type_def</span>，加一个类型不需要改代码。</p></div>';
+  h+='</div>'+dockHtml(st,'types');
+  return h;
+}
+function viewMe(st){
+  var h=flowHtml(st);
+  h+='<div class="scroll">';
+  h+=mastHtml('Z-NOTE / ME','我的','本地优先 · 单人 · 无账号 · 端到端加密','05 / 05');
+  h+='<div class="sec"><h2><i>02</i>捕获入口</h2><span>6 个</span></div>';
+  h+='<div class="tile glass" data-act="toast" data-m="系统级捕获入口：系统分享 / QS 磁贴 / 桌面快捷方式 / 桌面小部件 / 通知胶囊 / App 内捕获"><div class="tile__h">系统级入口<span>已就绪</span></div>'+
+     '<p>从任意 App 分享过来，或用磁贴、快捷方式、小部件、通知胶囊 —— 打开就能写，不选类型、不选标签。</p></div>';
+  h+='<div class="sect"><h2><i>03</i>数据</h2></div>';
+  h+='<div class="tile glass" data-act="toast" data-m="回收站：墓碑可见 3 天，可恢复；数据永不物理删除"><div class="tile__h">回收站<span>可恢复</span></div>'+
+     '<p>删除只做墓碑，不做物理删除 —— 保留 3 天可见期。</p></div>';
+  h+='<div class="tile glass" data-act="toast" data-m="导出：Markdown / JSON，单向，可选范围"><div class="tile__h">导出<span>Markdown · JSON</span></div>'+
+     '<p>数据必须能带走。导出是单向的，可选范围。</p></div>';
+  h+='<div class="tile glass" data-act="toast" data-m="端到端加密：中继只持公钥，不存明文（阶段 C 接入）"><div class="tile__h">同步与加密<span>待接入</span></div>'+
+     '<p>信任点在客户端：每台设备写自己的 Ed25519 签名，中继只仲裁不解密。</p></div>';
+  h+='</div>'+dockHtml(st,'me');
+  return h;
+}
+function viewCapture(st){
+  var h='<div class="capture">';
+  h+='<div class="close" data-act="cap-close">✕</div>';
+  h+='<h3>记一条</h3><p>不选类型、不选标签，写完直接存。</p>';
+  h+='<textarea data-act="draft" placeholder="此刻想到什么？"></textarea>';
+  h+='<button class="save" data-act="cap-save">保存</button>';
+  h+='</div>';
+  return h;
+}
+
+/* ---- 通知与提醒设置 ---- */
+function notifSheet(st){
+  return '<div class="sheet" data-act="sheet-close"><div class="sheet__in">'+
+    '<h4>通知与提醒</h4><div class="notif">'+
+    '<div class="notif__row"><b>到期提醒<small>有到期项时提醒一次</small></b><div class="sw-toggle'+(st.n1?' on':'')+'" data-act="tg" data-k="n1"></div></div>'+
+    '<div class="notif__row"><b>每日回顾<small>汇总今天捕获的内容</small></b><div class="sw-toggle'+(st.n2?' on':'')+'" data-act="tg" data-k="n2"></div></div>'+
+    '<div class="notif__row"><b>提醒时间</b><span class="val">20:00 ›</span></div>'+
+    '<div class="notif__row"><b>通知渠道<small>系统通知 / 通知胶囊</small></b><span class="val">两者 ›</span></div>'+
+    '<div class="notif__row"><b>勿扰时段</b><span class="val">22:00 — 08:00 ›</span></div>'+
+    '</div>'+
+    '<p class="cal-note">提醒是「尽量送达」，<b>不承诺后台准时执行</b> —— 系统省电策略可能延迟通知。</p>'+
+    '</div></div>';
+}
+function render(st){
+  var h;
+  if(st.view==='capture')h=viewCapture(st);
+  else if(st.view==='detail')h=viewDetail(st);
+  else if(st.view==='search')h=viewSearch(st);
+  else if(st.view==='timeline')h=viewTimeline(st);
+  else if(st.view==='types')h=viewTypes(st);
+  else if(st.view==='me')h=viewMe(st);
+  else h=viewToday(st);
+  if(st.sheet==='notif')h+=notifSheet(st);
+  if(st.toast)h+='<div class="msg">'+esc(st.toast)+'</div>';
+  return h;
+}
+function paint(){
+  document.querySelectorAll('.app').forEach(function(el){el.innerHTML=render(STATES[el.dataset.idx]);});
+}
+var MSG_T=null;
+function msg(st,m){st.toast=m;paint();clearTimeout(MSG_T);MSG_T=setTimeout(function(){st.toast=null;paint();},2200);}
+document.addEventListener('click',function(e){
+  var el=e.target.closest('[data-act]');
+  if(!el)return;
+  var app=el.closest('.app');if(!app)return;
+  var st=STATES[app.dataset.idx],act=el.dataset.act;
+  if(act==='open'){st.sel=el.dataset.id;st.view='detail';}
+  else if(act==='back'){st.view='today';}
+  else if(act==='tab'){st.view=el.dataset.v;}
+  else if(act==='chip'){st.chip=el.dataset.c;}
+  else if(act==='src'){st.src=st.src===el.dataset.v?'':el.dataset.v;st.day='';st.view='timeline';}
+  else if(act==='src-clear'){st.src='';}
+  else if(act==='timeline'){st.view='timeline';st.src='';}
+  else if(act==='day'){st.day=el.dataset.v;}
+  else if(act==='notif'){st.sheet='notif';}
+  else if(act==='tg'){st[el.dataset.k]=!st[el.dataset.k];}
+  else if(act==='cal-mode'){st.calMode=el.dataset.v;}
+  else if(act==='cal-day'){st.day=st.day===el.dataset.v?'':el.dataset.v;}
+  else if(act==='cal-today'){st.day='11-07';}
+  else if(act==='cal-clear'){st.day='';}
+  else if(act==='cal-prev'){msg(st,'已是当前周期');}
+  else if(act==='to-search'){st.view='search';}
+  else if(act==='cap'){st.view='capture';}
+  else if(act==='cap-close'){st.view='today';}
+  else if(act==='save'||act==='cap-save'){
+    var inp=app.querySelector('input[data-act="draft"]')||app.querySelector('textarea[data-act="draft"]');
+    var txt=inp?inp.value.trim():'';
+    if(!txt){msg(st,'先写点什么再保存');return;}
+    st.items.unshift({id:'x'+(st.items.length+1),t:'todo',b:txt,s:'',st:'inbox',tags:[],tm:'11-07 11:20'});
+    st.draft='';st.view=act==='cap-save'?'today':'today';msg(st,'已存到收集箱');
+  }
+  else if(act==='state'){
+    var n=byId(st,st.sel);
+    if(n){n.st=el.dataset.s;msg(st,'状态已改为「'+ST[n.st].l+'」');}
+  }
+  else if(act==='sheet'){st.sheet=el.dataset.k;}
+  else if(act==='sheet-close'){if(e.target.closest('.sheet__in'))return;st.sheet=null;}
+  else if(act==='due'){
+    e.stopPropagation();var n2=byId(st,st.sel);
+    if(n2)n2.due=el.dataset.v;st.sheet=null;msg(st,'截止日期已更新');
+  }
+  else if(act==='promote'){msg(st,'AI 属性已转正 → 写入属性');}
+  else if(act==='ignore'){msg(st,'已忽略这条 AI 属性');}
+  else if(act==='canvas'){msg(st,'空间画布 · 阶段 B：列表永远可达，画布失败自动回落');}
+  else if(act==='toast'){msg(st,el.dataset.m||'');}
+  paint();
+});
+document.addEventListener('input',function(e){
+  var el=e.target.closest('[data-act]');
+  if(!el||el.dataset.act!=='q')return;
+  var app=el.closest('.app');if(!app)return;
+  var st=STATES[app.dataset.idx];
+  st.query=el.value;
+  var list=filtered(st);
+  var box=app.querySelector('[data-results]');
+  if(box)box.innerHTML=list.length?list.map(stripHtml).join(''):
+    '<div class="empty"><b>没找到匹配的内容</b>换个词试试 —— 检索完全在本地，不联网</div>';
+  var hint=app.querySelector('[data-hint]');
+  if(hint)hint.textContent=list.length+'/'+st.items.length;
+});
+/* 竖向轨：随滚动高亮当前所在的天 */
+function syncRail(app){
+  var st=STATES[app.dataset.idx];
+  var sc=app.querySelector('.scroll');if(!sc)return;
+  var groups=sc.querySelectorAll('.daygrp');if(!groups.length)return;
+  var line=sc.getBoundingClientRect().top+34,idx=0;
+  for(var i=0;i<groups.length;i++){
+    if(groups[i].getBoundingClientRect().top<=line)idx=i;else break;
+  }
+  if(idx===st.activeDay)return;
+  st.activeDay=idx;
+  var dots=app.querySelectorAll('.rail__d');
+  for(var j=0;j<dots.length;j++)dots[j].classList.toggle('on',j===idx);
+}
+document.addEventListener('scroll',function(e){
+  var t=e.target;
+  if(!t||!t.closest)return;
+  var sc=t.closest('.scroll');if(!sc)return;
+  var app=sc.closest('.app');if(!app)return;
+  syncRail(app);
+},true);
+
+/* ================= 初始化 ================= */
+STATES[0]=newState('today');
+STATES[1]=newState('search');
+STATES[2]=newState('detail');
+STATES[3]=newState('timeline');
+STATES[4]=newState('types');
+STATES[5]=newState('me');
+STATES[6]=newState('capture');
+paint();
+</script>
+</body>
+</html>
