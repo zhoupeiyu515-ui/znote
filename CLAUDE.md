@@ -330,8 +330,8 @@ Z-Note/
 > **阶段 A 已达标**（2026-11-11 真机实测：冷启动 p95 = 334ms、A2 = 2 次交互；A1/A3 由 Zpy 确认）。当前在**阶段 B**。
 > 阶段 B 的核心不是继续铺屏，是**先把导航定案写进规格**。
 
-1. **导航定案并回写规格（最高优先）** —— 现行四格底栏（今日 / 时间线 / 类型 / 我的 + 中央捕获键）只在 `prototype/architecture.html` 有记录；`docs/SPEC-screens.md`（页面清单唯一权威源）**没有「底栏」这个概念**，仍是 26 屏单主干。`archive/design-2026-11/direction-approved.md` 的第三格方案 A–E 仍**待 Zpy 拍板**。顺序：**定案 → `SPEC-screens` 新增「导航拓扑」节 → 再动屏幕代码**。定案前新增屏幕 = 给两份互相矛盾的文档各自加长。
-2. **阶段 B 剩余屏幕** —— 26 屏规格已落地 **10 条路由**（home / search / block / trash / view / settings-export / settings-about / timeline / types / me）；其余按批次补。**timeline / types / me 三屏在 `SPEC-screens` 中无登记**，属待补登记项。
+1. ~~导航定案并回写规格~~ ✅ **已完成（V2.29 · D38）** —— 方案 A：**今日 / 待整理 / 全部 / 我的 + 中央记录**，已写入 `docs/SPEC-screens.md` v1.3（新增 S29、S01 收窄、S03 并入、§3 拓扑重画为四层）。**下一步是落成代码**：新写 S29 待整理屏；S01 收窄为执行队列；`view/{viewId}` → `all?view=` 路由迁移（保留别名一个版本）；`TimelineScreen` 降为 `all` 内视图。
+2. **阶段 B 剩余屏幕** —— 27 屏规格已落地 **10 条路由**（home / search / block / trash / view / settings-export / settings-about / timeline / types / me）；其余按批次补。**timeline / types / me 三屏在 `SPEC-screens` 中无登记**，属待补登记项。
 3. **阶段 B 剩余能力** —— 提醒与过期策略（C-6 已定 A 档）/ 附件 / 属性级墓碑的 wire 形态（阶段 C）。
 4. **阶段 C · 同步与加密收敛** —— `relay/` 目前只有更新分发（`/latest.json` + APK + health），**DO + oplog + per-field LWW 仲裁仍是 0 行**；`core-sync` 客户端已写但**无真实对端** → 验证级别只能记为「集成(mock)」，**不得在任何交付里写「同步已就绪」**。
 5. **阶段 E · 桌面端与多端** —— 桌面捕获入口（浏览器扩展 / 全局快捷键）优先于灵动岛；README 承诺的「电脑↔手机两个端」目前只有 CLI 驱动器。
