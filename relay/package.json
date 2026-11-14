@@ -1,0 +1,19 @@
+{
+  "name": "znote-relay",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Z-Note 中继 —— 应用内更新的分发通道（APK + 版本清单）",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "esbuild src/index.ts --bundle --format=esm --outfile=.tmp-worker.mjs && node test-worker-routes.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.6.3",
+    "wrangler": "^4.0.0"
+  }
+}

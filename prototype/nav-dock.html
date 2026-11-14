@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Z-Note · 底栏第三格怎么定（基于 architecture.html 现行稿）</title>
+<style>
+/* ============================================================
+   底栏第三格 · 方案评审
+   基准：prototype/architecture.html（11-13 12:37，最新稿）
+        prototype/dock-options.html（11-13 12:15，底栏形态）
+   几何：药丸 viewBox 400×80 · 圆角 24 · 凹槽 x151→249 深 38
+        dockwrap 左右 28 离底 14 高 80 · tabs padding 0 24 · 缺口 96
+        FAB 70×70 上探 26 · 设备 412×880
+   ============================================================ */
+:root{
+  --font-serif:"Noto Serif SC","Source Han Serif SC","Songti SC","SimSun",serif;
+  --font-sans:"Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --font-mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;
+  --bg:#0C0E13; --text:#F2F2F4; --text-2:#B4B7C0; --text-3:#868A93;
+  --hair:rgba(255,255,255,.10);
+  --accent:#7FD7E8; --accent-ink:#CDEBF2;
+  --action:#E8B87A; --action-ink:#201A10;
+  --done:#9CD5AE; --danger:#E0705A;
+  --glass:rgba(255,255,255,.055);
+  --glass-2:rgba(255,255,255,.085);
+  --glass-line:rgba(255,255,255,.11);
+  --glass-top:rgba(255,255,255,.20);
+  --shadow:0 14px 38px rgba(0,0,0,.34);
+  --dock-fill:rgba(50,55,66,.94); --dock-line:rgba(255,255,255,.16);
+  --s-xs:4px;--s-sm:8px;--s-md:12px;--s-lg:16px;--s-xl:24px;--s-xxl:32px;
+  --dev-w:412px; --dev-h:880px; --scale:.84;
+}
+html[data-theme="light"]{
+  --bg:#F7F5F1; --text:#1A1A1C; --text-2:#575A62; --text-3:#6E6C66;
+  --hair:rgba(20,22,28,.10);
+  --accent:#0E6B7E; --accent-ink:#0E6B7E;
+  --action:#1F2833; --action-ink:#FFFFFF;
+  --done:#2E6B4F; --danger:#A63A22;
+  --glass:rgba(255,255,255,.78);
+  --glass-2:rgba(255,255,255,.94);
+  --glass-line:rgba(20,22,28,.08);
+  --glass-top:rgba(255,255,255,.95);
+  --shadow:0 10px 28px rgba(38,34,28,.09);
+  --dock-fill:#FFFFFF; --dock-line:rgba(20,22,28,.07);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{font-family:var(--font-sans);background:var(--bg);color:var(--text);-webkit-font-smoothing:antialiased;font-size:14px;line-height:1.6}
+svg{display:block}
+
+.board{max-width:1820px;margin:0 auto;padding:52px 44px 110px;position:relative;overflow:hidden}
+.board:before{content:"";position:absolute;width:860px;height:860px;left:-260px;top:-340px;border-radius:50%;
+  background:radial-gradient(circle,rgba(127,215,232,.14),transparent 68%);pointer-events:none}
+.board>*{position:relative}
+
+.head{display:flex;gap:56px;align-items:flex-start;justify-content:space-between;
+  padding-bottom:30px;margin-bottom:40px;border-bottom:1px solid var(--hair)}
+.head__k{font-size:12px;letter-spacing:.20em;color:var(--text-3);text-transform:uppercase}
+.head__t{font-family:var(--font-serif);font-size:50px;font-weight:700;line-height:1.06;margin:14px 0 0}
+.head__s{font-size:14.5px;line-height:1.95;color:var(--text-2);margin-top:18px;max-width:760px}
+.head__s b{color:var(--text);font-weight:600}
+.head__s .no{color:var(--danger);font-weight:600}
+.head__s .yes{color:var(--done);font-weight:600}
+.themetoggle{display:flex;gap:8px;margin-top:24px}
+.themetoggle button{font:inherit;font-size:12.5px;padding:7px 16px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--glass-line);background:var(--glass);color:var(--text-2)}
+.themetoggle button.on{border-color:var(--accent);background:rgba(127,215,232,.14);color:var(--accent-ink);font-weight:600}
+
+/* 判据卡 */
+.verdict{width:640px;flex:none;border-radius:20px;background:var(--glass-2);border:1px solid var(--glass-line);
+  box-shadow:inset 0 1px 0 var(--glass-top),var(--shadow);overflow:hidden}
+.verdict__t{font-family:var(--font-serif);font-size:21px;font-weight:600;padding:22px 26px 0}
+.verdict__s{font-size:13px;line-height:1.8;color:var(--text-2);padding:10px 26px 0}
+.vsec{padding:18px 26px 4px;border-top:1px solid var(--hair);margin-top:16px}
+.vsec__h{font-size:11.5px;letter-spacing:.18em;color:var(--text-3);text-transform:uppercase;margin-bottom:12px}
+table.vt{width:100%;border-collapse:collapse;font-size:12.5px}
+table.vt th{text-align:left;font-weight:400;color:var(--text-3);font-size:11px;letter-spacing:.08em;padding:0 3px 8px 0;text-transform:uppercase}
+table.vt th.c{text-align:center;width:40px}
+table.vt td{padding:8px 3px 8px 0;border-top:1px solid var(--hair);color:var(--text-2);vertical-align:top}
+table.vt td.c{text-align:center}
+table.vt td.k{color:var(--text)}
+table.vt td.c.win{color:var(--done);font-weight:700}
+table.vt td.c.lose{color:var(--danger);font-weight:700}
+table.vt td.c.part{color:var(--action);font-weight:700}
+table.vt td.c:nth-child(6),table.vt th.c:nth-child(6){background:rgba(127,215,232,.09);border-radius:6px}
+table.vt th.c:nth-child(6){color:var(--accent-ink)}
+.verdict__ft{padding:16px 26px 22px;font-size:13px;line-height:1.85;color:var(--text-2);border-top:1px solid var(--hair);margin-top:16px}
+.verdict__ft b{color:var(--action);font-weight:600}
+.verdict__ft code{font-family:var(--font-mono);font-size:12px;color:var(--accent-ink)}
+
+/* 章节 */
+.sect-h{display:flex;align-items:baseline;gap:14px;margin-bottom:6px}
+.sect-h h2{font-family:var(--font-serif);font-size:28px;font-weight:600}
+.sect-h span{font-size:12px;color:var(--text-3);font-family:var(--font-mono);letter-spacing:.06em}
+.sect-sub{font-size:13.5px;color:var(--text-2);line-height:1.9;margin-bottom:24px;max-width:960px}
+.sect-sub b{color:var(--text);font-weight:600}
+
+/* 五方案对比 */
+.cmp-row{display:grid;grid-template-columns:210px 1fr 1fr 1fr;gap:0 26px;align-items:center;
+  padding:18px 22px;margin-bottom:10px;border-radius:16px;border:1px solid var(--hair);background:var(--glass)}
+.cmp-row.win{border-color:rgba(127,215,232,.5);background:rgba(127,215,232,.07)}
+.cmp-row .id{font-family:var(--font-serif);font-size:25px;font-weight:700;line-height:1.1}
+.cmp-row .id small{display:block;font-family:var(--font-sans);font-size:12px;font-weight:400;color:var(--text-3);margin-top:6px}
+.cmp-row.win .id{color:var(--accent-ink)}
+.tag-v{display:inline-block;margin-top:9px;font-size:11px;letter-spacing:.08em;padding:3px 10px;border-radius:999px;
+  border:1px solid var(--accent);color:var(--accent-ink);background:rgba(127,215,232,.12)}
+.tag-v.no{border-color:var(--hair);color:var(--text-3);background:transparent}
+.tag-v.part{border-color:rgba(232,184,122,.45);color:var(--action);background:rgba(232,184,122,.1)}
+.cmp-row .cell{font-size:12.5px;line-height:1.75;color:var(--text-2)}
+.cmp-row .cell b{color:var(--text);font-weight:600;display:block;margin-bottom:3px}
+.cmp-row .cell .no{color:var(--danger)}
+.cmp-row .cell .yes{color:var(--done)}
+.cmp-row .cell .warn{color:var(--action)}
+
+/* 底栏结构条（照 architecture.html 的真实几何：400×80 path） */
+.bar{position:relative;height:80px;max-width:520px}
+.bar svg{width:100%;height:80px;overflow:visible}
+.bar__t{position:absolute;inset:0;display:flex;align-items:center;padding:0 24px}
+.bar__t i{flex:1;text-align:center;font-style:normal;font-size:12px;color:var(--text-3)}
+.bar__t i.on{color:var(--accent);font-weight:600}
+.bar__t i svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;
+  display:block;margin:0 auto 3px}
+.bar__t i.on svg{stroke-width:2.2}
+.bar__gap{flex:none;width:96px}
+.bar__fab{position:absolute;left:50%;top:-26px;width:70px;height:70px;margin-left:-35px;border-radius:50%;
+  display:flex;align-items:center;justify-content:center;
+  background:linear-gradient(180deg,#F0C78E,#E0A765);color:#201A10;
+  box-shadow:0 10px 22px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.24)}
+html[data-theme="light"] .bar__fab{background:linear-gradient(180deg,#2A2F39,#15191F);color:#fff;
+  box-shadow:0 6px 16px rgba(24,28,36,.26),inset 0 1px 0 rgba(255,255,255,.16)}
+.bar__fab svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round}
+/* 3 格时中央键无处安放 —— 退到右端（这正是 D 方案的论点） */
+.bar__fab.side{left:auto;right:26px;margin-left:0}
+
+/* 展示板 */
+.stage{display:flex;gap:44px;align-items:flex-start}
+.col-left{width:390px;flex:none;position:sticky;top:30px}
+.col-right{flex:1;display:flex;flex-wrap:wrap;gap:34px 40px;align-items:flex-start;justify-content:center}
+.notes{font-size:13px;line-height:1.9;color:var(--text-2)}
+.notes h3{font-family:var(--font-serif);font-size:20px;font-weight:600;color:var(--text);margin-bottom:12px}
+.kb{border-radius:16px;background:var(--glass);border:1px solid var(--glass-line);padding:16px 18px;margin-bottom:12px}
+.kb b{color:var(--text);font-weight:600;display:block;margin-bottom:6px;font-size:13.5px}
+.kb p{margin:0 0 8px}
+.kb p:last-child{margin-bottom:0}
+.kb ul{margin:6px 0 0 16px}
+.kb li{margin-bottom:4px}
+.kb code{font-family:var(--font-mono);font-size:11.5px;color:var(--accent-ink)}
+.warnb{border-radius:16px;border:1px dashed rgba(224,112,90,.42);background:rgba(224,112,90,.06);padding:16px 18px;margin-bottom:12px}
+.warnb b{display:block;margin-bottom:7px;color:var(--danger);font-size:13.5px}
+.warnb p{margin:0}
+
+/* 设备 */
+.phone{width:432px}
+.phone.hero{width:520px}
+.frame{position:relative;width:412px;height:880px;padding:10px;background:#171a20;border-radius:40px;
+  box-shadow:0 0 0 2px #2a2d34,0 20px 60px rgba(0,0,0,.42)}
+.phone.hero .frame{transform:scale(1.2);transform-origin:top left}
+.phone.hero .caption{margin-top:126px}
+html[data-theme="light"] .frame{background:#22252b;box-shadow:0 0 0 2px #3a3e46,0 20px 60px rgba(38,34,28,.22)}
+.screen{position:relative;width:412px;height:880px;border-radius:32px;overflow:hidden;background:var(--bg)}
+.sbar{position:absolute;top:0;left:0;right:0;height:26px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;font-size:13px;font-weight:600;color:var(--text);z-index:20;pointer-events:none}
+.sbar .sg{display:flex;align-items:center;gap:5px}
+.batt{width:20px;height:9px;border:1.4px solid currentColor;border-radius:2px;position:relative;padding:1px}
+.batt u{position:absolute;left:1px;top:1px;bottom:1px;background:currentColor;border-radius:1px}
+.punch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:12px;height:12px;background:#000;border-radius:50%;z-index:30}
+.navbar{position:absolute;bottom:0;left:0;right:0;height:20px;display:flex;align-items:center;justify-content:center;z-index:10}
+.navbar i{display:block;width:96px;height:4px;border-radius:999px;background:rgba(255,255,255,.28)}
+html[data-theme="light"] .navbar i{background:rgba(20,22,28,.24)}
+.caption{font-size:13px;line-height:1.85;color:var(--text-3);max-width:432px;margin-top:16px;padding-top:12px;border-top:1px solid var(--hair)}
+.caption b{color:var(--text);font-weight:600;font-family:var(--font-serif);font-size:15px}
+.caption em{font-style:normal;color:var(--accent)}
+
+/* 屏内 */
+.app{position:absolute;top:26px;left:0;right:0;bottom:20px;overflow:hidden;background:var(--bg);color:var(--text)}
+.scroll{position:absolute;inset:0;z-index:2;overflow-y:auto;padding:0 18px 150px;scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+
+/* 刊头 */
+.mast{padding:16px 0 12px;border-bottom:1px solid var(--hair);margin-bottom:14px}
+.mast__k{display:flex;align-items:center;gap:10px;font-size:10.5px;letter-spacing:.20em;color:var(--text-3);text-transform:uppercase}
+.mast__k .n{margin-left:auto;font-family:var(--font-mono);font-size:11px;letter-spacing:.1em}
+.mast__bell{width:30px;height:30px;border-radius:10px;border:1px solid var(--hair);background:var(--glass);
+  display:flex;align-items:center;justify-content:center;color:var(--text-2);flex:none}
+.mast__bell svg{width:16px;height:16px}
+.mast__t{font-family:var(--font-serif);font-size:32px;font-weight:600;line-height:1.14;margin:9px 0 0;color:var(--text)}
+.mast__s{font-size:13px;line-height:1.7;color:var(--text-2);margin-top:7px}
+
+/* 搜索槽 */
+.gsearch{display:flex;align-items:center;gap:9px;padding:11px 13px;border-radius:13px;margin-bottom:14px;
+  background:var(--glass);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-top);color:var(--text-3);font-size:13px}
+.gsearch svg{width:16px;height:16px;flex:none}
+
+/* 玻璃捕获窗 */
+.win{padding:16px 17px 17px;border-radius:18px;margin-bottom:16px;background:var(--glass-2);border:1px solid var(--glass-line);
+  box-shadow:inset 0 1px 0 var(--glass-top),0 12px 28px rgba(0,0,0,.26)}
+.win__k{font-size:10.5px;letter-spacing:.20em;color:var(--accent);text-transform:uppercase}
+.win__t{font-family:var(--font-serif);font-size:22px;font-weight:600;margin:9px 0 4px;color:var(--text)}
+.win__d{font-size:12.5px;line-height:1.65;color:var(--text-2)}
+.win__row{display:flex;align-items:center;gap:9px;padding:10px 12px;border-radius:11px;margin-top:12px;
+  background:rgba(0,0,0,.26);border:1px solid var(--glass-line);font-size:13.5px;color:var(--text-3)}
+.win__row .sp{flex:1}
+.win__row b{color:var(--accent);font-weight:400}
+.win__btn{margin-top:11px;width:100%;height:42px;border:none;border-radius:999px;font:inherit;font-size:14px;font-weight:700;cursor:pointer;
+  background:linear-gradient(135deg,#F0C78E,#E0A765);color:#201A10}
+html[data-theme="light"] .win__btn{background:linear-gradient(135deg,#2A2F39,#15191F);color:#fff}
+
+/* 数据片 */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stat{padding:11px 9px 10px;border-radius:13px;background:var(--glass);border:1px solid var(--glass-line);
+  box-shadow:inset 0 1px 0 var(--glass-top);cursor:pointer}
+.stat__k{font-size:9.5px;letter-spacing:.14em;color:var(--text-3);text-transform:uppercase}
+.stat__n{font-family:var(--font-mono);font-size:22px;line-height:1;margin:7px 0 2px;color:var(--text)}
+.stat__n.a{color:var(--action)}.stat__n.c{color:var(--accent)}.stat__n.g{color:var(--done)}
+.stat__u{font-size:10.5px;color:var(--text-3)}
+
+/* 区块 */
+.blk{display:flex;align-items:baseline;gap:9px;margin:20px 0 10px}
+.blk i{font-style:normal;font-family:var(--font-mono);font-size:11px;color:var(--text-3);letter-spacing:.1em}
+.blk b{font-family:var(--font-serif);font-size:17px;font-weight:600;color:var(--text)}
+.blk span{margin-left:auto;font-size:12px;color:var(--text-3)}
+
+/* 条目 */
+.item{padding:12px 13px;border-radius:13px;margin-bottom:8px;background:var(--glass);border:1px solid var(--glass-line);
+  box-shadow:inset 0 1px 0 var(--glass-top);cursor:pointer}
+.item__t{font-size:14.5px;font-weight:600;line-height:1.45;color:var(--text)}
+.item__f{display:flex;align-items:center;gap:7px;margin-top:8px;font-size:11.5px;color:var(--text-3);flex-wrap:wrap}
+.pill{font-size:10.5px;padding:2px 8px;border-radius:5px;background:var(--glass-2);color:var(--text-2);border:1px solid var(--hair)}
+.pill.t{background:rgba(127,215,232,.13);color:var(--accent-ink);border-color:transparent}
+.pill.due{background:rgba(232,184,122,.15);color:var(--action);border-color:transparent}
+.pill.done{background:rgba(156,213,174,.14);color:var(--done);border-color:transparent}
+
+/* 横向日期条 */
+.datestrip{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:4px 0 10px;margin-bottom:6px}
+.datestrip::-webkit-scrollbar{display:none}
+.ds{flex:none;width:42px;text-align:center;padding:7px 0 6px;border-radius:12px;border:1px solid var(--hair);cursor:pointer}
+.ds em{font-style:normal;display:block;font-size:10.5px;color:var(--text-3)}
+.ds b{display:block;font-family:var(--font-mono);font-size:15px;margin-top:4px;color:var(--text);font-weight:500}
+.ds i{display:block;width:5px;height:5px;border-radius:50%;margin:5px auto 0;background:transparent}
+.ds.has i{background:var(--accent)}
+.ds.on{background:var(--glass-2);border-color:var(--accent)}
+.ds.on b{color:var(--accent-ink);font-weight:700}
+
+/* 时间线竖轨 */
+.tl{position:relative;padding-left:22px}
+.tl:before{content:"";position:absolute;left:5px;top:4px;bottom:4px;width:1px;background:var(--hair)}
+.tl__d{position:relative;margin:16px 0 8px}
+.tl__d b{font-family:var(--font-serif);font-size:15px;color:var(--text)}
+.tl__d span{font-size:11.5px;color:var(--text-3);margin-left:8px}
+.tl__d:before{content:"";position:absolute;left:-21px;top:6px;width:9px;height:9px;border-radius:50%;
+  background:var(--accent);box-shadow:0 0 0 3px var(--bg)}
+
+/* 类型分布 */
+.dist{margin-bottom:10px}
+.dist__r{display:flex;align-items:center;gap:9px;padding:11px 0;border-bottom:1px solid var(--hair);font-size:13.5px}
+.dist__r i{width:9px;height:9px;border-radius:3px;flex:none}
+.dist__r b{font-weight:600;color:var(--text)}
+.dist__r span{margin-left:auto;font-family:var(--font-mono);font-size:12px;color:var(--text-3)}
+.dist__bar{height:4px;border-radius:999px;background:var(--glass-2);overflow:hidden;margin-top:7px}
+.dist__bar u{display:block;height:100%;border-radius:999px}
+
+/* 操作卡 */
+.op{padding:13px 14px;border-radius:14px;margin-bottom:9px;background:var(--glass);border:1px solid var(--glass-line);
+  box-shadow:inset 0 1px 0 var(--glass-top);cursor:pointer}
+.op b{font-size:14px;font-weight:600;color:var(--text)}
+.op p{font-size:12px;line-height:1.7;color:var(--text-2);margin-top:5px}
+.op .tag-s{font-size:10.5px;padding:2px 8px;border-radius:5px;background:rgba(232,184,122,.15);color:var(--action);margin-left:8px}
+
+/* 设置分组 */
+.grp{margin-bottom:18px}
+.grp__h{display:flex;align-items:baseline;gap:9px;margin-bottom:8px}
+.grp__h i{font-style:normal;font-family:var(--font-mono);font-size:11px;color:var(--text-3);letter-spacing:.1em}
+.grp__h b{font-family:var(--font-serif);font-size:16px;font-weight:600;color:var(--text)}
+.grp__h span{margin-left:auto;font-size:12px;color:var(--text-3)}
+.srow{display:flex;align-items:center;gap:11px;padding:12px 13px;border-radius:13px;margin-bottom:7px;
+  background:var(--glass);border:1px solid var(--glass-line);box-shadow:inset 0 1px 0 var(--glass-top);cursor:pointer}
+.srow__i{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;flex:none;
+  background:var(--glass-2);border:1px solid var(--hair);color:var(--text-2)}
+.srow__i svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.srow__t{flex:1;min-width:0;font-size:13.5px;color:var(--text)}
+.srow__t small{display:block;font-size:11.5px;color:var(--text-3);margin-top:3px}
+.srow__v{font-size:11.5px;color:var(--text-3);flex:none;max-width:110px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.srow__v.on{color:var(--accent)}
+
+/* 视图屏 */
+.vtabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}
+.vtab{font-size:12.5px;padding:6px 12px;border-radius:999px;border:1px solid var(--hair);background:var(--glass);
+  color:var(--text-2);cursor:pointer}
+.vtab.on{border-color:var(--accent);background:rgba(127,215,232,.13);color:var(--accent-ink);font-weight:600}
+.condbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;margin-bottom:12px;
+  background:var(--glass);border:1px solid var(--glass-line)}
+.condbar em{font-style:normal;font-size:11px;letter-spacing:.12em;color:var(--text-3);text-transform:uppercase;margin-right:3px}
+.condbar span{font-size:12px;padding:3px 9px;border-radius:6px;background:rgba(127,215,232,.13);color:var(--accent-ink)}
+.condbar a{margin-left:auto;font-size:12px;color:var(--accent);cursor:pointer;text-decoration:none}
+
+/* 详情 */
+.dhead{display:flex;align-items:center;gap:10px;padding:12px 0 11px;border-bottom:1px solid var(--hair)}
+.dhead .bk{width:30px;height:30px;border-radius:9px;border:1px solid var(--hair);background:var(--glass);
+  display:flex;align-items:center;justify-content:center;color:var(--text-2);cursor:pointer;font-size:15px}
+.dhead b{font-size:13px;color:var(--text-2);font-weight:500}
+.dhead .x{margin-left:auto;width:30px;height:30px;border-radius:9px;border:1px solid var(--hair);background:var(--glass);
+  display:flex;align-items:center;justify-content:center;color:var(--text-2);cursor:pointer}
+.det{padding:16px 0 0}
+.det h2{font-size:19px;font-weight:700;line-height:1.45;margin-bottom:12px;color:var(--text)}
+.det .sub{font-size:11.5px;color:var(--text-3);margin-bottom:12px}
+.attr{display:flex;align-items:center;gap:12px;padding:11px 0;border-top:1px solid var(--hair);font-size:13.5px}
+.attr b{width:40px;flex:none;font-weight:400;font-size:12.5px;color:var(--text-3)}
+.attr .v{flex:1;min-width:0;color:var(--text)}
+.attr .v u{text-decoration:none;border-bottom:1px dashed var(--hair);cursor:pointer}
+.state{position:absolute;left:0;right:0;bottom:0;z-index:22;display:flex;gap:7px;padding:11px 16px 14px;
+  background:rgba(10,12,17,.86);border-top:1px solid var(--hair)}
+html[data-theme="light"] .state{background:rgba(247,245,241,.92)}
+.state button{flex:1;height:40px;border-radius:11px;border:1px solid var(--hair);background:var(--glass);color:var(--text-2);
+  font:inherit;font-size:13px;cursor:pointer}
+.state button.on{background:rgba(127,215,232,.15);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+
+/* 半屏面板 */
+.scrim{position:absolute;inset:0;background:rgba(4,6,10,.66);z-index:40;display:flex;align-items:flex-end}
+html[data-theme="light"] .scrim{background:rgba(40,36,30,.42)}
+.sheet{width:100%;background:var(--bg);border-top:1px solid var(--hair);border-radius:22px 22px 0 0;padding:10px 18px 24px;
+  box-shadow:0 -14px 40px rgba(0,0,0,.4)}
+.sheet__grip{width:38px;height:4px;border-radius:999px;background:var(--text-3);opacity:.5;margin:0 auto 14px;cursor:grab}
+.sheet h4{font-family:var(--font-serif);font-size:19px;font-weight:600;margin-bottom:4px;color:var(--text)}
+.sheet p{font-size:12px;color:var(--text-3);margin-bottom:14px}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opts span{padding:8px 14px;border-radius:10px;background:var(--glass-2);border:1px solid var(--hair);font-size:13px;color:var(--text-2);cursor:pointer}
+.opts span.on{background:rgba(127,215,232,.16);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.sheet textarea{width:100%;height:96px;background:rgba(0,0,0,.24);border:1px solid var(--glass-line);border-radius:12px;
+  padding:12px;font:inherit;font-size:14px;color:var(--text);resize:none;outline:none}
+.sheet .btn{width:100%;height:46px;margin-top:12px;border:none;border-radius:999px;font:inherit;font-size:14.5px;font-weight:700;cursor:pointer;
+  background:linear-gradient(135deg,#F0C78E,#E0A765);color:#201A10}
+html[data-theme="light"] .sheet .btn{background:linear-gradient(135deg,#2A2F39,#15191F);color:#fff}
+
+/* 底栏（照 architecture.html 几何） */
+.dockfade{position:absolute;left:0;right:0;bottom:0;height:150px;z-index:7;pointer-events:none;
+  background:linear-gradient(180deg,transparent,rgba(10,12,17,.72) 46%,rgba(10,12,17,.95) 74%)}
+html[data-theme="light"] .dockfade{background:linear-gradient(180deg,transparent,rgba(242,239,232,.80) 46%,rgba(242,239,232,.97) 74%)}
+.dockwrap{position:absolute;left:28px;right:28px;bottom:14px;height:80px;z-index:9}
+.dock__svg{position:absolute;inset:0;width:100%;height:80px;overflow:visible;filter:drop-shadow(0 10px 22px rgba(0,0,0,.30))}
+.docktabs{position:absolute;inset:0;display:flex;align-items:center;padding:0 24px}
+.docktabs a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  color:var(--text-3);font-size:10.5px;cursor:pointer;user-select:none}
+.docktabs a.on{color:var(--accent)}
+.docktabs a svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.docktabs a.on svg{stroke-width:2.2}
+.dockgap{flex:none;width:96px}
+.dockfab{position:absolute;left:50%;top:-26px;width:70px;height:70px;margin-left:-35px;border-radius:50%;z-index:2;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;
+  background:linear-gradient(180deg,#F0C78E,#E0A765);color:#201A10;
+  box-shadow:0 10px 22px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.24)}
+html[data-theme="light"] .dockfab{background:linear-gradient(180deg,#2A2F39,#15191F);color:#fff;
+  box-shadow:0 6px 16px rgba(24,28,36,.26),inset 0 1px 0 rgba(255,255,255,.16)}
+.dockfab svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+
+.foot{margin-top:70px;padding-top:26px;border-top:1px solid var(--hair);font-size:12.5px;line-height:1.9;color:var(--text-3)}
+.foot b{color:var(--text-2);font-weight:600}
+.foot code{font-family:var(--font-mono);color:var(--accent-ink);font-size:12px}
+</style>
+</head>
+<body>
+<div class="board">
+
+  <header class="head">
+    <div>
+      <div class="head__k">Z-Note · 底栏第三格</div>
+      <h1 class="head__t">「类型」这一格，该换成什么</h1>
+      <p class="head__s">
+        基准稿是 <b>prototype/architecture.html（11-13）</b>：底栏四格已定为
+        <b>今日 · 时间线 · 类型 · 我的</b> + 中央捕获键，四层导航（一级底栏 / 二级全屏 ← / 半屏面板 下滑关 / 外部独立 Activity ✕）也定了。<br><br>
+        所以这次真正要问的不是「底栏分几格」，而是<b>第三格那一格该放什么</b>。<br><br>
+        结论：<span class="no">A / C 否决</span>（两格内容类型名 + 砍掉时间线）；
+        <span class="no">D 否决</span>（3 格放不下中央捕获键，「库」是抽屉）；
+        <span class="yes">B 的骨架对</span>（前两格与现行稿完全一致），但第三格不该是「标签」——
+        标签是<b>属性</b>（<code>Value::Tags</code>），而且标签浏览与半屏「二次筛选」重复。<br><br>
+        推荐 <b>B′：今日 · 时间线 · 视图 · 我的</b>。「类型」这一格<b>拆开</b>——
+        浏览部分（类型分布 / 按类型看）并进「视图」，管理部分（新增 / 定义 / 排序 / 画布）<b>下沉到二级的「类型管理」</b>（S09 规格本来就存在）。
+      </p>
+      <div class="themetoggle">
+        <button id="tDark" class="on" onclick="setTheme('dark')">深色</button>
+        <button id="tLight" onclick="setTheme('light')">浅色</button>
+      </div>
+    </div>
+
+    <div class="verdict">
+      <div class="verdict__t">判据逐条对表</div>
+      <div class="verdict__s">判据来自 Z-Note 的三条硬事实：<b>类型是数据层</b>（D31/D18）· <b>标签是属性</b>（<code>Value::Tags</code>）· <b>找回率 ≥9/10 是生死判据</b>（A3）。</div>
+      <div class="vsec">
+        <div class="vsec__h">判定</div>
+        <table class="vt" id="vt"></table>
+      </div>
+      <div class="verdict__ft">
+        <b>B′ 的四条轴</b><br>
+        <code>今日</code> = 当下（系统生成的队列）· <code>时间线</code> = 过去（全量倒序）
+        · <code>视图</code> = 检索（8 个预置视图 + 组合筛选 + 类型分布）
+        · <code>我的</code> = 配置<br>
+        无一格是内容类型；时间线保住一级（找回 1 步）；新增自定义类型只在「视图」多一个 chip，底栏不动。
+      </div>
+    </div>
+  </header>
+
+  <section>
+    <div class="sect-h"><h2>五个第三格方案</h2><span>THIRD-TAB OPTIONS</span></div>
+    <p class="sect-sub">
+      前四行是你给的方案，第五行是改一格后的版本。底栏结构条按 <b>architecture.html 的真实几何</b>绘制
+      （药丸 400×80 / 圆角 24 / 凹槽 x151→249 深 38 / FAB 70 上探 26 / 缺口 96）。
+    </p>
+    <div id="cmp"></div>
+  </section>
+
+  <section style="margin-top:64px">
+    <div class="sect-h"><h2>B′ · 高保真</h2><span>HI-FIDELITY</span></div>
+    <p class="sect-sub">
+      视觉与几何全部对齐 <b>prototype/architecture.html</b> 的四屏实际界面：刊头编号 01/04、玻璃捕获窗、四块可点数据片、横向日期条 + 天分组 + 竖轨、类型分布、我的三分组。
+      每台独立状态机：底栏可切、页签可切、捕获窗与筛选面板可开合。
+    </p>
+    <div class="stage">
+      <aside class="col-left">
+        <div class="notes">
+          <h3>为什么「类型」该拆开</h3>
+          <div class="kb">
+            <b>现行「类型」这一格混了三件事</b>
+            <ul>
+              <li><b>浏览</b>：类型分布（6 条 / 待办 3 / 笔记 2 / 素材 1）、按类型看条目</li>
+              <li><b>管理</b>：新增类型、类型定义、排序</li>
+              <li><b>另一种浏览形态</b>：空间画布（D33，某类型的专属画布）</li>
+            </ul>
+            <p>一级 tab 装不下三件事 → 结果是每件都只做了一半，而四层结构里「管理」本来就该在二级（S09 已是二级规格）。</p>
+          </div>
+          <div class="kb">
+            <b>拆开后各归其位</b>
+            <ul>
+              <li>类型分布 + 按类型看 → 「视图」屏（预置视图「按类型」）</li>
+              <li>新增 / 定义 / 排序 → 二级全屏页「类型管理」（S09，已存在）</li>
+              <li>空间画布 → 「视图」里某类型的画布入口（D33，阶段 B）</li>
+            </ul>
+            <p>底栏四格于是变成同层级的意图：<b>当下 / 过去 / 检索 / 配置</b>。</p>
+          </div>
+          <div class="warnb">
+            <b>唯一软肋：画布入口变深</b>
+            <p>现行稿把「空间画布」放在一级「类型」屏里，是个显性入口；改成「视图」后要先点「视图」再找类型。
+            如果 <b>D33 画布是这轮的重点</b>，那「类型」就该留在底栏，本方案不适用。
+            这是 B′ 唯一需要你拍板的取舍点。</p>
+          </div>
+          <div class="kb">
+            <b>顺带两件与本轮无关、但查出来的漂移</b>
+            <ul>
+              <li><b>Dock 几何</b>：<code>theme/Dock.kt</code> 写的是 68 高 / S 曲线凹口（半宽 42 深 32），
+                最新稿是 80 高 / C 曲线凹槽（151→249 深 38）。<code>Dock.kt</code> 注释自称「照 architecture.html 方案 A」，但数值对不上。</li>
+              <li><b>Token 单一数据源</b>：<code>design-tokens.json</code> 还是 11-08 的 dir-16 值
+                （<code>--surface-base:#07070A</code> / <code>--pill-bg:#20232E</code>），
+                11-13 的三份稿子用的是另一套（<code>--bg:#0C0E13</code> / <code>--dock-fill:rgba(50,55,66,.94)</code>），
+                <b>没回写</b>。所以 Android 侧现在是拿旧 token 在实现。</li>
+            </ul>
+            <p>这两件都超出本轮范围，要修的话得先更新 <code>design-tokens.json</code> 再跑 <code>tools/gen_color_kt.py</code>（CLAUDE.md 约束 18）。</p>
+          </div>
+        </div>
+      </aside>
+      <div class="col-right" id="phones"></div>
+    </div>
+  </section>
+
+  <div class="foot">
+    <b>口径</b> · 本页只评审<b>一级底栏第三格</b>，不动四层导航结构与各屏既有规格。
+    视觉与几何抄自 <code>prototype/architecture.html</code>（11-13 12:37）与 <code>prototype/dock-options.html</code>（11-13 12:15）。
+    原型是评审载体，验证「流程顺不顺」，验证不了「用户会不会用」——后者只能靠真机 A1/A3 观测。
+  </div>
+</div>
+
+<script>
+var ICON = {
+  today:'<path d="M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/>',
+  timeline:'<path d="M6 4h12l-1.4 16.4a2 2 0 0 1-2 1.9H9.4a2 2 0 0 1-2-1.9z"/><path d="M10 10h4M10 14h4"/>',
+  types:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  view:'<path d="M4.2 5.3h15.6l-6.1 7.3v5.1l-3.4 1.8v-6.9z"/><path d="M9 5.3 12 9.1l3-3.8"/>',
+  me:'<circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/>',
+  bell:'<path d="M18 15.5V11a6 6 0 1 0-12 0v4.5L4.5 18h15L18 15.5z"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>'
+};
+function ico(n,s){return '<svg viewBox="0 0 24 24" width="'+(s||22)+'" height="'+(s||22)+'">'+ICON[n]+'</svg>';}
+
+/* 底栏 path —— 照 architecture.html */
+var DOCK_PATH = "M24,0 H151 C166,0 180,38 200,38 C220,38 234,0 249,0 H376 A24,24 0 0 1 400,24 V56 A24,24 0 0 1 376,80 H24 A24,24 0 0 1 0,56 V24 A24,24 0 0 1 24,0 Z";
+
+var TABS = [
+  {id:'today',    label:'今日',   ic:'today'},
+  {id:'timeline', label:'时间线', ic:'timeline'},
+  {id:'view',     label:'视图',   ic:'view'},
+  {id:'me',       label:'我的',   ic:'me'}
+];
+function dockHTML(active){
+  var h = '<div class="dockfade"></div><div class="dockwrap">'+
+    '<svg class="dock__svg" viewBox="0 0 400 80" preserveAspectRatio="none">'+
+    '<path d="'+DOCK_PATH+'" fill="var(--dock-fill)" stroke="var(--dock-line)" stroke-width="1"/></svg>'+
+    '<div class="docktabs">';
+  TABS.forEach(function(t,i){
+    if(i===2) h += '<span class="dockgap"></span>';
+    h += '<a class="'+(t.id===active?'on':'')+'" data-tab="'+t.id+'">'+ico(t.ic,19)+'<span>'+t.label+'</span></a>';
+  });
+  h += '</div><div class="dockfab" data-fab="1">'+ico('plus',28)+'</div></div>';
+  return h;
+}
+
+/* ---------- 判据 ---------- */
+var CRIT = [
+  {k:'保住时间线一级（找回率 A3）',      a:0,b:2,c:0,d:0,e:2},
+  {k:'无一格是内容类型名（D31）',        a:0,b:2,c:0,d:2,e:2},
+  {k:'第三格承载的是「组织/检索」而非属性', a:1,b:0,c:0,d:2,e:2},
+  {k:'类型管理有落点（不丢功能）',        a:2,b:0,c:2,d:2,e:2},
+  {k:'4 格 + 中央捕获键（D35 几何不变）',  a:2,b:2,c:2,d:0,e:2},
+  {k:'不与半屏「二次筛选」重复',          a:2,b:0,c:2,d:1,e:2}
+];
+var MARK={0:['✕','lose'],1:['△','part'],2:['✓','win']};
+
+var OPTS=[
+  {id:'A', name:'今日 · 计划 · 笔记 · 我的', tabs:['今日','计划','笔记','我的'], ic:['today','types','types','me'], v:'否决', vc:'no',
+   axis:'<b>两格是内容类型名</b>（计划 / 笔记）',
+   find:'<b class="no">2 步</b> —— 时间线被藏进首页或筛选',
+   other:'<b class="no">重复</b>：〈计划〉与今日屏的唤醒队列同源；新增类型后底栏失配',
+   why:'把两个 type_def 的名字写进一级导航 → 用户自定义第三个类型时，底栏立刻不完整（D31）。'},
+  {id:'B', name:'今日 · 时间线 · 标签 · 我的', tabs:['今日','时间线','标签','我的'], ic:['today','timeline','types','me'], v:'骨架对 · 第三格错', vc:'part',
+   axis:'<b>前两格与现行稿完全一致</b> ✓',
+   find:'<b class="yes">1 步</b> —— 时间线保住 ✓',
+   other:'<b class="no">标签是属性</b>；类型管理（新增 / 定义 / 画布）失去一级落点',
+   why:'「标签」= <code>Value::Tags</code> 属性行。把它提到一级 = 给内容加一条平行的组织维度，且与半屏「二次筛选」重复。'},
+  {id:'C', name:'今日 · 笔记 · 日程 · 我的', tabs:['今日','笔记','日程','我的'], ic:['today','types','types','me'], v:'否决', vc:'no',
+   axis:'<b>三格里两格是内容类型名</b>',
+   find:'<b class="no">2 步</b> —— 时间线被砍',
+   other:'<b class="no">重复</b>：〈日程〉与半屏「截止日期 / 通知与提醒」同源',
+   why:'比 A 更极端 —— 砍时间线 + 两格类型名 + 与已有提醒体系重复。'},
+  {id:'D', name:'今日 · 库 · 我的', tabs:['今日','库','我的'], ic:['today','types','me'], v:'否决', vc:'no',
+   axis:'<b>三格最干净</b>（场景 / 集合 / 配置）',
+   find:'<b class="no">2~3 步</b> —— 「库」若承载笔记+任务+标签+时间线筛选',
+   other:'<b class="no">3 格放不下中央捕获键</b> —— 实测 dock-options：4 格时中央球已把两边挤窄',
+   why:'「库」把四个维度塞进一个抽屉，找回多两步；捕获键还得为它让位。'},
+  {id:'B′', name:'今日 · 时间线 · 视图 · 我的', tabs:['今日','时间线','视图','我的'], ic:['today','timeline','view','me'], v:'推荐', vc:'',
+   axis:'<b>四条同层级意图</b>：当下 / 过去 / 检索 / 配置',
+   find:'<b class="yes">1 步</b> —— 时间线保住 ✓',
+   other:'<b class="yes">类型管理不丢</b> —— 下沉到二级「类型管理」（S09 已有规格）',
+   why:'把「类型」这一格拆开：浏览部分并进「视图」，管理部分下沉二级。一级四格于是都是同层级意图。'}
+];
+
+function renderVT(){
+  var h='<tr><th>判据</th><th class="c">A</th><th class="c">B</th><th class="c">C</th><th class="c">D</th><th class="c">B′</th></tr>';
+  CRIT.forEach(function(c){
+    h+='<tr><td class="k">'+c.k+'</td>';
+    ['a','b','c','d','e'].forEach(function(p){ var m=MARK[c[p]]; h+='<td class="c '+m[1]+'">'+m[0]+'</td>'; });
+    h+='</tr>';
+  });
+  document.getElementById('vt').innerHTML=h;
+}
+
+function barHTML(o){
+  var b='<div class="bar"><svg viewBox="0 0 400 80" preserveAspectRatio="none">'+
+    '<path d="'+DOCK_PATH+'" fill="var(--dock-fill)" stroke="var(--dock-line)" stroke-width="1"/></svg>'+
+    '<div class="bar__t">';
+  o.tabs.forEach(function(t,i){
+    if(i===2 && o.tabs.length===4) b+='<span class="bar__gap"></span>';
+    b+='<i class="'+(i===0?'on':'')+'">'+ico(o.ic[i],20)+t+'</i>';
+  });
+  b+='</div><div class="bar__fab'+(o.tabs.length===3?' side':'')+'">'+ico('plus',28)+'</div></div>';
+  return b;
+}
+function renderCmp(){
+  document.getElementById('cmp').innerHTML=OPTS.map(function(o){
+    return '<div class="cmp-row'+(o.id==='B′'?' win':'')+'">'+
+      '<div class="id">'+o.id+'<small>'+o.name+'</small><span class="tag-v '+o.vc+'">'+o.v+'</span></div>'+
+      '<div class="cell">'+o.axis+'<br><span style="color:var(--text-3)">'+o.why+'</span></div>'+
+      '<div class="cell">'+o.find+'</div>'+
+      '<div class="cell">'+o.other+'</div>'+
+      '<div class="cell" style="grid-column:2 / span 3;margin-top:12px;border-top:1px solid var(--hair);padding-top:12px">'+
+        '<div style="font-size:10.5px;letter-spacing:.18em;color:var(--text-3);text-transform:uppercase;margin-bottom:6px">底栏结构</div>'+barHTML(o)+'</div>'+
+      '</div>';
+  }).join('');
+}
+
+/* ---------- 屏内容 ---------- */
+function mast(kicker, idx, title, sub, bell){
+  return '<div class="mast"><div class="mast__k"><span>'+kicker+'</span>'+
+    (bell?'<span class="mast__bell">'+ico('bell',16)+'</span>':'')+
+    '<span class="n">'+idx+' / 04</span></div>'+
+    '<div class="mast__t">'+title+'</div><div class="mast__s">'+sub+'</div></div>';
+}
+function item(title, meta){
+  return '<div class="item"><div class="item__t">'+title+'</div><div class="item__f">'+meta+'</div></div>';
+}
+
+function sToday(){
+  var seg=window.__segToday||'queue';
+  var h='<div class="scroll">'+mast('Z-NOTE / TODAY','01','今日','2 项今天到期 · 3 条在收集箱',1)+
+    '<div class="gsearch">'+ico('search',16)+'<span>搜索正文 / 标题 / 标签 / 类型名</span></div>'+
+    '<div class="win"><div class="win__k">QUICK CAPTURE</div>'+
+    '<div class="win__t">今天要完成什么</div>'+
+    '<div class="win__d">✦ 写一句就存，类型与标签自动归位</div>'+
+    '<div class="win__row"><span class="sp">零决策：不选类型、不选标签</span></div>'+
+    '<button class="win__btn">保存</button></div>'+
+    '<div class="stats">'+
+    '<div class="stat"><div class="stat__k">DUE</div><div class="stat__n a">2</div><div class="stat__u">项到期</div></div>'+
+    '<div class="stat"><div class="stat__k">REVIEW</div><div class="stat__n c">1</div><div class="stat__u">项复习</div></div>'+
+    '<div class="stat"><div class="stat__k">RECAP</div><div class="stat__n g">0</div><div class="stat__u">项回顾</div></div>'+
+    '<div class="stat"><div class="stat__k">INBOX</div><div class="stat__n">3</div><div class="stat__u">条待整理</div></div></div>';
+  if(seg==='queue'){
+    h+='<div class="blk"><i>02</i><b>唤醒队列</b><span>查看全部 6 项</span></div>'+
+      item('Meeting with Team at 3pm','<span class="pill t">待办</span><span class="pill">收集箱</span><span class="pill due">DUE 11-13</span><span>23 小时前</span>')+
+      item('Buy Espresso beans tomorrow at 8am','<span class="pill t">待办</span><span class="pill">收集箱</span><span>2 天前</span>')+
+      item('写周报 · 复盘第三章','<span class="pill t">待办</span><span class="pill done">已完成</span><span>今天 09:12</span>');
+  }else{
+    h+='<div class="blk"><i>03</i><b>今日计划</b><span>7 项 · 预计 3h15m</span></div>'+
+      ['写周报|45m','复习第三章|30m','真机跑一遍捕获链路|20m','整理收集箱|15m'].map(function(x){
+        var p=x.split('|');
+        return '<div class="item" style="display:flex;align-items:center;gap:10px"><span style="color:var(--text-3);cursor:grab">⋮⋮</span>'+
+          '<div class="item__t" style="flex:1;font-size:14px">'+p[0]+'</div><span class="pill">'+p[1]+'</span></div>';
+      }).join('')+
+      '<div class="op" style="margin-top:12px"><b>复盘卡</b><p>完成 2 / 7 · 延期 1 · 预计 3h15m · 实际 未填</p></div>';
+  }
+  return h+'</div>';
+}
+
+function sTimeline(){
+  var strip=['06 一','07 二','08 三','09 四','10 五','11 六','12 日','13 一'];
+  var h='<div class="scroll">'+mast('Z-NOTE / TIMELINE','02','时间线','全部内容按捕获时间倒序 · 6 条')+
+    '<div class="datestrip">'+strip.map(function(s,i){
+      var p=s.split(' '), has=(i>=4);
+      return '<div class="ds'+(has?' has':'')+(i===6?' on':'')+'"><em>'+p[0]+'</em><b>'+p[1]+'</b><i></i></div>';
+    }).join('')+'</div>'+
+    '<div class="tl"><div class="tl__d"><b>11 月 12 日 · 星期四</b><span>2 条</span></div>'+
+    item('Nanite 的 Virtualized Geometry 原理','<span class="pill t">笔记</span><span class="pill">手记</span><span>#渲染</span>')+
+    item('下周一 14:00 交渲染测试报告','<span class="pill t">待办</span><span class="pill">收集箱</span><span class="pill due">DUE 11-17</span><span>昨天</span>')+
+    '<div class="tl__d"><b>11 月 11 日 · 星期三</b><span>4 条</span></div>'+
+    item('读书笔记 ·《设计与工程》第 3 章','<span class="pill t">笔记</span><span class="pill">手记</span><span>昨天</span>')+
+    item('晨会：阶段 B 排期','<span class="pill t">待办</span><span class="pill">收集箱</span><span>昨天</span>')+
+    '</div></div>';
+  return h;
+}
+
+function sView(){
+  var tab=window.__tabView||'预置视图';
+  var h='<div class="scroll">'+mast('Z-NOTE / VIEWS','03','视图','按类型 / 标签 / 到期 / 状态组合 · 8 个预置视图')+
+    '<div class="vtabs">'+['预置视图','类型','标签','到期','状态'].map(function(t){
+      return '<div class="vtab'+(t===tab?' on':'')+'" data-vt="'+t+'">'+t+'</div>';
+    }).join('')+'</div>'+
+    '<div class="blk"><i>01</i><b>类型分布</b><span>6 条</span></div>'+
+    '<div class="dist">'+
+    '<div class="dist__r"><i style="background:#7FD7E8"></i><b>待办</b><span>3 条 · 50%</span></div><div class="dist__bar"><u style="width:50%;background:#7FD7E8"></u></div>'+
+    '<div class="dist__r"><i style="background:#E8B87A"></i><b>笔记</b><span>2 条 · 33%</span></div><div class="dist__bar"><u style="width:33%;background:#E8B87A"></u></div>'+
+    '<div class="dist__r"><i style="background:#9CD5AE"></i><b>素材</b><span>1 条 · 17%</span></div><div class="dist__bar"><u style="width:17%;background:#9CD5AE"></u></div>'+
+    '</div>'+
+    '<div class="blk"><i>02</i><b>组合筛选</b><span>3 个条件</span></div>'+
+    '<div class="condbar"><em>条件</em><span>待办</span><span>本周内</span><span>未开始</span><a>清空</a></div>'+
+    '<div class="blk"><i>03</i><b>空间画布</b><span>阶段 B</span></div>'+
+    '<div class="op"><b>待办 · 画布</b><p>把某个类型的条目按位置摆开。画布失败自动回落，列表永远可达。</p></div>'+
+    '</div>';
+  return h;
+}
+
+function sMe(){
+  var h='<div class="scroll">'+mast('Z-NOTE / ME','04','我的','本地优先 · 单人 · 无账号 · 端到端加密')+
+    '<div class="grp"><div class="grp__h"><i>01</i><b>捕获入口</b><span>6 个</span></div>'+
+    '<div class="srow"><div class="srow__i">'+ico('plus',16)+'</div><div class="srow__t">系统级入口<small>系统分享 / QS 磁贴 / 桌面快捷方式 / 桌面小部件 / 通知胶囊 —— 打开就能写</small></div><div class="srow__v on">已就绪</div></div></div>'+
+    '<div class="grp"><div class="grp__h"><i>02</i><b>数据</b></div>'+
+    '<div class="srow"><div class="srow__i">'+ico('types',16)+'</div><div class="srow__t">回收站<small>删除只做墓碑，不做物理删除 —— 保留 3 天可见期</small></div><div class="srow__v">可恢复</div></div>'+
+    '<div class="srow"><div class="srow__i">'+ico('view',16)+'</div><div class="srow__t">导出<small>数据必须能带走 · 单向 · 可选范围</small></div><div class="srow__v">Markdown · JSON</div></div>'+
+    '<div class="srow"><div class="srow__i">'+ico('types',16)+'</div><div class="srow__t">类型管理<small>类型定义存 type_def 表，加一个类型不用改代码</small></div><div class="srow__v">6 个类型 ›</div></div></div>'+
+    '<div class="grp"><div class="grp__h"><i>03</i><b>系统</b></div>'+
+    '<div class="srow"><div class="srow__i">'+ico('view',16)+'</div><div class="srow__t">外观<small>深色 / 浅色 / 跟随系统</small></div><div class="srow__v">跟随系统</div></div>'+
+    '<div class="srow"><div class="srow__i">'+ico('search',16)+'</div><div class="srow__t">关于与更新<small>检查更新、版本信息、开源许可</small></div><div class="srow__v">0.17.0</div></div></div>'+
+    '</div>';
+  return h;
+}
+
+function sDetail(){
+  return '<div class="scroll"><div class="dhead"><span class="bk">‹</span><b>待办</b><span class="x">⋮</span></div>'+
+    '<div class="det"><h2>Meeting with Team at 3pm</h2><div class="sub">2 天前记录 · 11-11 09:20</div>'+
+    '<div class="attr"><b>截止</b><span class="v">2026-11-13</span></div>'+
+    '<div class="attr"><b>标签</b><span class="v"><u>#工作</u>　＋ 添加</span></div>'+
+    '<div class="attr"><b>类型</b><span class="v">待办</span></div>'+
+    '<div class="attr"><b>状态</b><span class="v"><u>进行中</u></span></div>'+
+    '</div>'+
+    '<div class="state"><button>收集箱</button><button class="on">进行中</button><button>完成</button></div></div>';
+}
+
+function sSheet(){
+  return '<div class="scroll">'+mast('Z-NOTE / TODAY','01','今日','2 项今天到期 · 3 条在收集箱',1)+'</div>'+
+    '<div class="scrim" data-scrim="1"><div class="sheet"><div class="sheet__grip"></div>'+
+    '<h4>记一条</h4><p>不选类型、不选标签，写完直接存</p>'+
+    '<textarea placeholder="想到什么就写下来…"></textarea>'+
+    '<button class="btn">保存</button></div></div>';
+}
+
+/* ---------- 装配 ---------- */
+var SCREENS={today:sToday,timeline:sTimeline,view:sView,me:sMe};
+
+function phone(label,caption,hero,initial,kind,sheetOpen){
+  var el=document.createElement('div');
+  el.className='phone'+(hero?' hero':'');
+  var st={tab:initial,sheet:!!sheetOpen};
+  function paint(){
+    var inner = kind==='detail' ? sDetail() : SCREENS[st.tab]();
+    /* 半屏捕获层：任何一屏点中央键都能唤起，遮罩点暗处关闭 */
+    var overlay = st.sheet ? sSheet() : '';
+    el.querySelector('.screen').innerHTML =
+      '<div class="app">'+inner+(kind==='detail'?'':dockHTML(st.tab))+overlay+'</div>'+
+      '<div class="sbar"><span>02:16</span><span class="sg">'+
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor"><path d="M2 18h2v4H2zM7 14h2v8H7zM12 10h2v12h-2zM17 5h2v17h-2z"/></svg>'+
+      '<span style="font-size:11px;letter-spacing:.04em">5G ▲</span>'+
+      '<span style="font-size:11px">100</span>'+
+      '<span class="batt"><u></u></span></span></div>'+
+      '<div class="punch"></div><div class="navbar"><i></i></div>';
+  }
+  el.innerHTML='<div class="frame"><div class="screen"></div></div><div class="caption"><b>'+label+'</b><br>'+caption+'</div>';
+  paint();
+  el.addEventListener('click',function(e){
+    var t=e.target.closest('[data-tab]');
+    if(t){ st.tab=t.getAttribute('data-tab'); paint(); return; }
+    if(e.target.closest('[data-fab]')){ st.sheet=!st.sheet; paint(); return; }
+    if(e.target.closest('[data-scrim]') && !e.target.closest('.sheet')){ st.sheet=false; paint(); return; }
+    var vt=e.target.closest('[data-vt]');
+    if(vt){ window.__tabView=vt.getAttribute('data-vt'); paint(); return; }
+  });
+  return el;
+}
+
+function renderPhones(){
+  var box=document.getElementById('phones');
+  box.innerHTML='';
+  box.appendChild(phone('今日 · S03','刊头编号 01/04 + 搜索槽 + 玻璃捕获窗 + 四块可点数据片 + 唤醒队列。数据片按来源切队列。',
+    true,'today'));
+  box.appendChild(phone('时间线 · 新增屏','横向日期条（有内容的日子打点）+ 天分组 + 左侧竖轨。<b>这是现行稿里 Android 完全没做的一页。</b>',false,'timeline'));
+  box.appendChild(phone('视图 · S04 升一级','类型分布 + 组合筛选 + 画布入口。<b>类型管理（新增 / 定义 / 排序）下沉二级。</b>',false,'view'));
+  box.appendChild(phone('我的 · 设置族','捕获入口 / 数据 / 系统 三分组。设置不再藏进 ⋮ 菜单。',false,'me'));
+  box.appendChild(phone('条目详情 · S05','二级全屏，<b>用 ← 不用 ✕</b> —— 详情是从列表进来的，任务不丢。',false,null,'detail'));
+  box.appendChild(phone('半屏面板 · 捕获','<b>下滑关闭，不放 ✕</b> —— 高度本身就是「可关闭」的暗示。点右下角 + 或页面里的捕获窗可唤起；点暗处关闭。',false,'today',null,true));
+}
+
+function setTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  document.getElementById('tDark').className=t==='dark'?'on':'';
+  document.getElementById('tLight').className=t==='light'?'on':'';
+}
+renderVT();
+renderCmp();
+renderPhones();
+</script>
+</body>
+</html>

@@ -546,6 +546,14 @@ impl TypeDef {
                 }
             }
 
+            // ⚠️ **枚举选项属于属性** —— 若 `value_type` 不是 `Enum`，
+            //    这些选项永远无法被写入（写入路径只接受 `Value::Enum`）→ 定义自相矛盾。
+            if !prop.values.is_empty() && prop.value_type != ValueType::Enum {
+                return Err(DefinitionError::EnumValuesWithoutEnumType {
+                    key: prop.key.clone(),
+                });
+            }
+
             if let Some(default_value) = &prop.default_value {
                 prop.validate(default_value).map_err(|e| {
                     DefinitionError::InvalidDefaultValue {
@@ -614,6 +622,24 @@ impl Block {
 }
 
 /// 一个属性的当前值。
+///
+/// ## 属性级墓碑（`SPEC-core-model.md` §3.6.2）
+///
+/// `deleted == true` 时本行是**属性级墓碑**：该属性已删除，但**块本身还在**。
+/// 墓碑行**仍然带着最后一次的值** —— 那个值**不参与**属性级仲裁
+/// （墓碑行的生效事件是「删除事件」），但它让**恢复只是状态翻转、零数据搬运**（§3.6.5）。
+///
+/// ⚠️ 与块级规则**不同**（层级不同，**删除的粒度决定谁能撤销它**）：
+/// - **块级**：墓碑在 `Block` 上，属性写入**不触碰**它 → 普通编辑**不能**复活块（§3.3.1）。
+/// - **属性级**：墓碑在 `Property` 上，与同属性的写入**平等仲裁** → 写一次即复活（§3.6.3）。
+///
+/// ⚠️ **缺省**：`deleted = false`、`deleted_lamport = 0`、`deleted_device = ""`、
+/// `deleted_instance = ""`、`deleted_at = 0`。**新写入的属性一律 `deleted = false`**
+/// —— 复活就是一次普通写入。
+///
+/// ⚠️ **墓碑永不清理**（D14）的载体是 **oplog / 服务端 `block_property_history`**，
+///    **不是**这一行当前状态 —— 复活会把墓碑的仲裁元信息从当前状态行里清掉，
+///    但历史仍在 oplog 里（§3.4）。
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Property {
     pub block_id: BlockId,
@@ -626,10 +652,27 @@ pub struct Property {
     pub instance: String,
     /// wall clock，仅用于显示排序
     pub ts: i64,
+    /// 【v1.5】属性级墓碑：该属性已删除，但块本身还在。
+    #[serde(default)]
+    pub deleted: bool,
+    /// 【v1.5】属性级删除的仲裁元信息（与块级**同构**）。
+    #[serde(default)]
+    pub deleted_lamport: u64,
+    /// 【v1.5】属性级删除的写入设备（仲裁三要素之一）。
+    #[serde(default)]
+    pub deleted_device: DeviceId,
+    /// 【v1.5】属性级删除的设备实例（仲裁三要素之一）。
+    #[serde(default)]
+    pub deleted_instance: String,
+    /// 【v1.6】属性级删除时间（wall clock，仅用于回收站可见期，**不参与仲裁**）。
+    #[serde(default)]
+    pub deleted_at: i64,
 }
 
 impl Property {
     /// 构造一个属性值。
+    ///
+    /// 新建属性的墓碑字段一律取缺省（`deleted = false`）—— **存活**是唯一初始状态。
     #[must_use]
     pub fn new(
         block_id: BlockId,
@@ -648,7 +691,73 @@ impl Property {
             device_id,
             instance: instance.to_owned(),
             ts,
+            deleted: false,
+            deleted_lamport: 0,
+            deleted_device: String::new(),
+            deleted_instance: String::new(),
+            deleted_at: 0,
         }
+    }
+
+    /// 把该属性转成**属性级墓碑**（`SPEC-core-model.md` §3.6.2）。
+    ///
+    /// 值保留（最后一次的值）—— 恢复后可直接显示，**无需重新上传**（§3.6.5）。
+    ///
+    /// ⚠️ `lamport` 必须**大于**该属性当前生效事件的 lamport，
+    ///    否则墓碑会被现存的写入压过 → 删除不生效（§3.6.3）。
+    ///
+    /// @param lamport 删除事件的逻辑时钟
+    /// @param device_id 删除事件的写入设备（仲裁三要素之一）
+    /// @param instance 删除事件的设备实例（仲裁三要素之一）
+    /// @param deleted_at 删除时间（wall clock，**仅显示** / 回收站可见期，不参与仲裁）
+    #[must_use]
+    pub fn to_tombstone(
+        &self,
+        lamport: u64,
+        device_id: DeviceId,
+        instance: &str,
+        deleted_at: i64,
+    ) -> Self {
+        let mut out = self.clone();
+        out.deleted = true;
+        out.deleted_lamport = lamport;
+        out.deleted_device = device_id;
+        out.deleted_instance = instance.to_owned();
+        out.deleted_at = deleted_at;
+        out
+    }
+
+    /// 复活该属性（撤销属性级删除）—— 写 `deleted = false` + **清空**删除元信息。
+    ///
+    /// ⚠️ 这就是 §3.6.5 的 **Undo 路径**：属性级删除**再写一次即复活**。
+    /// 删除元信息被清空 → 之后的写入**不会**再被旧墓碑压制。
+    ///
+    /// ⚠️ 与块级撤销**不同**：块级必须走**显式的块级状态写入**（恢复事件），
+    ///    属性级复活**就是一次普通写入**（层级不同 → 规则不同，不是不一致）。
+    ///
+    /// @param value 复活后的新值
+    /// @param lamport 新写入的逻辑时钟（**必须大于**墓碑的 `deleted_lamport`）
+    /// @param device_id 新写入的设备
+    /// @param instance 新写入的设备实例
+    /// @param ts 墙钟（仅显示）
+    #[must_use]
+    pub fn revived(
+        &self,
+        value: Value,
+        lamport: u64,
+        device_id: DeviceId,
+        instance: &str,
+        ts: i64,
+    ) -> Self {
+        Self::new(
+            self.block_id.clone(),
+            &self.key,
+            value,
+            lamport,
+            device_id,
+            instance,
+            ts,
+        )
     }
 }
 
@@ -751,6 +860,16 @@ pub enum DefinitionError {
         prop: String,
         /// 重复的枚举字面量
         literal: String,
+    },
+    /// 带枚举选项的属性，其值类型却不是 `Enum`
+    ///
+    /// ⚠️ **枚举选项属于属性**（`PropDef::values`）—— 若属性的 `value_type` 不是
+    /// `Enum`，那些选项**永远无法被写入**（写入路径只接受 `Value::Enum`），
+    /// 定义自相矛盾 → 必须拒绝。
+    #[error("属性 `{key}` 声明了枚举选项，但它的值类型不是 Enum")]
+    EnumValuesWithoutEnumType {
+        /// 出问题的属性 key
+        key: String,
     },
     /// 默认属性值引用了未声明的属性
     #[error("默认属性值引用了未声明的属性 `{key}`")]

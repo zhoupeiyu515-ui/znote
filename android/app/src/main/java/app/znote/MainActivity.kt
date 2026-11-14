@@ -1,29 +1,66 @@
 package app.znote
 
 import android.Manifest
+import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
+import kotlinx.coroutines.CancellationException
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
 import app.znote.capture.CapsuleNotifier
+import app.znote.capture.CaptureActivity
 import app.znote.capture.CaptureShortcut
+import app.znote.diag.BootTrace
 import app.znote.diag.CrashReporter
+import app.znote.data.NoteStore
+import app.znote.nav.Routes
+import app.znote.nav.ZNoteNavHost
+import app.znote.theme.Dock
+import app.znote.theme.DockTab
+import app.znote.theme.Space
+import app.znote.theme.ThemeMode
+import app.znote.theme.ThemeStore
+import app.znote.theme.ZNoteDock
 import app.znote.theme.ZNoteTheme
-import app.znote.ui.BlockDetailScreen
 import app.znote.ui.ErrorScreen
-import app.znote.ui.HomeScreen
+import app.znote.ui.SnackbarController
+
+/** 底栏的四个一级入口 —— 顺序必须与 `Routes.TABS` 一致。 */
+private val DOCK_TABS = listOf(DockTab.Today, DockTab.Timeline, DockTab.Types, DockTab.Me)
+
+/** 根界面按返回的**二次确认窗口**（毫秒）。 */
+private const val EXIT_CONFIRM_WINDOW_MS = 2_000L
 
 /**
  * 主界面。
@@ -32,7 +69,7 @@ import app.znote.ui.HomeScreen
  * 不是类型列表，更不是功能宫格。
  *
  * ⚠️ **启动失败显示错误页，不闪退**：数据库初始化失败或上次运行崩溃时，
- * 展示可读诊断信息（用户截图即可定位），而不是让进程死掉。
+ *    展示可读诊断信息（用户截图即可定位），而不是让进程死掉。
  */
 class MainActivity : ComponentActivity() {
 
@@ -41,21 +78,29 @@ class MainActivity : ComponentActivity() {
      *
      * 捕获页保存后返回、磁贴捕获后切回 App，都靠它让列表刷新；
      * 否则列表停在旧数据上，**用户会以为没保存进去**。
+     *
+     * ⚠️ **必须是 Activity 字段、不能是 `remember`**：
+     *    它要在 NavHost 的 destination 之外存活 —— destination 离开组合时
+     *    `remember` 会被丢弃。
      */
-    private var refreshToken by mutableIntStateOf(0)
+    private val refreshToken = mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as ZNoteApp
         val store = app.store
         val lastCrash = CrashReporter.lastCrash(this)
+        // ⚠️ 上次启动走到哪一步 —— 崩溃记录可能因各种原因丢失（native 崩溃 / 进程被杀），
+        //    这一行是**最后的位置线索**，必须一起显示给用户。
+        val bootStage = BootTrace.last(this)
+
+        // 主题偏好（跟随系统 / 深色 / 浅色）—— 存在 SharedPreferences，跨启动保留。
+        // ⚠️ 不能用 `remember`（它只能在 composable 里用）—— ThemeStore 本身很轻，直接建。
+        val themeStore = ThemeStore(this@MainActivity)
 
         setContent {
-            ZNoteTheme {
-                var openBlockId by remember { mutableStateOf<String?>(null) }
-                var crashDismissed by remember { mutableStateOf(false) }
-                val current = openBlockId
-
+            var themeMode by remember { mutableStateOf(themeStore.mode) }
+            ZNoteTheme(themeMode = themeMode) {
                 // 捕获入口 ②：请求把「记一条」固定到桌面（**只在首次启动时弹一次系统确认框**）。
                 // 放在 LaunchedEffect 里而不是 onCreate —— 确认框是系统 Activity，
                 // 要等本 Activity 完成 resume 后再拉起才不会丢焦点。
@@ -100,60 +145,28 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                // ⚠️ 这里用 **if-else 链**而不是 `when`：Kotlin 对「无 subject 的 when」
-                // **不做智能转换**，`store` 为可空时后续分支无法收窄为非空（编译不过）。
-                // if-else 有智能转换，且分支顺序与语义与原 `when` 完全一致。
-                if (lastCrash != null && !crashDismissed) {
-                    // 上次运行崩溃过 —— 先把堆栈摆出来，用户截图即可定位
-                    ErrorScreen(
-                        title = "上次启动时崩溃了",
-                        detail = lastCrash,
-                        extraInfo = trigramInfo(app),
-                        action = if (store != null) {
-                            {
-                                Button(
-                                    onClick = {
-                                        CrashReporter.clearLastCrash(this@MainActivity)
-                                        crashDismissed = true
-                                    },
-                                ) {
-                                    Text("忽略并继续")
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                    )
-                } else if (store == null) {
-                    // 本次初始化失败 —— 数据库建不起来
-                    ErrorScreen(
-                        title = "无法打开本地数据库",
-                        detail = app.initError,
-                        extraInfo = trigramInfo(app),
-                    )
-                } else if (current != null) {
-                    BlockDetailScreen(
-                        store = store,
-                        blockId = current,
-                        onBack = { openBlockId = null },
-                    )
-                } else {
-                    HomeScreen(
-                        store = store,
-                        refreshToken = refreshToken,
-                        onOpen = { openBlockId = it },
-                    )
-                }
+                MainContent(
+                    store = store,
+                    initError = app.initError,
+                    lastCrash = lastCrash,
+                    bootStage = "上次启动步骤: " + (bootStage ?: "(无记录)"),
+                    trigramInfo = trigramInfo(app),
+                    refreshToken = refreshToken,
+                    themeMode = themeMode,
+                    onThemeModeChange = { mode ->
+                        themeStore.mode = mode
+                        themeMode = mode
+                    },
+                )
             }
         }
     }
 
     override fun onResume() {
         super.onResume()
-        refreshToken++
+        refreshToken.intValue++
     }
 
-    /** 全文检索能力 —— 直接关系到「找回率」这个生死判据，必须在错误页可见。 */
     private fun trigramInfo(app: ZNoteApp): String? = runCatching {
         val db = app.db
         "trigram 全文索引: " + if (db.trigramAvailable) {
@@ -162,4 +175,165 @@ class MainActivity : ComponentActivity() {
             "不可用 —— 本机 SQLite 无 trigram 分词器，已降级为 LIKE 检索"
         }
     }.getOrNull()
+}
+
+/**
+ * 正常路径 —— **单一 Activity + NavHost**（`SPEC-screens.md` §3.2 硬性要求 #1）。
+ *
+ * ⚠️ **错误页在 NavHost 之外**（`SPEC-screens.md` §3.1.1 ①）：
+ *    ① `store == null` 时数据库起不来 → **根本没有可导航的内容**；
+ *    ② 崩溃门是**启动期模态**，不是导航目的地；
+ *    ③ 现状的「不闪退」保护零风险保留。
+ *
+ * ⚠️ **返回键的两套机制共存，但用 `enabled` 精确互斥**：
+ *
+ * | 栈深 | NavHost 的 handler | 我们的 handler | 谁接管 |
+ * |---|---|---|---|
+ * | **1**（根界面） | **disabled** | **enabled** | 「再按一次退出」 |
+ * | **> 1** | **enabled** | **disabled** | 逐级回退 |
+ *
+ * 两者的启用区间**不重叠** → 互斥，**不靠注册顺序碰运气**。
+ * （它们确实注册进同一个 `NavigationEventDispatcher`、同优先级、LIFO ——
+ * 但 `enabled` 门控让这个顺序**无关紧要**。）
+ */
+@Composable
+private fun MainContent(
+    store: NoteStore?,
+    initError: String?,
+    lastCrash: String?,
+    bootStage: String,
+    trigramInfo: String?,
+    refreshToken: MutableIntState,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
+) {
+    var crashDismissed by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+
+    if (store == null || (lastCrash != null && !crashDismissed)) {
+        ErrorScreen(
+            title = if (store == null) "无法打开本地数据库" else "上次启动时崩溃了",
+            detail = if (store == null) initError else lastCrash,
+            extraInfo = bootStage + (trigramInfo?.let { "\n$it" } ?: ""),
+            action = if (store != null) {
+                {
+                    Button(
+                        onClick = {
+                            CrashReporter.clearLastCrash(context)
+                            crashDismissed = true
+                        },
+                    ) {
+                        Text("忽略并继续")
+                    }
+                }
+            } else {
+                null
+            },
+        )
+        return
+    }
+
+    val navController = rememberNavController()
+    val activity = LocalActivity.current
+
+    // ⚠️ **Material3 1.4.0 没有 `rememberSnackbarHostState()`** → 用 `remember { SnackbarHostState() }`
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val snackbar = remember(snackbarHostState, scope) {
+        SnackbarController(snackbarHostState, scope)
+    }
+
+    // 根界面按返回 → 提示「再按一次退出」；两秒内再按才真退出
+    var lastBackAt by remember { mutableLongStateOf(0L) }
+
+    val currentEntry by navController.currentBackStackEntryAsState()
+    val isAtRoot = currentEntry != null && navController.previousBackStackEntry == null
+
+    // 底栏只在一级页显示。`-1` = 当前是全屏页（详情 / 搜索 / 回收站 / 导出 / 关于）
+    // → 底栏隐藏，给内容让出整屏。
+    val currentRoute = currentEntry?.destination?.route
+    val tabIndex = Routes.TABS.indexOf(currentRoute)
+
+    Box(modifier = Modifier.fillMaxSize()) {
+        ZNoteNavHost(
+            navController = navController,
+            store = store,
+            // ⚠️ **读取器函数**，不是值 —— 捕获值会把过期 token 钉进 builder
+            refreshToken = { refreshToken.intValue },
+            snackbar = { snackbar },
+            themeMode = themeMode,
+            onThemeModeChange = onThemeModeChange,
+        )
+
+        if (tabIndex >= 0) {
+            ZNoteDock(
+                tabs = DOCK_TABS,
+                selectedIndex = tabIndex,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = Dock.sideMargin)
+                    .padding(bottom = Dock.bottomMargin),
+                onTabSelect = { index ->
+                    val route = Routes.TABS[index]
+                    // ⚠️ 已经在这个 tab 上就**不要 navigate** —— 否则会往栈里压一条
+                    //    相同路由（`launchSingleTop` 只对栈顶相同路由生效，tab 间切换时
+                    //    栈顶是别的路由，仍会压栈）→ 返回键要多按一次。
+                    if (route != currentRoute) {
+                        navController.navigate(route) {
+                            // 四个 tab 共享同一个返回栈的根：切 tab 不累积历史
+                            popUpTo(Routes.HOME) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    }
+                },
+                onCapture = {
+                    context.startActivity(Intent(context, CaptureActivity::class.java))
+                },
+            )
+        }
+
+        // ⚠️ **SnackbarHost 放在 NavHost 之上** → 「删除详情页 → 退回首页 →
+        //    Snackbar 仍在」，撤销按钮还能按（这是把 host 放在 NavHost 外的直接收益）。
+        //    底栏在时把 Snackbar 抬到它上面，否则「撤销」按钮会被药丸盖住。
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(
+                    bottom = if (tabIndex >= 0) {
+                        Dock.height + Dock.bottomMargin + Space.sm
+                    } else {
+                        0.dp
+                    },
+                ),
+        )
+    }
+
+    // ⚠️⚠️ **这段必须写在 `ZNoteNavHost(...)` 之后** —— 同层组合顺序 = 注册顺序。
+    //    写反了会让 NavHost 的 handler 后加入 → 它赢 → 根界面的退出确认失效。
+    //    （即便如此，`enabled` 互斥仍是主防线 —— 见上面的表。）
+    PredictiveBackHandler(enabled = isAtRoot) { flow ->
+        try {
+            // 手势进行中：只消费事件、不改状态
+            // （跟手动画由 NavHost 的 AnimatedContent 负责）
+            flow.collect { }
+            // 走到这里 = 松手且越过了提交阈值 → 执行真正的「再按一次退出」
+            val now = System.currentTimeMillis()
+            if (now - lastBackAt < EXIT_CONFIRM_WINDOW_MS) {
+                activity?.finish()
+            } else {
+                lastBackAt = now
+                Toast.makeText(
+                    activity,
+                    R.string.exit_confirm,
+                    Toast.LENGTH_SHORT,
+                ).show()
+            }
+        } catch (e: CancellationException) {
+            // 手势被取消（往回滑）→ **不返回**
+            throw e
+        }
+    }
 }

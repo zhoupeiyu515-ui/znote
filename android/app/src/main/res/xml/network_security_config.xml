@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  更新通道的网络安全配置。
+
+  ⚠️ 为什么这里是全局允许明文：
+
+  SPEC-update §4.3 原打算「只对私有网段放行明文」，但 **Android 的
+  networkSecurityConfig 不支持 CIDR** —— <domain> 只能填主机名，而局域网的
+  IP 是**动态的**，无法预列到 XML 里。
+
+  所以策略挪到了**代码层**：`UpdateNetworkPolicy.isAcceptableUrl()`
+  强制「走 http 时主机必须是私有网段 / localhost」，其余一律要求 https。
+  → 误连公共 Wi-Fi 的明文源这条风险被代码挡住，不依赖 manifest 的静态列表。
+
+  信任不来自 TLS，而来自**签名证书指纹校验**（SPEC §2.3）：
+  TLS 防"传输被偷看"，指纹防"包被换掉" —— 后者才是这里的关键。
+
+  阶段 C 的中继 R2 走 HTTPS，不受此配置影响。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -30,6 +30,9 @@
     <string name="capsule_prompt_confirm">开启</string>
     <string name="capsule_prompt_dismiss">暂不</string>
 
+    <!-- 返回键：根界面二次确认 -->
+    <string name="exit_confirm">再按一次退出</string>
+
     <!-- 消费层 -->
     <string name="search_hint">搜索…</string>
     <string name="view_today">今天</string>

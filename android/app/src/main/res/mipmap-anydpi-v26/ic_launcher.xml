@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  API 26+ 的自适应图标。
+
+  ⚠️ 这里**只能有 background + foreground** —— `<monochrome>` 需要 API 33，
+  放在这个目录里是规范错误：部分 launcher 解析 adaptive-icon XML 遇到不认识的
+  标签会整个解析失败 → **图标完全不显示**。monochrome 层在 `mipmap-anydpi-v33/`。
+-->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/ic_launcher_background" />
     <foreground android:drawable="@drawable/ic_launcher_foreground" />
-    <monochrome android:drawable="@drawable/ic_launcher_foreground" />
 </adaptive-icon>

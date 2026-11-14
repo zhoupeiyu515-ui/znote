@@ -1,15 +1,322 @@
 {
-  "$comment": "Z-Note 跨端设计 token —— **唯一数据源**。D30 决策：全面采用 Material Design 3 视觉规范 + Material You 动态取色。因此**绝大多数颜色不是固定值**（随壁纸由系统生成），本文件只登记两类：① 必须固定的语义色（状态色）② 尺寸 token。Android 侧由 `android/app/src/main/java/app/znote/theme/` 持有同值 Kotlin 实现（由 `core-cli tests/tokens.rs` 断言一致）；阶段 E 的 Web 侧从本文件导出 CSS 变量。iOS 将来做，视觉另按 HIG 定，交互层另做。",
-  "version": "2.0.0",
-  "updated": "2026-11-05",
-
-  "$note_colors": "Material You 的 primary/secondary/tertiary 与全部 surface 由系统按壁纸动态生成，不在此登记 —— 它们不是 token，是运行期状态。",
-
+  "$comment": "Z-Note 跨端设计 token —— **唯一数据源**。D35 决策：固定品牌色板 + 自建组件 + 自建字阶，**放弃 Material You 动态取色**（动态取色与玻璃材质原理互斥，见 DESIGN-decisions.md D35.1）。因此这里登记的颜色**全部是固定值**，每个都必须有深浅两套 —— 浅色版不是反色，约一半 token 语义方向翻转（D35.5）。Android 侧由 `android/app/src/main/java/app/znote/theme/` 持有同值 Kotlin 实现（由 `core-cli/tests/tokens.rs` 断言）；阶段 E 的 Web 侧从本文件导出 CSS 变量。iOS 将来做，视觉另按 HIG 定，交互层另做。",
+  "version": "3.0.0",
+  "updated": "2026-11-08",
+  "$note_colors": "颜色一律写成 `#RRGGBBAA`（8 位，末两位 = alpha，FF = 不透明）。深浅两套值来自 design-demos/dir-16.html（深）与 dir-17.html（浅）。",
+  "$note_typography": "字阶 5 级：衬线 Display / Title、无衬线 Body、全大写 Label、等宽 Numeral。Android 的 `FontFamily.Serif` 映射到系统自带 Noto Serif CJK，**不打包字体**。",
+  "$note_types": "**类型色码不在这里** —— 类型是用户可定义的数据（`type_def`），其默认色码随内置类型初始化数据走（D31：差异落数据层）。",
   "colors": {
-    "StatusColor.DoneLight": "#2E6B4F",
-    "StatusColor.DoneDark": "#9CD5AE"
+    "Brand.Amber": {
+      "dark": "#E8B87AFF",
+      "light": "#8F5C1EFF"
+    },
+    "Brand.Cyan": {
+      "dark": "#7FD7E8FF",
+      "light": "#0E6B7EFF"
+    },
+    "Brand.Green": {
+      "dark": "#9CD5AEFF",
+      "light": "#2E6B4FFF"
+    },
+    "Brand.Danger": {
+      "dark": "#E0705AFF",
+      "light": "#A63A22FF"
+    },
+    "Brand.AmberFillTop": {
+      "dark": "#F0C78EFF",
+      "light": "#F0C78EFF"
+    },
+    "Brand.AmberFillBottom": {
+      "dark": "#E0A765FF",
+      "light": "#E0A765FF"
+    },
+    "Brand.OnAmber": {
+      "dark": "#201A10FF",
+      "light": "#201A10FF"
+    },
+    "Brand.CyanInk": {
+      "dark": "#CDEBF2FF",
+      "light": "#0E6B7EFF"
+    },
+    "Brand.OnCyan": {
+      "dark": "#06222AFF",
+      "light": "#FFFFFFFF"
+    },
+    "Brand.CyanWash1": {
+      "dark": "#7FD7E812",
+      "light": "#0E6B7E12"
+    },
+    "Brand.CyanWash2": {
+      "dark": "#7FD7E81A",
+      "light": "#0E6B7E1C"
+    },
+    "Brand.CyanWash3": {
+      "dark": "#7FD7E821",
+      "light": "#0E6B7E21"
+    },
+    "Brand.CyanWash4": {
+      "dark": "#7FD7E826",
+      "light": "#0E6B7E26"
+    },
+    "Brand.CyanWash5": {
+      "dark": "#7FD7E829",
+      "light": "#0E6B7E2B"
+    },
+    "Brand.CyanSwatch": {
+      "dark": "#7FD7E859",
+      "light": "#0E6B7E4C"
+    },
+    "Brand.CyanEdge1": {
+      "dark": "#7FD7E873",
+      "light": "#0E6B7E73"
+    },
+    "Brand.CyanEdge2": {
+      "dark": "#7FD7E880",
+      "light": "#0E6B7E80"
+    },
+    "Brand.CyanEdge3": {
+      "dark": "#7FD7E88C",
+      "light": "#0E6B7E8C"
+    },
+    "Brand.AmberWash": {
+      "dark": "#E8B87A29",
+      "light": "#8F5C1E21"
+    },
+    "Brand.AmberGlow": {
+      "dark": "#E8B87A2E",
+      "light": "#8F5C1E2E"
+    },
+    "Surface.Base": {
+      "dark": "#07070AFF",
+      "light": "#F2F1EEFF"
+    },
+    "Surface.Raise": {
+      "dark": "#FFFFFF0F",
+      "light": "#FFFFFFB8"
+    },
+    "Surface.RaiseStrong": {
+      "dark": "#FFFFFF16",
+      "light": "#FFFFFFCC"
+    },
+    "Text.Primary": {
+      "dark": "#F2F2F4FF",
+      "light": "#1A1A1CFF"
+    },
+    "Text.Secondary": {
+      "dark": "#FFFFFFA8",
+      "light": "#000000A8"
+    },
+    "Text.Tertiary": {
+      "dark": "#FFFFFF85",
+      "light": "#00000094"
+    },
+    "Text.Strong": {
+      "dark": "#FFFFFFFF",
+      "light": "#1A1A1CFF"
+    },
+    "Text.Flow": {
+      "dark": "#FFFFFFFA",
+      "light": "#121218E0"
+    },
+    "Glass.Line": {
+      "dark": "#FFFFFF24",
+      "light": "#12121821"
+    },
+    "Glass.Top": {
+      "dark": "#FFFFFF66",
+      "light": "#FFFFFFEB"
+    },
+    "Glass.Bottom": {
+      "dark": "#FFFFFF0D",
+      "light": "#12121814"
+    },
+    "Glass.Hair": {
+      "dark": "#FFFFFF17",
+      "light": "#1212181F"
+    },
+    "Glass.HairStrong": {
+      "dark": "#FFFFFF29",
+      "light": "#12121833"
+    },
+    "Fill.Weak1": {
+      "dark": "#FFFFFF0A",
+      "light": "#FFFFFF8C"
+    },
+    "Fill.Weak2": {
+      "dark": "#FFFFFF0D",
+      "light": "#FFFFFF9E"
+    },
+    "Fill.Weak3": {
+      "dark": "#FFFFFF0F",
+      "light": "#FFFFFFB2"
+    },
+    "Fill.Weak4": {
+      "dark": "#FFFFFF12",
+      "light": "#12121812"
+    },
+    "Fill.Weak5": {
+      "dark": "#FFFFFF1A",
+      "light": "#1212181A"
+    },
+    "Edge.Pill": {
+      "dark": "#FFFFFF1C",
+      "light": "#12121824"
+    },
+    "Edge.Fab": {
+      "dark": "#FFFFFF33",
+      "light": "#1212182E"
+    },
+    "Edge.Swatch": {
+      "dark": "#FFFFFF1F",
+      "light": "#12121824"
+    },
+    "Edge.Dashed": {
+      "dark": "#FFFFFF4C",
+      "light": "#12121847"
+    },
+    "Edge.Rail": {
+      "dark": "#FFFFFF57",
+      "light": "#12121852"
+    },
+    "Edge.FabInner": {
+      "dark": "#FFFFFF52",
+      "light": "#FFFFFFEB"
+    },
+    "Edge.Cool": {
+      "dark": "#8CC8FF38",
+      "light": "#5684BE3D"
+    },
+    "Edge.Warm": {
+      "dark": "#FFBE962E",
+      "light": "#C68A6033"
+    },
+    "Dot.Fill": {
+      "dark": "#FFFFFF42",
+      "light": "#12121842"
+    },
+    "Dot.Ring": {
+      "dark": "#0A0A0CFF",
+      "light": "#F2F1EEFF"
+    },
+    "Rail.SpecialTop": {
+      "dark": "#FFFFFF47",
+      "light": "#FFFFFFCC"
+    },
+    "Dock.Pill": {
+      "dark": "#20232EFF",
+      "light": "#FFFFFFFF"
+    },
+    "Dock.PillLine": {
+      "dark": "#FFFFFF38",
+      "light": "#1212181A"
+    },
+    "Dock.PillSocket": {
+      "dark": "#14171FFF",
+      "light": "#EDEBE6FF"
+    },
+    "Dock.FabTop": {
+      "dark": "#F0C78EFF",
+      "light": "#1C1C1EFF"
+    },
+    "Dock.FabBottom": {
+      "dark": "#E0A765FF",
+      "light": "#1C1C1EFF"
+    },
+    "Dock.FabLine": {
+      "dark": "#7850144C",
+      "light": "#00000080"
+    },
+    "Dock.FabInk": {
+      "dark": "#201A10FF",
+      "light": "#FFFFFFFF"
+    },
+    "Overlay.Scrim": {
+      "dark": "#030408A8",
+      "light": "#2E2A2466"
+    },
+    "Overlay.Sheet": {
+      "dark": "#121218FF",
+      "light": "#FFFFFFFF"
+    },
+    "Overlay.Message": {
+      "dark": "#1B1B23FF",
+      "light": "#FFFFFFFF"
+    },
+    "Overlay.Fade": {
+      "dark": "#0A0A10CC",
+      "light": "#F2F1EEDB"
+    },
+    "Overlay.FadeEdge": {
+      "dark": "#0A0A1000",
+      "light": "#F2F1EE00"
+    },
+    "Overlay.Dock": {
+      "dark": "#0A0A10C7",
+      "light": "#FAF9F6D6"
+    },
+    "Input.Background": {
+      "dark": "#00000047",
+      "light": "#00000009"
+    },
+    "Shadow.Level1": {
+      "dark": "#00000073",
+      "light": "#26221C24"
+    },
+    "Shadow.Level2": {
+      "dark": "#00000080",
+      "light": "#26221C29"
+    },
+    "Shadow.Level3": {
+      "dark": "#0000008C",
+      "light": "#26221C2E"
+    },
+    "Shadow.Level4": {
+      "dark": "#0000009E",
+      "light": "#26221C33"
+    }
   },
-
+  "typography": {
+    "Display": {
+      "sizeSp": 34,
+      "lineHeightSp": 38,
+      "weight": 600,
+      "family": "serif",
+      "letterSpacingEm": 0.0,
+      "uppercase": false
+    },
+    "Title": {
+      "sizeSp": 20,
+      "lineHeightSp": 28,
+      "weight": 600,
+      "family": "serif",
+      "letterSpacingEm": 0.0,
+      "uppercase": false
+    },
+    "Body": {
+      "sizeSp": 14.5,
+      "lineHeightSp": 25,
+      "weight": 400,
+      "family": "sans",
+      "letterSpacingEm": 0.0,
+      "uppercase": false
+    },
+    "Label": {
+      "sizeSp": 12,
+      "lineHeightSp": 16,
+      "weight": 600,
+      "family": "sans",
+      "letterSpacingEm": 0.18,
+      "uppercase": true
+    },
+    "Numeral": {
+      "sizeSp": 26,
+      "lineHeightSp": 26,
+      "weight": 500,
+      "family": "mono",
+      "letterSpacingEm": 0.0,
+      "uppercase": false
+    }
+  },
   "dimensionsDp": {
     "Space.xs": 4,
     "Space.sm": 8,
@@ -17,7 +324,17 @@
     "Space.lg": 16,
     "Space.xl": 24,
     "Space.xxl": 32,
-
-    "IconSize.large": 48
+    "IconSize.large": 48,
+    "Radius.control": 10,
+    "Radius.card": 12,
+    "Radius.sheet": 20,
+    "Radius.pill": 34,
+    "Dock.height": 68,
+    "Dock.fabDiameter": 70,
+    "Dock.fabLift": 26,
+    "Dock.notchHalfWidth": 42,
+    "Dock.notchDepth": 32,
+    "Dock.sideMargin": 35,
+    "Dock.bottomMargin": 16
   }
 }

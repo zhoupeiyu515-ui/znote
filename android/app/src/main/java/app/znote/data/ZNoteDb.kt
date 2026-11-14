@@ -67,6 +67,7 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         db.execSQL(CREATE_PROPERTIES)
         db.execSQL(CREATE_STATS)
         db.execSQL(CREATE_SEARCH)
+        createIndexes(db)
         // ⚠️ FTS 放最后建，且失败不外抛 —— 见 [trigramAvailable] 的说明。
         trigramAvailable = try {
             db.execSQL(CREATE_FTS)
@@ -90,21 +91,78 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         //    旧实现在这里 DROP 掉全部表 = **静默删库**（用户数据无声蒸发），
         //    且与 D14「墓碑永不清理」的精神相悖 —— 那是分布式正确性的底线。
         //
-        //    阶段 A 的 schema 一直是 `DB_VERSION = 1`，本方法**不会触发**。
-        //    将来任何需要改 schema 的版本，**必须先在这里实现增量迁移**
+        //    v1 → v2：`properties` 表补 5 个**属性级墓碑**列 + 补索引（见 [migrateToV2]）。
+        //    `SQLiteOpenHelper` 会把 `onUpgrade` 包在事务里 → 失败自动回滚。
+        android.util.Log.w("ZNoteDb", "onUpgrade $oldVersion -> $newVersion")
+        if (oldVersion < 2 && newVersion >= 2) {
+            migrateToV2(db)
+        }
+        // ⚠️ 将来任何需要改 schema 的版本，**必须在这里实现增量迁移**
         //    （`migrate(from, to)`，见 `docs/SPEC-core-model.md` §5）。
-        //    在迁移实现之前，正确行为是**显式失败**（缺列时报错），
+        //    正确行为是**增量迁移**（`ALTER TABLE ADD COLUMN`），
         //    而不是静默地把用户的数据删掉。
-        android.util.Log.w(
-            "ZNoteDb",
-            "onUpgrade $oldVersion -> $newVersion：阶段 A 未实现迁移，保留旧表不动。" +
-                "若新版本需要新列，必须先实现 migrate(from, to)。",
+    }
+
+    /**
+     * v1 → v2：`properties` 表补 5 个**属性级墓碑**列 + 补索引。
+     *
+     * ## 为什么加在 `properties` 而不是新建表
+     *
+     * `SPEC-core-model.md` §3.6.2 规定 `Property` 带 `deleted` / `deleted_at` /
+     * `deleted_lamport` / `deleted_device` / `deleted_instance`；
+     * `blocks` 表**v1 已经有了**这 5 列（只是 `NoteStore` 从没用过）→ 属性表补齐即可，
+     * 两边形状一致。
+     *
+     * ## 为什么用 `ALTER TABLE ADD COLUMN` 而不是重建表
+     *
+     * 重建表需要 `INSERT INTO new SELECT … FROM old` + `DROP old` + `RENAME`，
+     * 中间任何一步失败都会丢数据；`ADD COLUMN` 是**原地、可回滚**的。
+     *
+     * ⚠️ SQLite 的 `ADD COLUMN` **不支持 `IF NOT EXISTS`** → 用 `PRAGMA table_info` 探测。
+     */
+    private fun migrateToV2(db: SQLiteDatabase) {
+        for ((name, ddl) in PROPERTY_TOMBSTONE_COLUMNS) {
+            if (!hasColumn(db, TABLE_PROPERTIES, name)) {
+                db.execSQL("ALTER TABLE $TABLE_PROPERTIES ADD COLUMN $ddl")
+            }
+        }
+        createIndexes(db)
+    }
+
+    /** 回收站查询的索引 —— `onCreate` 与 `migrateToV2` 共用。 */
+    private fun createIndexes(db: SQLiteDatabase) {
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS idx_blocks_deleted ON $TABLE_BLOCKS(deleted, deleted_at)",
+        )
+        db.execSQL(
+            "CREATE INDEX IF NOT EXISTS idx_properties_deleted ON $TABLE_PROPERTIES(deleted, deleted_at)",
         )
     }
 
+    /** 列是否存在 —— `ALTER TABLE ADD COLUMN` 没有 `IF NOT EXISTS`，只能探测。 */
+    private fun hasColumn(db: SQLiteDatabase, table: String, column: String): Boolean =
+        db.rawQuery("PRAGMA table_info($table)", null).use { c ->
+            val nameIdx = c.getColumnIndexOrThrow("name")
+            var found = false
+            while (c.moveToNext()) {
+                if (c.getString(nameIdx) == column) {
+                    found = true
+                    break
+                }
+            }
+            found
+        }
+
     companion object {
         const val DB_NAME = "znote.db"
-        const val DB_VERSION = 1
+
+        /**
+         * schema 版本。
+         *
+         * - **v1** —— 阶段 A 的基线（`blocks` / `properties` / `block_fts` / `block_search` / `usage_stats`）。
+         * - **v2** —— `properties` 表补 5 个**属性级墓碑**列 + 回收站索引。
+         */
+        const val DB_VERSION = 2
 
         const val TABLE_BLOCKS = "blocks"
         const val TABLE_PROPERTIES = "properties"
@@ -152,6 +210,11 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
          * `value` 存 `Value` 的 JSON 编码（`{"t":..,"v":..}`，见 `model/Values.kt`）。
          *
          * 主键 `(block_id, key)`：EAV 下一个块的一个属性只有一行当前值。
+         *
+         * ⚠️ `deleted*` 系列是**属性级墓碑**（`SPEC-core-model.md` §3.6.2）——
+         *    该属性已删除，但**块本身还在**。属性级墓碑与「同属性的写入」是
+         *    **同一层级** → 走 LWW → **再写一次即复活**（Undo 路径，§3.6.5）。
+         *    与块级规则**不同**（层级不同，删除的粒度决定谁能撤销它）。
          */
         private val CREATE_PROPERTIES = """
             CREATE TABLE IF NOT EXISTS $TABLE_PROPERTIES (
@@ -162,9 +225,28 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
               device_id   TEXT NOT NULL,
               instance    TEXT NOT NULL,
               ts          INTEGER NOT NULL,
+              deleted           INTEGER NOT NULL DEFAULT 0,
+              deleted_at        INTEGER NOT NULL DEFAULT 0,
+              deleted_lamport   INTEGER NOT NULL DEFAULT 0,
+              deleted_device    TEXT NOT NULL DEFAULT '',
+              deleted_instance  TEXT NOT NULL DEFAULT '',
               PRIMARY KEY (block_id, key)
             )
         """.trimIndent()
+
+        /**
+         * 属性级墓碑列 —— 与 `blocks` 表的 5 列**逐字同构**
+         * （`SPEC-core-model.md` §3.6.2）。
+         *
+         * ⚠️ SQLite 的 `ADD COLUMN` 要求新列有**常量默认值**或可空 → 全部给常量默认值。
+         */
+        private val PROPERTY_TOMBSTONE_COLUMNS = listOf(
+            "deleted" to "deleted INTEGER NOT NULL DEFAULT 0",
+            "deleted_at" to "deleted_at INTEGER NOT NULL DEFAULT 0",
+            "deleted_lamport" to "deleted_lamport INTEGER NOT NULL DEFAULT 0",
+            "deleted_device" to "deleted_device TEXT NOT NULL DEFAULT ''",
+            "deleted_instance" to "deleted_instance TEXT NOT NULL DEFAULT ''",
+        )
 
         /**
          * 全文索引 —— FTS5 + **trigram** 分词器。

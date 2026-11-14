@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-page="dark" data-theme="dark" data-ver="after">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Z-Note · 视觉改版稿 V2</title>
+<style>
+/* ============================================================
+   Z-Note 视觉改版稿 —— 针对真机实测的三类问题
+   ① 字体：FontFamily.SansSerif 被系统主题换成手写体
+   ② 玻璃：光斑写死 y 偏移，列表区以下全黑，材质失效
+   ③ 配色：无主色（琥珀/青/绿/红四色平权）+ 基色死黑
+
+   本页「现在」列**刻意用楷体模拟真机的手写体**，
+   目的是让对比可视化 —— 网页本身无法复现 vivo 的字体替换。
+   ============================================================ */
+
+*{box-sizing:border-box;margin:0;padding:0}
+
+:root{
+  /* 字体：显式字体栈，不依赖系统别名（真机应打包字体） */
+  --font-serif:"Noto Serif SC","Source Han Serif SC","Songti SC","SimSun",serif;
+  --font-sans:"Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --font-mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;
+
+  /* 深色：基色从 #07070A 抬到 #0C0E13（保留冷调，不死黑） */
+  --bg:#0C0E13;
+  --text:#F2F2F4;
+  --text-2:#B4B7C0;
+  --text-3:#7C818D;
+  --hair:rgba(255,255,255,.10);
+
+  /* 主色只有一个：青。琥珀只给唯一行动点（FAB / 主按钮） */
+  --accent:#7FD7E8;
+  --accent-ink:#CDEBF2;
+  --action:#E8B87A;
+  --action-ink:#201A10;
+  --done:#9CD5AE;
+  --danger:#E0705A;
+
+  --glass:rgba(255,255,255,.055);
+  --glass-strong:rgba(255,255,255,.085);
+  --glass-line:rgba(255,255,255,.11);
+  --glass-top:rgba(255,255,255,.20);
+  --shadow:0 14px 38px rgba(0,0,0,.34);
+
+  --space-xs:4px;--space-sm:8px;--space-md:12px;--space-lg:16px;--space-xl:24px;--space-xxl:32px;
+  --dur:250ms;--ease:cubic-bezier(.2,0,0,1);
+  --dev-w:412px;--dev-h:880px;--scale:.78;
+}
+
+/* 浅色：米白抬亮到 #F7F5F1（纸感），卡片走"纸+发丝边"，不是白玻璃 */
+html[data-theme=light]{
+  --bg:#F7F5F1;
+  --text:#1A1A1C;
+  --text-2:#575A62;
+  --text-3:#8A8D95;
+  --hair:rgba(20,22,28,.10);
+  --accent:#0E6B7E;
+  --accent-ink:#0E6B7E;
+  --action:#1F2833;
+  --action-ink:#FFFFFF;
+  --done:#2E6B4F;
+  --danger:#A63A22;
+  --glass:rgba(255,255,255,.78);
+  --glass-strong:rgba(255,255,255,.92);
+  --glass-line:rgba(20,22,28,.08);
+  --glass-top:rgba(255,255,255,.95);
+  --shadow:0 10px 28px rgba(38,34,28,.09);
+}
+
+/* 「现在」列：模拟真机被系统换掉的无衬线字体 */
+html[data-ver=now]{
+  --font-sans:"Xingkai SC","STXingkai","KaiTi","楷体",cursive;
+  --bg:#07070A;
+  --glass:rgba(255,255,255,.06);
+  --glass-strong:rgba(255,255,255,.09);
+}
+html[data-ver=now][data-theme=light]{
+  --bg:#F2F1EE;
+  --glass:rgba(255,255,255,.72);
+  --glass-strong:rgba(255,255,255,.82);
+  --action:#1C1C1E;
+}
+
+*{box-sizing:border-box}
+body{
+  font-family:var(--font-sans);background:#15161A;color:#E6E1E5;
+  min-height:100vh;-webkit-font-smoothing:antialiased;
+}
+html[data-page=light] body{background:#EDEAE5;color:#1A1A1C}
+
+/* ---------- 工具条 ---------- */
+.toolbar{
+  display:flex;align-items:center;gap:18px;padding:14px 24px;
+  border-bottom:1px solid #26282E;position:sticky;top:0;background:#15161A;z-index:30;
+}
+html[data-page=light] .toolbar{background:#EDEAE5;border-bottom-color:#DEDAD2}
+.brand{font-family:var(--font-serif);font-size:17px;letter-spacing:.2px}
+.brand small{font-family:var(--font-sans);font-size:11.5px;color:#7C818D;margin-left:10px;letter-spacing:0}
+.sp{flex:1}
+.segctl{display:inline-flex;border:1px solid #34373E;border-radius:999px;overflow:hidden}
+html[data-page=light] .segctl{border-color:#D5D0C7}
+.segctl button{
+  background:none;border:0;color:#B4B7C0;font:inherit;font-size:12.5px;
+  padding:6px 15px;cursor:pointer;transition:background var(--dur) var(--ease),color var(--dur) var(--ease);
+}
+html[data-page=light] .segctl button{color:#575A62}
+.segctl button.on{background:#7FD7E8;color:#06222A;font-weight:600}
+html[data-page=light] .segctl button.on{background:#0E6B7E;color:#fff}
+
+/* ---------- 舞台 ---------- */
+.stage{display:flex;gap:28px;justify-content:center;align-items:flex-start;padding:28px 24px 80px}
+.col{width:calc(var(--dev-w)*var(--scale));display:flex;flex-direction:column;gap:12px}
+.col .cap{display:flex;align-items:baseline;gap:8px}
+.col .cap b{font-family:var(--font-sans);font-size:13px;font-weight:600;color:#E6E1E5}
+html[data-page=light] .col .cap b{color:#1A1A1C}
+.col .cap span{font-size:11.5px;color:#7C818D;font-family:var(--font-mono)}
+.col .notes{font-size:11.5px;line-height:1.7;color:#8A8F9A}
+html[data-page=light] .col .notes{color:#6A6E77}
+.col .notes em{font-style:normal;color:#7FD7E8}
+html[data-page=light] .col .notes em{color:#0E6B7E}
+
+.device-wrap{width:calc(var(--dev-w)*var(--scale));height:calc(var(--dev-h)*var(--scale))}
+.device{
+  width:var(--dev-w);height:var(--dev-h);transform:scale(var(--scale));transform-origin:top left;
+  border-radius:30px;overflow:hidden;border:8px solid #0B0B0D;
+  box-shadow:0 22px 60px rgba(0,0,0,.5);position:relative;background:var(--bg);
+  display:flex;flex-direction:column;
+}
+html[data-page=light] .device{border-color:#1A1A1C;box-shadow:0 22px 60px rgba(60,50,40,.20)}
+
+/* 状态栏 —— 跟随界面，不割裂 */
+.statusbar{
+  height:34px;flex:0 0 34px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;font-family:var(--font-mono);font-size:11.5px;color:var(--text);
+  position:relative;z-index:5;letter-spacing:.2px;
+}
+.navbar{height:22px;flex:0 0 22px;display:flex;align-items:flex-end;justify-content:center;position:relative;z-index:5}
+.navbar i{width:120px;height:4px;border-radius:2px;background:var(--text);opacity:.30;margin-bottom:7px}
+
+.screen{flex:1;position:relative;overflow:hidden;display:flex;flex-direction:column}
+
+/* ---------- 背景：光斑覆盖整屏（不再写死 y 偏移） ---------- */
+.backdrop{
+  position:absolute;inset:0;z-index:0;
+  background:
+    radial-gradient(56% 32% at 16% 2%, rgba(127,215,232,.17), transparent 72%),
+    radial-gradient(48% 26% at 90% 18%, rgba(232,184,122,.085), transparent 74%),
+    radial-gradient(70% 42% at 46% 92%, rgba(127,215,232,.075), transparent 76%),
+    linear-gradient(180deg,#10131A 0%,#0B0D12 58%,#0D1016 100%);
+}
+html[data-theme=light] .backdrop{
+  background:
+    radial-gradient(56% 32% at 16% 0%, rgba(14,107,126,.085), transparent 72%),
+    radial-gradient(48% 26% at 90% 16%, rgba(143,92,30,.055), transparent 74%),
+    radial-gradient(70% 42% at 46% 94%, rgba(14,107,126,.045), transparent 76%),
+    linear-gradient(180deg,#FBF9F5 0%,#F6F3ED 62%,#F2EFE8 100%);
+}
+html[data-ver=now] .backdrop{
+  background:
+    radial-gradient(320px 320px at 40px -120px, rgba(127,215,232,.13), transparent 70%),
+    radial-gradient(260px 260px at -70px 160px, rgba(232,184,122,.09), transparent 70%),
+    radial-gradient(300px 300px at 20px 520px, rgba(127,215,232,.06), transparent 70%),
+    var(--bg);
+}
+
+.content{position:relative;z-index:2;flex:1;display:flex;flex-direction:column;overflow:hidden}
+
+/* ---------- 玻璃 ---------- */
+.glass{
+  background:var(--glass);
+  -webkit-backdrop-filter:blur(22px) saturate(1.5);
+  backdrop-filter:blur(22px) saturate(1.5);
+  border:1px solid var(--glass-line);
+  border-radius:18px;
+  box-shadow:inset 0 1px 0 var(--glass-top), var(--shadow);
+}
+/* 「现在」列：模拟安卓现有配方 —— 透明叠色 + 1px 描边，无模糊 */
+html[data-ver=now] .glass{
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.25);
+}
+
+/* ---------- 首屏 ---------- */
+.masthead{padding:22px var(--space-xl) 0}
+.masthead h1{font-family:var(--font-serif);font-size:34px;font-weight:600;letter-spacing:-.3px;line-height:1.1;color:var(--text)}
+.masthead .sub{font-size:13px;color:var(--text-3);margin-top:7px;letter-spacing:.1px}
+.masthead .top{display:flex;align-items:flex-start}
+.masthead .more{
+  margin-left:auto;width:36px;height:36px;display:flex;align-items:center;justify-content:center;
+  color:var(--text-2);border-radius:10px;font-size:18px;letter-spacing:1px;
+}
+html[data-ver=now] .masthead .idx{font-family:var(--font-mono);font-size:12px;color:var(--text-3);margin-right:10px}
+html[data-ver=after] .masthead .idx{display:none}
+.rule{height:1px;background:var(--hair);margin:16px var(--space-xl) 0}
+
+/* 统计：改后 = 数字中性，只有「今日」用主色；现在 = 四色 */
+.stats{display:flex;gap:4px;padding:16px var(--space-xl) 0}
+.stats .st{flex:1}
+.stats .st b{
+  display:block;font-family:var(--font-mono);font-size:27px;font-weight:600;line-height:1;
+  color:var(--text);font-variant-numeric:tabular-nums;
+}
+.stats .st s{display:block;text-decoration:none;font-size:11.5px;color:var(--text-3);margin-top:6px;letter-spacing:.2px}
+html[data-ver=after] .stats .st.hot b{color:var(--accent)}
+html[data-ver=now] .stats .st:nth-child(1) b{color:#E8B87A}
+html[data-ver=now] .stats .st:nth-child(2) b{color:#7FD7E8}
+html[data-ver=now] .stats .st:nth-child(3) b{color:#7FD7E8}
+html[data-ver=now] .stats .st:nth-child(4) b{color:#9CD5AE}
+html[data-theme=light][data-ver=now] .stats .st:nth-child(1) b{color:#8F5C1E}
+html[data-theme=light][data-ver=now] .stats .st:nth-child(2) b{color:#0E6B7E}
+html[data-theme=light][data-ver=now] .stats .st:nth-child(3) b{color:#0E6B7E}
+html[data-theme=light][data-ver=now] .stats .st:nth-child(4) b{color:#2E6B4F}
+
+.trend{padding:10px var(--space-xl) 0;font-size:12px;color:var(--text-3)}
+.trend b{color:var(--text-2);font-family:var(--font-mono);font-weight:600}
+
+/* 搜索：真放大镜 */
+.searchrow{padding:18px var(--space-xl) 0}
+.searchbar{
+  display:flex;align-items:center;gap:10px;height:46px;padding:0 14px;border-radius:14px;
+  background:var(--glass);border:1px solid var(--glass-line);
+  -webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4);
+}
+.searchbar svg{width:18px;height:18px;flex:0 0 18px;stroke:var(--text-3);fill:none;stroke-width:1.9}
+.searchbar .ph{flex:1;font-size:14px;color:var(--text-3)}
+.searchbar .n{font-family:var(--font-mono);font-size:12px;color:var(--text-3)}
+
+.chips{display:flex;gap:8px;padding:14px var(--space-xl) 0}
+.chip{
+  height:32px;padding:0 14px;display:inline-flex;align-items:center;border-radius:999px;
+  border:1px solid var(--glass-line);background:var(--glass);font-size:12.5px;color:var(--text-2);
+}
+.chip.on{
+  border-color:rgba(127,215,232,.5);background:rgba(127,215,232,.13);color:var(--accent-ink);
+}
+html[data-theme=light] .chip.on{border-color:rgba(14,107,126,.4);background:rgba(14,107,126,.10);color:var(--accent-ink)}
+
+/* 列表卡片 */
+.list{flex:1;padding:14px var(--space-xl) 0;display:flex;flex-direction:column;gap:10px;overflow:hidden}
+.card-strip{
+  display:flex;align-items:center;gap:14px;padding:14px 16px;
+}
+html[data-ver=now] .card-strip{border-radius:14px}
+.card-strip .body{flex:1;min-width:0}
+.card-strip .k{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--accent);margin-bottom:5px}
+html[data-ver=now] .card-strip .k{display:none}
+.card-strip .t{font-size:14.5px;line-height:1.45;color:var(--text);overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.card-strip .m{font-family:var(--font-mono);font-size:11.5px;color:var(--text-3);margin-top:6px}
+.card-strip .dot{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--text-3);flex:0 0 auto}
+.card-strip .dot i{width:7px;height:7px;border-radius:50%;background:currentColor;display:block}
+.card-strip .dot.inbox{color:var(--text-3)}
+.card-strip .dot.open{color:var(--accent)}
+
+/* FAB：改后 = 主按钮形态，圆角矩形 + 文字；现在 = 纯圆球 */
+.fab{
+  position:absolute;right:20px;bottom:20px;z-index:6;display:flex;align-items:center;justify-content:center;
+  font-size:15px;font-weight:600;
+}
+html[data-ver=after] .fab{
+  height:52px;padding:0 22px;border-radius:16px;gap:8px;
+  background:linear-gradient(180deg,#F0C78E,#E0A765);color:#201A10;
+  box-shadow:0 10px 26px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.5);
+}
+html[data-theme=light][data-ver=after] .fab{
+  background:linear-gradient(180deg,#252B36,#151A22);color:#fff;
+  box-shadow:0 10px 26px rgba(38,34,28,.20), inset 0 1px 0 rgba(255,255,255,.14);
+}
+html[data-ver=now] .fab{
+  width:56px;height:56px;border-radius:50%;
+  background:linear-gradient(180deg,#F0C78E,#E0A765);color:#201A10;
+  box-shadow:0 8px 20px rgba(0,0,0,.35);
+}
+html[data-theme=light][data-ver=now] .fab{background:#1C1C1E;color:#fff}
+.fab svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2}
+
+/* ---------- 顶栏（详情 / 捕获） ---------- */
+.topbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:6px;height:58px;padding:0 12px;
+  position:relative;z-index:4;
+}
+.topbar .glyph{
+  width:40px;height:40px;display:flex;align-items:center;justify-content:center;
+  font-size:19px;color:var(--text-2);border-radius:12px;
+}
+.topbar .ttl{font-family:var(--font-serif);font-size:19px;font-weight:600;color:var(--text);flex:1;padding-left:4px}
+html[data-ver=now] .topbar .ttl{font-family:var(--font-serif)}
+.topbar .ttl.center{text-align:center;padding:0;flex:1}
+.topbar .sp{flex:1}
+.topbar-line{height:1px;background:var(--hair);margin:0 var(--space-lg)}
+
+/* ---------- 详情 ---------- */
+.detail{padding:8px var(--space-xl) 0;flex:1;overflow:hidden}
+.d-title{
+  font-family:var(--font-serif);font-size:24px;font-weight:600;line-height:1.32;
+  color:var(--text);letter-spacing:-.2px;padding:14px 0 4px;
+  text-wrap:balance;
+}
+.d-sub{font-family:var(--font-mono);font-size:11.5px;color:var(--text-3);padding-bottom:18px}
+.d-rule{height:1px;background:var(--hair)}
+
+.field{padding:16px 0;border-bottom:1px solid var(--hair)}
+.field .k{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--text-3);margin-bottom:9px}
+.field .v{font-size:14.5px;color:var(--text);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.field .v .empty{color:var(--text-3)}
+.tag{font-size:12px;padding:3px 10px;border-radius:8px;background:rgba(127,215,232,.12);color:var(--accent-ink);border:1px solid rgba(127,215,232,.25)}
+html[data-theme=light] .tag{background:rgba(14,107,126,.08);color:#0E6B7E;border-color:rgba(14,107,126,.22)}
+.tag.add{background:none;border:1px dashed var(--glass-line);color:var(--text-3)}
+
+.quick{display:flex;gap:8px;margin-top:11px;flex-wrap:wrap}
+.quick i{
+  font-style:normal;height:30px;padding:0 13px;display:inline-flex;align-items:center;
+  border-radius:999px;border:1px solid var(--glass-line);background:var(--glass);
+  font-size:12.5px;color:var(--text-2);
+}
+.quick i.danger{color:var(--danger);border-color:rgba(224,112,90,.30);background:rgba(224,112,90,.06);margin-left:auto}
+
+.statebar{display:flex;gap:4px;padding:4px;border-radius:12px;background:var(--glass);border:1px solid var(--glass-line);margin-top:4px}
+.statebar i{
+  flex:1;text-align:center;font-style:normal;font-size:12.5px;color:var(--text-2);
+  padding:8px 0;border-radius:9px;
+}
+.statebar i.on{background:rgba(127,215,232,.14);color:var(--accent-ink);border:1px solid rgba(127,215,232,.35)}
+html[data-theme=light] .statebar i.on{background:rgba(14,107,126,.09);color:#0E6B7E;border-color:rgba(14,107,126,.28)}
+
+/* ---------- 捕获 ---------- */
+.capture{flex:1;display:flex;flex-direction:column;padding:8px var(--space-xl) 0}
+.capture .field-wrap{flex:1;display:flex;flex-direction:column}
+.capture textarea{
+  flex:1;min-height:220px;width:100%;border:1px solid var(--glass-line);border-radius:18px;
+  background:var(--glass);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+  color:var(--text);font:inherit;font-size:16px;line-height:1.7;padding:18px;
+  resize:none;outline:none;
+}
+html[data-ver=now] .capture textarea{
+  flex:0 0 auto;min-height:52px;border-radius:12px;padding:14px;
+  -webkit-backdrop-filter:none;backdrop-filter:none;
+}
+.capture .hint{font-size:12.5px;color:var(--text-3);margin-top:12px}
+html[data-ver=now] .capture .hint{margin-top:auto;margin-bottom:14px}
+.capture .foot{display:flex;align-items:center;gap:12px;padding:16px 0 22px}
+.capture .count{font-family:var(--font-mono);font-size:11.5px;color:var(--text-3)}
+.capture .save{
+  margin-left:auto;height:46px;padding:0 30px;border-radius:14px;display:flex;align-items:center;
+  font-size:14.5px;font-weight:600;border:none;
+}
+html[data-ver=after] .capture .save{
+  background:linear-gradient(180deg,#F0C78E,#E0A765);color:#201A10;
+  box-shadow:0 8px 22px rgba(0,0,0,.30), inset 0 1px 0 rgba(255,255,255,.45);
+}
+html[data-theme=light][data-ver=after] .capture .save{background:linear-gradient(180deg,#252B36,#151A22);color:#fff;box-shadow:0 8px 22px rgba(38,34,28,.18)}
+html[data-ver=now] .capture .save{
+  width:100%;justify-content:center;margin-left:0;
+  background:linear-gradient(180deg,#F0C78E,#E0A765);color:#201A10;
+}
+
+/* 键盘占位（捕获页） */
+.kb{
+  flex:0 0 auto;height:0;background:#E9EDF3;border-radius:0;
+}
+html[data-ver=now] .kb{height:210px}
+html[data-theme=dark][data-ver=now] .kb{background:#E9EDF3}
+
+@media (max-width:1500px){:root{--scale:.70}}
+@media (max-width:1300px){:root{--scale:.62}}
+</style>
+</head>
+<body>
+
+<header class="toolbar">
+  <div class="brand">Z-Note<small>视觉改版稿 V2 · 真机问题修复</small></div>
+  <div class="sp"></div>
+  <div class="segctl" id="segTheme">
+    <button data-v="dark" class="on">深色</button>
+    <button data-v="light">浅色</button>
+  </div>
+  <div class="segctl" id="segVer">
+    <button data-v="after" class="on">改后</button>
+    <button data-v="now">现在</button>
+  </div>
+</header>
+
+<main class="stage">
+
+  <!-- ================= S01 首屏 ================= -->
+  <section class="col">
+    <div class="cap"><b>S01 首屏</b><span>home</span></div>
+    <div class="device-wrap"><div class="device">
+      <div class="statusbar"><span>02:16</span><span>5G ▲ 100</span></div>
+      <div class="screen">
+        <div class="backdrop"></div>
+        <div class="content">
+          <div class="masthead">
+            <div class="top">
+              <div>
+                <h1>Z-Note</h1>
+                <div class="sub" id="mastSub">11月13日 · 周四 · 今天记了 0 条</div>
+              </div>
+              <div class="idx">01 / 03</div>
+              <div class="more">⋮</div>
+            </div>
+          </div>
+          <div class="rule"></div>
+
+          <div class="stats">
+            <div class="st hot"><b>0</b><s>今日</s></div>
+            <div class="st"><b>3</b><s>收集箱</s></div>
+            <div class="st"><b>0</b><s>进行中</s></div>
+            <div class="st"><b>0</b><s>完成</s></div>
+          </div>
+          <div class="trend">近 7 日 <b>3</b> 条 · 日均 <b>0.4</b></div>
+
+          <div class="searchrow">
+            <div class="searchbar">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.4 16.4 21 21"/></svg>
+              <span class="ph">搜索…</span><span class="n">3</span>
+            </div>
+          </div>
+
+          <div class="chips">
+            <span class="chip on">收集箱</span>
+            <span class="chip">最近</span>
+            <span class="chip">按类型</span>
+          </div>
+
+          <div class="list">
+            <div class="glass card-strip">
+              <div class="body">
+                <div class="k">待办</div>
+                <div class="t">Meeting with Team at 3pm</div>
+                <div class="m">23 小时前</div>
+              </div>
+              <div class="dot inbox"><i></i>收集箱</div>
+            </div>
+            <div class="glass card-strip">
+              <div class="body">
+                <div class="k">待办</div>
+                <div class="t">Buy Espresso beans tomorrow at 8am</div>
+                <div class="m">2 天前</div>
+              </div>
+              <div class="dot inbox"><i></i>收集箱</div>
+            </div>
+            <div class="glass card-strip">
+              <div class="body">
+                <div class="k">待办</div>
+                <div class="t">测试中文捕获：明天记得买咖啡豆</div>
+                <div class="m">2 天前</div>
+              </div>
+              <div class="dot inbox"><i></i>收集箱</div>
+            </div>
+          </div>
+
+          <div class="fab"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>捕获</div>
+        </div>
+      </div>
+      <div class="navbar"><i></i></div>
+    </div></div>
+    <div class="notes">
+      <em>改了：</em>删掉「01 / 03」，副标题换成日期；统计去掉三色，只留「今日」一个主色；
+      搜索图标改成真放大镜；卡片增加类型标签行，状态点收窄；FAB 从纯圆球改为带文字的胶囊。
+    </div>
+  </section>
+
+  <!-- ================= S05 详情 ================= -->
+  <section class="col">
+    <div class="cap"><b>S05 条目详情</b><span>block</span></div>
+    <div class="device-wrap"><div class="device">
+      <div class="statusbar"><span>02:16</span><span>5G ▲ 100</span></div>
+      <div class="screen">
+        <div class="backdrop"></div>
+        <div class="content">
+          <div class="topbar">
+            <div class="glyph">←</div>
+            <div class="ttl">待办</div>
+            <div class="glyph">⋮</div>
+          </div>
+          <div class="topbar-line"></div>
+
+          <div class="detail">
+            <div class="d-title">Meeting with Team at 3pm</div>
+            <div class="d-sub">2 天前记录 · 11-11 09:20</div>
+            <div class="d-rule"></div>
+
+            <div class="field">
+              <div class="k">标签</div>
+              <div class="v"><span class="tag">#工作</span><span class="tag add">＋ 添加</span></div>
+            </div>
+
+            <div class="field">
+              <div class="k">截止</div>
+              <div class="v">2026-11-13</div>
+              <div class="quick">
+                <i>今天</i><i>明天</i><i>下周</i><i>选择</i>
+                <i class="danger">清除</i>
+              </div>
+            </div>
+
+            <div class="field" style="border-bottom:none">
+              <div class="k">状态</div>
+              <div class="statebar"><i class="on">收集箱</i><i>进行中</i><i>完成</i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="navbar"><i></i></div>
+    </div></div>
+    <div class="notes">
+      <em>改了：</em>标题升到 24px 衬线作为主视觉；属性行改为「小写标签 + 值」两段式，
+      不再三块同权重；「清除」从同款 chip 改为右侧危险色文字按钮。
+    </div>
+  </section>
+
+  <!-- ================= S07 捕获 ================= -->
+  <section class="col">
+    <div class="cap"><b>S07 捕获页</b><span>capture</span></div>
+    <div class="device-wrap"><div class="device">
+      <div class="statusbar"><span>02:16</span><span>5G ▲ 100</span></div>
+      <div class="screen">
+        <div class="backdrop"></div>
+        <div class="content">
+          <div class="topbar">
+            <div class="glyph">✕</div>
+            <div class="ttl">新条目</div>
+          </div>
+          <div class="topbar-line"></div>
+
+          <div class="capture">
+            <div class="field-wrap">
+              <textarea placeholder="此刻想到什么？"></textarea>
+            </div>
+            <div class="hint">记下来就行，之后再整理</div>
+            <div class="foot">
+              <span class="count">0 字</span>
+              <button class="save">保存</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="navbar"><i></i></div>
+    </div></div>
+    <div class="notes">
+      <em>改了：</em>输入区从单行撑成多行输入域，提示语紧贴输入区之下（不再掉到屏幕底部）；
+      保存按钮从全宽大块改为右下胶囊 + 左侧字数；「零决策」约束不变。
+    </div>
+  </section>
+
+</main>
+
+<script>
+const root = document.documentElement;
+
+function bind(id, attr){
+  document.querySelectorAll('#'+id+' button').forEach(b=>{
+    b.onclick = ()=>{
+      document.querySelectorAll('#'+id+' button').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on');
+      root.setAttribute(attr, b.dataset.v);
+      sync();
+    };
+  });
+}
+bind('segTheme','data-theme');
+bind('segVer','data-ver');
+
+// 顶栏与页面底色跟随
+function sync(){
+  const light = root.getAttribute('data-theme') === 'light';
+  root.setAttribute('data-page', light ? 'light' : 'dark');
+  document.getElementById('mastSub').textContent =
+    root.getAttribute('data-ver') === 'now'
+      ? '今天记了 0 条'
+      : '11月13日 · 周四 · 今天记了 0 条';
+}
+sync();
+</script>
+</body>
+</html>

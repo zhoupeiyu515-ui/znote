@@ -10,6 +10,7 @@ import app.znote.model.TypeDefCodec
 import app.znote.model.Value
 import app.znote.model.ValueCodec
 import app.znote.model.ValueType
+import uniffi.znote_core_bridge.remainingVisibilityDays
 
 /** 条目的摘要 —— 列表视图用。 */
 data class BlockSummary(
@@ -70,6 +71,39 @@ class NoteStore(private val db: ZNoteDb) {
 
     private val writable = db.writableDatabase
 
+    /**
+     * 本地 lamport 时钟 —— **规则在 Rust**（[LamportClock]）。
+     *
+     * ⚠️ 阶段 A 曾用**墙钟毫秒**冒充 lamport。阶段 B 起改用逻辑时钟：
+     *    属性级撤销要求「恢复的 lamport **严格大于**删除的 lamport」
+     *    （`SPEC-core-model.md` §3.6.3 / §3.6.5）→ 墙钟做不到
+     *    （同毫秒平手 / 时钟回拨 → **撤销失效**）。
+     */
+    private val lamport = LamportClock(readMaxLamport())
+
+    /**
+     * 读取本地已用的最大 lamport —— **逻辑时钟的恢复点**。
+     *
+     * ⚠️ 必须同时看 `lamport` 与 `deleted_lamport` —— 墓碑的删除元信息也是
+     *    参与仲裁的（§3.6.3），漏看它会让「恢复」的 lamport 输给旧墓碑。
+     *
+     * ⚠️ 阶段 A 的 `lamport` 存的是墙钟毫秒（≈ 1.77e12）→ 逻辑时钟从它**之上**
+     *    起步 → 旧数据不会被新写入压制 ✓
+     */
+    private fun readMaxLamport(): Long {
+        val max = writable.rawQuery(
+            """
+            SELECT MAX(m) FROM (
+              SELECT MAX(lamport)         AS m FROM $TABLE_PROPERTIES
+              UNION ALL SELECT MAX(deleted_lamport) FROM $TABLE_PROPERTIES
+              UNION ALL SELECT MAX(deleted_lamport) FROM $TABLE_BLOCKS
+            )
+            """.trimIndent(),
+            null,
+        ).use { c -> if (c.moveToFirst()) c.getLong(0) else 0L }
+        return max
+    }
+
     // ------------------------------------------------------------ 类型注册表
 
     private val types = mutableMapOf<String, TypeDef>()
@@ -95,9 +129,18 @@ class NoteStore(private val db: ZNoteDb) {
 
     fun type(typeId: String): TypeDef? = types[typeId]
 
-    /** 写入默认类型 `type:todo`（若不存在）。 */
+    /**
+     * 写入默认类型 `type:todo`（若不存在）。
+     *
+     * ⚠️ **已存在的类型不会被整体覆盖** —— 类型定义是**用户的数据**（D31「类型定义是数据」），
+     *    整体覆盖会抹掉用户的修改。出厂定义的演进只通过
+     *    [migrateDefaultType] 里的**定点补丁**进行。
+     */
     fun ensureDefaultType() {
-        if (types.containsKey(DEFAULT_TYPE_ID)) return
+        if (types.containsKey(DEFAULT_TYPE_ID)) {
+            migrateDefaultType()
+            return
+        }
         val blockId = "type:$DEFAULT_TYPE_ID"
         val now = System.currentTimeMillis()
         writable.insertWithOnConflict(
@@ -115,6 +158,42 @@ class NoteStore(private val db: ZNoteDb) {
             putProperty(blockId, key, value, now)
         }
         types[DEFAULT_TYPE_ID] = defaultTypeDef()
+    }
+
+    /**
+     * 出厂默认类型的**定点补丁** —— 只改明确列出的键，**不碰用户的其它修改**。
+     *
+     * ## 为什么需要它
+     *
+     * 类型定义是**数据**（D31）→ 存在库里 → 改了 [defaultTypeDef] 的代码，
+     * **老库的 `type:todo` 不会自动更新**（`ensureDefaultType` 见到它存在就跳过）。
+     * 而 `type_def` 是普通块 + 扁平属性 → 用**属性级墓碑**表达「这个属性没了」→
+     * 属性级墓碑 + 块级墓碑是**同一层级** → LWW → **再写一次即复活**（§3.6.3 / §3.6.5）。
+     *
+     * ## V2.26 的补丁
+     *
+     * `due` 的 `ui_hint` 从 `Chip` 改成 `Row`：
+     * - `Chip` 的定义是「行内标签 + 底部弹层 chips **多选**」—— 那是 `Tags` 的语义；
+     * - `Date` 的输入器是「日期选择器 + 快捷 chip」（`SPEC-editor.md` §3.3）；
+     * - `Row` 才是「标签 + 值两列」→ 语义正确，且属性行分区（§3.1）里日期属**详情区**。
+     *
+     * ⚠️ **只改这一个扁平键** —— 不碰 `label` / `values` / `defaults` / `sort_spec`
+     *    （那些用户可能改过；且「类型管理页」S10/S11 本轮未做 → 用户目前**没有能力**
+     *    改 `ui_hint` → 这个补丁不会覆盖任何用户改动）。
+     */
+    private fun migrateDefaultType() {
+        val blockId = "type:$DEFAULT_TYPE_ID"
+        val current = types[DEFAULT_TYPE_ID] ?: return
+        val dueProp = current.prop("due") ?: return
+        if (dueProp.uiHint == app.znote.model.UiHint.ROW) return
+        putProperty(
+            blockId,
+            "prop/due/ui_hint",
+            Value.Text(app.znote.model.UiHint.ROW.literal),
+            System.currentTimeMillis(),
+        )
+        // 重新载入 → `types` 里的定义与库里一致
+        loadTypes()
     }
 
     /**
@@ -151,7 +230,10 @@ class NoteStore(private val db: ZNoteDb) {
             PropDef(
                 key = "due", label = "截止", valueType = ValueType.DATE,
                 values = emptyList(), required = false, writer = app.znote.model.Writer.USER,
-                uiHint = app.znote.model.UiHint.CHIP, defaultValue = null, maxLen = null,
+                // ⚠️ **`Row` 不是 `Chip`** —— `Chip` 的语义是「行内标签 + 多选弹层」（Tags 的）；
+                //    日期是「标签 + 值两列」→ `Row`（`SPEC-editor.md` §3.2）。
+                //    且 core-model §11.2 的预置视图把 `due` 当**日期维度**用。
+                uiHint = app.znote.model.UiHint.ROW, defaultValue = null, maxLen = null,
             ),
         ),
         defaults = mapOf("status" to Value.Enum("inbox")),
@@ -162,7 +244,8 @@ class NoteStore(private val db: ZNoteDb) {
     private fun readTypeEntries(blockId: String): List<Pair<String, Value>>? {
         val out = mutableListOf<Pair<String, Value>>()
         writable.rawQuery(
-            "SELECT key, value FROM $TABLE_PROPERTIES WHERE block_id = ? ORDER BY key",
+            // ⚠️ **必须排除属性级墓碑** —— 已删除的属性不能参与类型定义的解码
+            "SELECT key, value FROM $TABLE_PROPERTIES WHERE block_id = ? AND deleted = 0 ORDER BY key",
             arrayOf(blockId),
         ).use { c ->
             while (c.moveToNext()) {
@@ -229,15 +312,24 @@ class NoteStore(private val db: ZNoteDb) {
     private fun putProperty(blockId: String, key: String, value: Value, ts: Long) {
         val values = ContentValues().apply {
             put("value", ValueCodec.encode(value))
-            put("lamport", ts)
+            // ⚠️ **lamport 用逻辑时钟**，不再是墙钟毫秒 —— 属性级撤销要求
+            //    「恢复的 lamport 严格大于删除的 lamport」（§3.6.3 / §3.6.5）。
+            put("lamport", lamport.next())
             put("device_id", LOCAL_DEVICE_ID)
             put("instance", LOCAL_INSTANCE)
             put("ts", ts)
+            // ⚠️ **写入即复活** —— 属性级墓碑与「同属性的写入」是同一层级 → LWW
+            //    （§3.6.3）。新写入一律清掉墓碑元信息。
+            put("deleted", 0)
+            put("deleted_at", 0)
+            put("deleted_lamport", 0)
+            put("deleted_device", "")
+            put("deleted_instance", "")
         }
         // ⚠️ **不能用 CONFLICT_REPLACE** —— SQLite 的 REPLACE 语义是「删旧行 + 插新行」，
-        //    会把未来的**属性级墓碑**（`SPEC-core-model.md` §3.6 / D27）连同整行抹掉
+        //    会把**属性级墓碑**（`SPEC-core-model.md` §3.6 / D27）连同整行抹掉
         //    → 已删除的属性会复活，违反「删除绝对生效」（INV-6）。
-        //    改为「先 UPDATE，命中 0 行才 INSERT」→ 将来加 `deleted` 字段时墓碑能被保留。
+        //    改为「先 UPDATE，命中 0 行才 INSERT」→ 墓碑能被保留（并在复活时被清掉）。
         val updated = writable.update(
             ZNoteDb.TABLE_PROPERTIES, values,
             "block_id = ? AND key = ?", arrayOf(blockId, key),
@@ -256,6 +348,183 @@ class NoteStore(private val db: ZNoteDb) {
 
     // ---------------------------------------------------------------- 读取
 
+    /**
+     * 删除一个块 —— **写块级墓碑**（`SPEC-core-model.md` §3.3.1 读法 A'）。
+     *
+     * ⚠️ **绝不物理删除行**（`CLAUDE.md` §7.2 / D14）：墓碑永远保留。
+     * ⚠️ **普通编辑不触碰 `deleted`**（INV-6）：已删除的块不会被改内容复活。
+     * ⚠️ `deleted_lamport` 用**逻辑时钟** → 严格大于此前所有写入
+     *    → 恢复事件（更大的 lamport）能胜出（§6 用例 18）。
+     *
+     * @return 是否真的删掉了（false = 块不存在或已删）
+     */
+    fun deleteBlock(blockId: String): Boolean {
+        val now = System.currentTimeMillis()
+        val updated = writable.update(
+            TABLE_BLOCKS,
+            ContentValues().apply {
+                put("deleted", 1)
+                put("deleted_at", now)
+                put("deleted_lamport", lamport.next())
+                put("deleted_device", LOCAL_DEVICE_ID)
+                put("deleted_instance", LOCAL_INSTANCE)
+                put("updated_at", now)
+            },
+            "id = ? AND deleted = 0",
+            arrayOf(blockId),
+        )
+        return updated > 0
+    }
+
+    /**
+     * 恢复一个块 —— **显式的块级状态写入**（§3.6.5）。
+     *
+     * ⚠️ **不是「再写一次属性」** —— 那只会写属性，不会复活块。
+     * ⚠️ `deleted_lamport` **必须大于删除时的值** → 逻辑时钟保证（§3.6.3 的大者胜）。
+     *
+     * @return 是否真的恢复了
+     */
+    fun restoreBlock(blockId: String): Boolean {
+        val now = System.currentTimeMillis()
+        val updated = writable.update(
+            TABLE_BLOCKS,
+            ContentValues().apply {
+                put("deleted", 0)
+                put("deleted_at", 0)
+                // ⚠️ **必须 > 删除时的 deleted_lamport** —— 逻辑时钟保证这一点
+                put("deleted_lamport", lamport.next())
+                put("deleted_device", LOCAL_DEVICE_ID)
+                put("deleted_instance", LOCAL_INSTANCE)
+                put("updated_at", now)
+            },
+            "id = ? AND deleted = 1",
+            arrayOf(blockId),
+        )
+        return updated > 0
+    }
+
+    /**
+     * 删除一个属性 —— **写属性级墓碑**（`SPEC-core-model.md` §3.6.2）。
+     *
+     * ⚠️ 属性值**不销毁**（仍在行里）→ 恢复是「状态翻转」，零数据搬运（§3.6.5）。
+     * ⚠️ 块的 `deleted` **不被触碰**（属性级删除不隐式删块）。
+     * ⚠️ 删除后**必须重算检索索引** → 已清除的内容不再被搜到。
+     */
+    fun deleteProperty(blockId: String, key: String): Boolean {
+        val now = System.currentTimeMillis()
+        val updated = writable.update(
+            TABLE_PROPERTIES,
+            ContentValues().apply {
+                put("deleted", 1)
+                put("deleted_at", now)
+                // ⚠️ 墓碑的仲裁元信息在 `deleted_*` 里 —— 写入元信息（lamport 等）**不动**
+                put("deleted_lamport", lamport.next())
+                put("deleted_device", LOCAL_DEVICE_ID)
+                put("deleted_instance", LOCAL_INSTANCE)
+            },
+            "block_id = ? AND key = ? AND deleted = 0",
+            arrayOf(blockId, key),
+        )
+        if (updated > 0) reindex(blockId)
+        return updated > 0
+    }
+
+    /**
+     * 恢复一个属性 —— **再写一次该属性**（§3.6.5 的 Undo 路径）。
+     *
+     * ⚠️ 墓碑期间属性值仍在 → 恢复只需要翻转 `deleted` + 抬 lamport（**零数据搬运**）。
+     * ⚠️ 恢复的 lamport 必须**严格大于**墓碑的 `deleted_lamport` → 逻辑时钟保证。
+     */
+    fun restoreProperty(blockId: String, key: String): Boolean {
+        val encoded = writable.rawQuery(
+            "SELECT value FROM $TABLE_PROPERTIES WHERE block_id = ? AND key = ?",
+            arrayOf(blockId, key),
+        ).use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: return false
+        val value = runCatching { ValueCodec.decode(encoded) }.getOrNull() ?: return false
+        putProperty(blockId, key, value, System.currentTimeMillis())
+        reindex(blockId)
+        return true
+    }
+
+    /**
+     * 回收站列表 —— 块级 + 属性级，**可见期独立计时**（§3.7.2）。
+     *
+     * ⚠️ **查询返回全部墓碑**；可见期只决定**渲染分级**：
+     * - 可见期内 → 全不透明 + 「还剩 N 天」+ 恢复按钮；
+     * - 超期 → **淡出** + 「已过可见期」+ **恢复按钮仍然可用**（墓碑完好，D14）。
+     *
+     * ⚠️ **可见期判定走 Rust**（`isVisibleInTrash` / `remainingVisibilityDays`）——
+     *    规则只有一份（`CLAUDE.md` §3.2）。SQL 侧**不重复实现**这个判定，
+     *    只负责把墓碑捞出来。
+     *
+     * @param visibleDays 可见期（天）—— **本地设置，不参与同步**
+     * @param now 当前时刻（墙钟，毫秒）
+     */
+    fun trash(visibleDays: Int, now: Long = System.currentTimeMillis()): TrashListing {
+        val blocks = mutableListOf<TrashEntry>()
+        writable.rawQuery(
+            """
+            SELECT id, deleted_at FROM $TABLE_BLOCKS
+            WHERE deleted = 1 AND type_id != ?
+            ORDER BY deleted_at DESC
+            """.trimIndent(),
+            arrayOf(TYPE_DEF_TYPE_ID),
+        ).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val deletedAt = c.getLong(1)
+                val remaining = remainingVisibilityDays(deletedAt, visibleDays.toLong(), now)
+                blocks += TrashEntry(
+                    kind = TrashKind.BLOCK,
+                    blockId = id,
+                    key = null,
+                    title = propertyText(id, "body").orEmpty().ifEmpty { "（无标题）" },
+                    deletedAt = deletedAt,
+                    remainingDays = remaining.toInt(),
+                    expired = remaining < 0,
+                )
+            }
+        }
+
+        val props = mutableListOf<TrashEntry>()
+        writable.rawQuery(
+            """
+            SELECT p.block_id, p.key, p.deleted_at FROM $TABLE_PROPERTIES p
+            JOIN $TABLE_BLOCKS b ON b.id = p.block_id AND b.deleted = 0
+            WHERE p.deleted = 1 AND p.block_id NOT LIKE 'type:%'
+            ORDER BY p.deleted_at DESC
+            """.trimIndent(),
+            null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                val blockId = c.getString(0)
+                val key = c.getString(1)
+                val deletedAt = c.getLong(2)
+                val remaining = remainingVisibilityDays(deletedAt, visibleDays.toLong(), now)
+                val propLabel = detailTypeId(blockId)?.let { types[it] }?.prop(key)?.label ?: key
+                val blockTitle = propertyText(blockId, "body").orEmpty().ifEmpty { "（无标题）" }
+                props += TrashEntry(
+                    kind = TrashKind.PROPERTY,
+                    blockId = blockId,
+                    key = key,
+                    title = "$blockTitle · $propLabel",
+                    deletedAt = deletedAt,
+                    remainingDays = remaining.toInt(),
+                    expired = remaining < 0,
+                )
+            }
+        }
+
+        return TrashListing(blocks = blocks, properties = props)
+    }
+
+    /** 某块的类型 ID —— 回收站列表拼标题时用。 */
+    private fun detailTypeId(blockId: String): String? =
+        writable.rawQuery(
+            "SELECT type_id FROM $TABLE_BLOCKS WHERE id = ?",
+            arrayOf(blockId),
+        ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
+
     fun listRecent(limit: Int = 50): List<BlockSummary> = queryBlocks(
         "SELECT b.id FROM $TABLE_BLOCKS b WHERE b.deleted = 0 ORDER BY b.updated_at DESC LIMIT ?",
         arrayOf(limit.toString()),
@@ -270,7 +539,7 @@ class NoteStore(private val db: ZNoteDb) {
         //    枚举字面量受 `[A-Za-z0-9_-]+` 约束（`SPEC-core-model.md` §1.2.1）→ 不含引号/通配符 → 匹配精确。
         """
         SELECT b.id FROM $TABLE_BLOCKS b
-        JOIN $TABLE_PROPERTIES p ON p.block_id = b.id AND p.key = 'status'
+        JOIN $TABLE_PROPERTIES p ON p.block_id = b.id AND p.key = 'status' AND p.deleted = 0
         WHERE b.deleted = 0 AND p.value LIKE ?
         ORDER BY b.updated_at DESC LIMIT ?
         """.trimIndent(),
@@ -308,6 +577,17 @@ class NoteStore(private val db: ZNoteDb) {
     fun count(): Int = writable.rawQuery(
         "SELECT COUNT(*) FROM $TABLE_BLOCKS WHERE deleted = 0 AND type_id != ?",
         arrayOf(TYPE_DEF_TYPE_ID),
+    ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
+    /**
+     * 某类型下的条目数（排除墓碑）。
+     *
+     * 「类型」页显示计数用 —— 不能用 `listByType(...).size`：那条查询有 `LIMIT`，
+     * 超过上限后计数就停在 LIMIT 上，是**错的数字**。
+     */
+    fun countByType(typeId: String): Int = writable.rawQuery(
+        "SELECT COUNT(*) FROM $TABLE_BLOCKS WHERE deleted = 0 AND type_id = ?",
+        arrayOf(typeId),
     ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
 
     // ---------------------------------------------------------------- 检索
@@ -371,7 +651,8 @@ class NoteStore(private val db: ZNoteDb) {
         val parts = mutableListOf<String>()
 
         writable.rawQuery(
-            "SELECT key, value FROM $TABLE_PROPERTIES WHERE block_id = ?",
+            // ⚠️ **必须排除属性级墓碑** —— 已删除的属性不进检索索引
+            "SELECT key, value FROM $TABLE_PROPERTIES WHERE block_id = ? AND deleted = 0",
             arrayOf(blockId),
         ).use { c ->
             while (c.moveToNext()) {
@@ -459,7 +740,8 @@ class NoteStore(private val db: ZNoteDb) {
     fun recentTags(limit: Int = 20): List<String> {
         val out = linkedSetOf<String>()
         writable.rawQuery(
-            "SELECT value FROM $TABLE_PROPERTIES WHERE key = 'tags' ORDER BY ts DESC LIMIT 200",
+            // ⚠️ **必须排除属性级墓碑** —— 已清除的标签不该再出现在建议里
+            "SELECT value FROM $TABLE_PROPERTIES WHERE key = 'tags' AND deleted = 0 ORDER BY ts DESC LIMIT 200",
             null,
         ).use { c ->
             while (c.moveToNext() && out.size < limit) {
@@ -503,6 +785,177 @@ class NoteStore(private val db: ZNoteDb) {
         ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
     }
 
+    /**
+     * 近 **7 日**（含今天）捕获条数 —— **A1 判据要的是「7 日滚动」日均**。
+     *
+     * ⚠️ 只看「今日」会**误判**：判据是日均 ≥8，周末只记 2 条不代表不达标，
+     * 工作日补回来就达标了。这个数让用户能**回看趋势**，而不是靠人工每天记。
+     *
+     * ⚠️ 按**自然日**切分（与 [recordStat] 同一个时区），窗口 = 今天往前 6 天（含今天共 7 天）。
+     */
+    fun capturedLast7Days(): Int {
+        val from = java.time.LocalDate.now(java.time.ZoneId.systemDefault())
+            .minusDays(6)
+            .toString()
+        return writable.rawQuery(
+            "SELECT COUNT(*) FROM $TABLE_STATS WHERE action = 'capture' AND day >= ?",
+            arrayOf(from),
+        ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+    }
+
+
+    // ---------------------------------------------------------------- 视图与导出
+
+    /**
+     * 一个参与 filter 求值的**候选块** —— 摘要 + 它��全部属性。
+     *
+     * ⚠️ filter 可能引用**任意属性**（不只是 body/status/tags/due）→
+     *    所以必须带上**全部存活属性**（已删除的属性级墓碑不算 —— 属性不存在）。
+     */
+    data class FilterCandidate(
+        /** 条目摘要。 */
+        val summary: BlockSummary,
+        /** 类型 ID。 */
+        val typeId: String,
+        /** 全部存活属性（key → 值）。 */
+        val properties: List<Pair<String, Value>>,
+    )
+
+    /**
+     * 全部**存活**块的候选列表 —— 供 filter 求值用。
+     *
+     * ⚠️ **不为视图写第二套查询逻辑**（`SPEC-core-model.md` §11.2.2 的设计意图）：
+     *    预置视图是**预置 filter**，筛选统一走 filter 表达式 → 用户改一个预置视图
+     *    就变成用户自己的视图，底层仍是同一条表达式。
+     *
+     * ⚠️ 个人自用工具的数据量下，逐块求值的开销可接受（IO 线程，不在首帧路径上）。
+     */
+    fun filterCandidates(): List<FilterCandidate> {
+        val out = mutableListOf<FilterCandidate>()
+        writable.rawQuery(
+            """
+            SELECT b.id, b.type_id FROM $TABLE_BLOCKS b
+            WHERE b.deleted = 0 AND b.type_id != ?
+            ORDER BY b.updated_at DESC
+            """.trimIndent(),
+            arrayOf(TYPE_DEF_TYPE_ID),
+        ).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                val typeId = c.getString(1)
+                val d = detail(id) ?: continue
+                out += FilterCandidate(
+                    summary = BlockSummary(
+                        id = d.id,
+                        typeId = d.typeId,
+                        body = d.body,
+                        status = d.status,
+                        updatedAt = d.updatedAt,
+                    ),
+                    typeId = typeId,
+                    properties = blockProperties(id),
+                )
+            }
+        }
+        return out
+    }
+
+    /**
+     * 某块的**全部存活属性**（key → 值）—— 供 filter 求值与导出用。
+     *
+     * ⚠️ **已删除的属性级墓碑不算** —— 属性不存在（§3.6.2）。
+     */
+    fun blockProperties(blockId: String): List<Pair<String, Value>> {
+        val out = mutableListOf<Pair<String, Value>>()
+        writable.rawQuery(
+            "SELECT key, value FROM $TABLE_PROPERTIES WHERE block_id = ? AND deleted = 0",
+            arrayOf(blockId),
+        ).use { c ->
+            while (c.moveToNext()) {
+                val value = runCatching { ValueCodec.decode(c.getString(1)) }.getOrNull() ?: continue
+                out += c.getString(0) to value
+            }
+        }
+        return out
+    }
+
+    /**
+     * 某块的**属性级墓碑**（key → 墓碑元信息）—— 供导出用。
+     *
+     * ⚠️ D14：墓碑是数据的一部分 → 导出必须带上，否则**丢数据**。
+     */
+    fun blockPropertyTombstones(blockId: String): List<PropertyTombstone> {
+        val out = mutableListOf<PropertyTombstone>()
+        writable.rawQuery(
+            """
+            SELECT key, deleted_at, deleted_lamport, deleted_device, deleted_instance
+            FROM $TABLE_PROPERTIES WHERE block_id = ? AND deleted = 1
+            """.trimIndent(),
+            arrayOf(blockId),
+        ).use { c ->
+            while (c.moveToNext()) {
+                out += PropertyTombstone(
+                    key = c.getString(0),
+                    deletedAt = c.getLong(1),
+                    deletedLamport = c.getLong(2),
+                    deletedDevice = c.getString(3),
+                    deletedInstance = c.getString(4),
+                )
+            }
+        }
+        return out
+    }
+
+    /**
+     * 全部块（**含回收站**）—— 供导出用。
+     *
+     * @param includeTrashed 是否包含已删除的块（D14：默认要含 —— 不含就丢数据）
+     * @param typeFilter 只导出某个类型（`null` = 全部）
+     */
+    fun allBlocksForExport(
+        includeTrashed: Boolean = true,
+        typeFilter: String? = null,
+    ): List<ExportBlock> {
+        val out = mutableListOf<ExportBlock>()
+        val where = buildString {
+            append(" WHERE type_id != ?")
+            if (!includeTrashed) append(" AND deleted = 0")
+            if (typeFilter != null) append(" AND type_id = ?")
+        }
+        val args = mutableListOf<String>(TYPE_DEF_TYPE_ID)
+        if (typeFilter != null) args.add(typeFilter)
+        writable.rawQuery(
+            """
+            SELECT id, type_id, created_at, updated_at,
+                   deleted, deleted_at, deleted_lamport, deleted_device, deleted_instance
+            FROM $TABLE_BLOCKS$where
+            ORDER BY updated_at DESC
+            """.trimIndent(),
+            args.toTypedArray(),
+        ).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getString(0)
+                out += ExportBlock(
+                    id = id,
+                    typeId = c.getString(1),
+                    createdAt = c.getLong(2),
+                    updatedAt = c.getLong(3),
+                    deleted = c.getInt(4) != 0,
+                    deletedAt = c.getLong(5),
+                    deletedLamport = c.getLong(6),
+                    deletedDevice = c.getString(7),
+                    deletedInstance = c.getString(8),
+                    properties = blockProperties(id).map { (k, v) -> k to v }.toMap(),
+                    propertyTombstones = blockPropertyTombstones(id).associateBy { it.key },
+                )
+            }
+        }
+        return out
+    }
+
+    /** 全部类型定义 —— 供导出用（**即使只导一个类型也要全带**，否则文件不自洽）。 */
+    fun allTypesForExport(): List<TypeDef> = types.values.sortedBy { it.typeId }
+
     // ---------------------------------------------------------------- 工具
 
     private fun queryBlocks(sql: String, args: Array<String>): List<BlockSummary> {
@@ -525,7 +978,8 @@ class NoteStore(private val db: ZNoteDb) {
 
     private fun propertyText(blockId: String, key: String): String? {
         writable.rawQuery(
-            "SELECT value FROM $TABLE_PROPERTIES WHERE block_id = ? AND key = ?",
+            // ⚠️ **必须排除属性级墓碑** —— 已删除的属性不显示
+            "SELECT value FROM $TABLE_PROPERTIES WHERE block_id = ? AND key = ? AND deleted = 0",
             arrayOf(blockId, key),
         ).use { c ->
             if (!c.moveToFirst()) return null
@@ -536,7 +990,8 @@ class NoteStore(private val db: ZNoteDb) {
 
     private fun propertyTags(blockId: String, key: String): List<String> {
         writable.rawQuery(
-            "SELECT value FROM $TABLE_PROPERTIES WHERE block_id = ? AND key = ?",
+            // ⚠️ **必须排除属性级墓碑** —— 已删除的属性不显示
+            "SELECT value FROM $TABLE_PROPERTIES WHERE block_id = ? AND key = ? AND deleted = 0",
             arrayOf(blockId, key),
         ).use { c ->
             if (!c.moveToFirst()) return emptyList()

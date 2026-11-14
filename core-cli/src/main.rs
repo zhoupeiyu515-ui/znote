@@ -16,6 +16,8 @@
 
 mod vectors;
 
+use core_cli::{relay, sync_demo};
+
 use core_model::LamportClock;
 
 fn main() {
@@ -32,21 +34,71 @@ fn main() {
                 std::process::exit(2);
             }
         },
+        Some("relay") => {
+            // 起**测试用** HTTP 中继（生产中继是 relay/ 下的 CF Worker）
+            let port = flag_value(&args, "--port").unwrap_or_else(|| "8080".to_owned());
+            let port: u16 = port.parse().unwrap_or(8080);
+            let runtime = match tokio::runtime::Runtime::new() {
+                Ok(rt) => rt,
+                Err(e) => {
+                    eprintln!("无法启动异步运行时: {e}");
+                    std::process::exit(1);
+                }
+            };
+            runtime.block_on(async move {
+                let app = relay::router(relay::RelayState::default());
+                let addr = format!("0.0.0.0:{port}");
+                println!("[中继] 监听 http://{addr}  （Ctrl-C 停止）");
+                if let Err(e) = axum::serve(
+                    tokio::net::TcpListener::bind(&addr).await.unwrap(),
+                    app,
+                )
+                .await
+                {
+                    eprintln!("[中继] 退出: {e}");
+                }
+            });
+        }
+        Some("sync-demo") => {
+            let base = flag_value(&args, "--relay").unwrap_or_else(|| "http://127.0.0.1:8080".to_owned());
+            let runtime = match tokio::runtime::Runtime::new() {
+                Ok(rt) => rt,
+                Err(e) => {
+                    eprintln!("无法启动异步运行时: {e}");
+                    std::process::exit(1);
+                }
+            };
+            let result = runtime.block_on(sync_demo::run(&base));
+            match result {
+                Ok(()) => println!("\n🎉 双设备验证通过"),
+                Err(e) => {
+                    eprintln!("\n✗ 双设备验证失败: {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
         _ => print_help(),
     }
+}
+
+/// 取 `--key value` 形式的参数值。
+fn flag_value(args: &[String], name: &str) -> Option<String> {
+    let idx = args.iter().position(|a| a == name)?;
+    args.get(idx + 1).cloned()
 }
 
 fn print_help() {
     let mut clock = LamportClock::new();
     clock.next_lamport();
 
-    println!("core-cli {} — 骨架，尚未实现子命令", env!("CARGO_PKG_VERSION"));
+    println!("core-cli {} — 核心的命令行封装", env!("CARGO_PKG_VERSION"));
     println!("当前 lamport: {}", clock.current());
     println!();
     println!("子命令：");
-    println!("  vectors typedef   导出类型定义的黄金向量（JSON，stdout）");
-    println!("  sync-sim          两个假设备 + 假中继，跑同步内核验证（计划中）");
-    println!("  note              直接读写本地库（将来的桌面入口，计划中）");
+    println!("  vectors typedef              导出类型定义的黄金向量（JSON，stdout）");
+    println!("  relay --port 8080            起测试用 HTTP 中继（双设备验证的对端）");
+    println!("  sync-demo --relay <url>      两个设备经**真 HTTP** 收发（验同步内核）");
+    println!("  note                        直接读写本地库（将来的桌面入口，计划中）");
     println!();
     println!("详见 docs/HANDOFF.md");
 }

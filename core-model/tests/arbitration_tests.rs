@@ -7,8 +7,8 @@
 //! 3. `cmp_arbitration` 的**全序性质**（反对称 + 传递）
 
 use core_model::{
-    cmp_arbitration, cmp_deletion_vs_prop, deletion_wins, merge_maps, resolve, resolve_all,
-    Block, Property, Value,
+    cmp_arbitration, cmp_block_deletion, cmp_property, merge_maps, resolve, resolve_all, Block,
+    Property, Value,
 };
 use std::cmp::Ordering;
 use std::collections::BTreeMap;
@@ -26,6 +26,28 @@ fn prop(block: &str, key: &str, text: &str, lamport: u64, dev: &str, inst: &str,
         inst,
         ts,
     )
+}
+
+/// 造一个**已删除**的块（块级墓碑）。
+fn deleted_block(block: &str, deleted_lamport: u64, dev: &str, inst: &str, deleted_at: i64) -> Block {
+    let mut b = Block::new(block.into(), "todo".into(), 1_000);
+    b.deleted = true;
+    b.deleted_at = deleted_at;
+    b.deleted_lamport = deleted_lamport;
+    b.deleted_device = dev.into();
+    b.deleted_instance = inst.into();
+    b
+}
+
+/// 造一个**块级状态写入**（`deleted=false` 即恢复）。
+fn block_state(block: &str, deleted: bool, lamport: u64, dev: &str, inst: &str, at: i64) -> Block {
+    let mut b = Block::new(block.into(), "todo".into(), 1_000);
+    b.deleted = deleted;
+    b.deleted_at = at;
+    b.deleted_lamport = lamport;
+    b.deleted_device = dev.into();
+    b.deleted_instance = inst.into();
+    b
 }
 
 fn map_of(p: Property) -> BTreeMap<String, Property> {
@@ -63,36 +85,75 @@ fn arbitration_ignores_ts_entirely() {
     assert_eq!(cmp_arbitration(&a, &b), Ordering::Equal);
 }
 
-/// 删除 vs 编辑的仲裁同样不含墙钟：`deleted_at` 更大不构成优势。
+/// 块级删除状态的仲裁同样不含墙钟：`deleted_at` 更大不构成优势。
+///
+/// ⚠️ v1.8 改写：旧版断言的是「删除 vs 属性编辑」的比较（读法 B，已被 D27 否决）。
+/// 现行语义：块级删除状态**只与块级状态写入**比较（§3.3.1）。
 #[test]
 fn deletion_arbitration_ignores_wall_clock() {
-    let mut block = Block::new("b1".into(), "todo".into(), 1_000);
-    block.deleted = true;
-    block.deleted_at = 9_999; // 墙钟很大
-    block.deleted_lamport = 5; // 但 lamport 小
-    block.deleted_device = DEV_A.into();
-    block.deleted_instance = "i1".into();
+    // 删除：墙钟很大但 lamport 小
+    let deleted = deleted_block("b1", 5, DEV_A, "i1", 9_999);
+    // 恢复：墙钟更早但 lamport 更大
+    let restore = block_state("b1", false, 20, DEV_B, "i1", 100);
 
-    let edit = prop("b1", "body", "B 改的", 10, DEV_B, "i1", 100);
-    assert_eq!(cmp_deletion_vs_prop(&block, &edit), Ordering::Less);
-    assert!(
-        !deletion_wins(&block, &edit),
-        "lamport 更大的编辑应胜出，尽管删除的墙钟更晚"
+    assert_eq!(
+        cmp_block_deletion(&deleted, &restore),
+        Ordering::Less,
+        "lamport 更大的恢复应胜出，尽管删除的墙钟更晚"
     );
 }
 
-/// 反向：删除的 lamport 更大时删除胜出，哪怕它的墙钟更早。
+/// 反向：块级删除状态的 lamport 更大时删除胜出，哪怕它的墙钟更早。
 #[test]
 fn deletion_wins_on_lamport_not_wall_clock() {
-    let mut block = Block::new("b1".into(), "todo".into(), 1_000);
-    block.deleted = true;
-    block.deleted_at = 100; // 墙钟更早
-    block.deleted_lamport = 20; // lamport 更大
-    block.deleted_device = DEV_A.into();
-    block.deleted_instance = "i1".into();
+    // 删除：墙钟更早但 lamport 更大
+    let deleted = deleted_block("b1", 20, DEV_A, "i1", 100);
+    // 恢复：墙钟更晚但 lamport 更小
+    let restore = block_state("b1", false, 10, DEV_B, "i1", 9_000);
 
-    let edit = prop("b1", "body", "B 改的", 10, DEV_B, "i1", 9_000);
-    assert!(deletion_wins(&block, &edit));
+    assert_eq!(cmp_block_deletion(&deleted, &restore), Ordering::Greater);
+}
+
+/// 属性级比较器**反对称**（含墓碑）。
+#[test]
+fn property_comparison_is_antisymmetric() {
+    let live = prop("b1", "due", "x", 10, DEV_A, "i1", 1_000);
+    let tomb = live.to_tombstone(20, DEV_B.into(), "i1", 2_000);
+    let other = prop("b1", "due", "y", 15, DEV_B, "i1", 1_500);
+
+    for x in [&live, &tomb, &other] {
+        for y in [&live, &tomb, &other] {
+            assert_eq!(
+                cmp_property(x, y),
+                cmp_property(y, x).reverse(),
+                "cmp_property 必须反对称"
+            );
+        }
+    }
+}
+
+/// 属性级比较器**传递**（含墓碑）。
+#[test]
+fn property_comparison_is_transitive() {
+    let live = prop("b1", "due", "x", 10, DEV_A, "i1", 1_000);
+    let tomb = live.to_tombstone(20, DEV_B.into(), "i1", 2_000);
+    let other = prop("b1", "due", "y", 15, DEV_B, "i1", 1_500);
+
+    for x in [&live, &tomb, &other] {
+        for y in [&live, &tomb, &other] {
+            for z in [&live, &tomb, &other] {
+                if cmp_property(x, y) == Ordering::Less
+                    && cmp_property(y, z) == Ordering::Less
+                {
+                    assert_eq!(
+                        cmp_property(x, z),
+                        Ordering::Less,
+                        "cmp_property 必须传递"
+                    );
+                }
+            }
+        }
+    }
 }
 
 // ───────────────────────── tiebreak 深水区 ─────────────────────────

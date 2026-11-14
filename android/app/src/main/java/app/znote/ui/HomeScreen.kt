@@ -1,33 +1,29 @@
-@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-
 package app.znote.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Category
-import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -36,25 +32,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.znote.capture.CaptureActivity
 import app.znote.data.BlockSummary
 import app.znote.data.NoteStore
+import app.znote.theme.Dock
+import app.znote.theme.GlassBackdrop
+import app.znote.theme.GlassStrip
+import app.znote.nav.PresetViews
 import app.znote.theme.IconSize
+import app.znote.theme.LocalZNotePalette
+import app.znote.theme.Masthead
+import app.znote.theme.SearchSlot
 import app.znote.theme.Space
+import app.znote.theme.ThemeMode
+import app.znote.theme.StatTile
 import app.znote.theme.StatusDot
+import app.znote.theme.ZNoteButton
+import app.znote.theme.ZNoteChip
+import app.znote.theme.ZNoteType
 import app.znote.theme.statusColorOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /** 三个固定视图。 */
-private enum class HomeView(val label: String, val icon: ImageVector) {
-    INBOX("收集箱", Icons.Outlined.Inbox),
-    RECENT("最近", Icons.Outlined.History),
-    TYPED("按类型", Icons.Outlined.Category),
+private enum class HomeView(val label: String) {
+    INBOX("收集箱"),
+    RECENT("最近"),
+    TYPED("按类型"),
 }
 
 /**
@@ -63,21 +68,38 @@ private enum class HomeView(val label: String, val icon: ImageVector) {
  * 产品规格（`PRODUCT-plan.md` §5.3）：首屏是工作区，不是功能宫格；
  * 检索是主入口，分类是辅助维度。
  *
- * 视觉：**Material Design 3 + Material You 动态取色**（D30）。
+ * 视觉：**D35 —— 固定品牌色板 + 玻璃材质 + 自建字阶**（深浅两套）。
+ *
+ * > ⚠️ **底栏（Dock）组件已实现，但本屏暂不挂载** —— Dock 的 4 个 tab 对应
+ * > `SPEC-screens.md` 里尚未落地的屏幕（时间线 / 我的 / 类型管理）。
+ * > **不放假按钮**（项目明确把"看起来可点却什么都不做"列为缺陷）——
+ * > Dock 随阶段 B 的导航架构一起挂载。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     store: NoteStore,
     refreshToken: Int,
+    snackbar: SnackbarController,
     onOpen: (String) -> Unit,
+    onOpenSearch: (String) -> Unit,
+    onOpenTrash: () -> Unit,
+    onOpenView: (String) -> Unit,
+    onOpenExport: () -> Unit,
+    onOpenAbout: () -> Unit,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
     var view by remember { mutableStateOf(HomeView.INBOX) }
     var items by remember { mutableStateOf<List<BlockSummary>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var capturedToday by remember { mutableStateOf(0) }
-    val context = LocalContext.current
+    var captured7Days by remember { mutableStateOf(0) }
+    var counts by remember { mutableStateOf(Triple(0, 0, 0)) }
+    var showMenu by remember { mutableStateOf(false) }
+    var showAppearance by remember { mutableStateOf(false) }
+    var showViews by remember { mutableStateOf(false) }
+    val palette = LocalZNotePalette.current
 
     // ⚠️ `refreshToken` 是 key 的一部分 —— 捕获页保存后返回、磁贴捕获后切回 App，
     //    MainActivity 都会 `onResume` → token 变化 → **列表重新加载**。
@@ -93,131 +115,278 @@ fun HomeScreen(
         }
         // 本地统计（A1 指标的数据源）—— 与列表同批刷新，且**不在主线程查库**
         capturedToday = withContext(Dispatchers.IO) { store.capturedToday() }
+        // ⚠️ **A1 判据是「7 日滚动」日均** —— 只显示「今日」会误判
+        //    （周末记 2 条 ≠ 日均不达标）。首屏要能**回看趋势**。
+        captured7Days = withContext(Dispatchers.IO) { store.capturedLast7Days() }
+        counts = withContext(Dispatchers.IO) {
+            Triple(
+                store.listByStatus("inbox").size,
+                store.listByStatus("open").size,
+                store.listByStatus("done").size,
+            )
+        }
         loaded = true
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("Z-Note") },
-                actions = {
-                    // ⚠️ **不可点** —— 此前这里是个 `onClick = { }` 的空 `TextButton`，
-                    //    看起来可点却什么都不做（死交互）。统计只是展示。
-                    Text(
-                        text = "今日 $capturedToday 条",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(end = Space.lg),
-                    )
-                },
-            )
-        },
-        // ⚠️ **App 内的捕获入口** —— 此前 App 内**没有任何新建条目的路径**：
-        //    唯一能写入的入口是「从别的 App 分享过来」或「磁贴」，而磁贴那条路
-        //    还因 Activity 未注册而不可用 → 打开 App 只能看和搜，不能写。
-        floatingActionButton = {
-            FloatingActionButton(
-                onClick = {
-                    context.startActivity(android.content.Intent(context, CaptureActivity::class.java))
-                },
-            ) {
-                Icon(Icons.Default.Add, contentDescription = "记一条")
-            }
-        },
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = Space.lg),
-        ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
+    Box(modifier = Modifier.fillMaxSize()) {
+        GlassBackdrop(modifier = Modifier.fillMaxSize()) {
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = Space.sm, bottom = Space.md),
-                placeholder = { Text("搜索") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-            )
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                modifier = Modifier.padding(bottom = Space.md),
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = Space.lg)
+                    // 底栏是浮层 —— 列表最后一条必须能滚到它上面（不被药丸压住）
+                    .padding(bottom = Dock.height + Dock.bottomMargin + Space.md),
             ) {
-                for (v in HomeView.entries) {
-                    FilterChip(
-                        selected = query.isBlank() && view == v,
-                        onClick = {
-                            view = v
-                            query = ""
-                        },
-                        label = { Text(v.label) },
-                        leadingIcon = {
-                            Icon(
-                                imageVector = v.icon,
-                                contentDescription = null,
-                                modifier = Modifier.size(FilterChipDefaults.IconSize),
-                            )
-                        },
-                    )
-                }
-            }
+                Spacer(Modifier.height(Space.md))
 
-            if (loaded && items.isEmpty()) {
-                EmptyState(hasQuery = query.isNotBlank())
-            } else {
-                LazyColumn(
-                    verticalArrangement = Arrangement.spacedBy(Space.sm),
+                Masthead(
+                    title = "Z-Note",
+                    subtitle = "今天记了 $capturedToday 条",
+                    index = "01 / 03",
+                    trailing = {
+                        // 刊头右上角的「更多」—— SPEC-screens S01 的 `⋮` 入口
+                        // （设置不放首屏，但入口在；SPEC-update §8.1 的更新入口挂这里）
+                        Box {
+                            TextButton(onClick = { showMenu = true }) {
+                                Text(text = "⋮", style = ZNoteType.Title, color = palette.textSecondary)
+                            }
+                            DropdownMenu(
+                                expanded = showMenu,
+                                onDismissRequest = { showMenu = false },
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("外观") },
+                                    onClick = {
+                                        showMenu = false
+                                        showAppearance = true
+                                    },
+                                )
+                            DropdownMenuItem(
+                                text = { Text("回收站") },
+                                onClick = {
+                                    showMenu = false
+                                    onOpenTrash()
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("视图") },
+                                onClick = {
+                                    showMenu = false
+                                    showViews = true
+                                },
+                            )
+                            DropdownMenuItem(
+                                text = { Text("导出") },
+                                onClick = {
+                                    showMenu = false
+                                    onOpenExport()
+                                },
+                            )
+                                DropdownMenuItem(
+                                    text = { Text("关于与更新") },
+                                    onClick = {
+                                        showMenu = false
+                                        onOpenAbout()
+                                    },
+                                )
+                            }
+                        }
+                    },
+                )
+
+                Spacer(Modifier.height(Space.lg))
+
+                // 统计四宫格 —— 等宽数字 + 语义色（琥珀 = 今日，青 = 进行中，绿 = 完成）
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    items(items, key = { it.id }) { item ->
-                        BlockCard(item, onOpen)
+                    StatTile(capturedToday.toString(), "今日", palette.brandAmber)
+                    StatTile(counts.first.toString(), "收集箱", palette.brandCyan)
+                    StatTile(counts.second.toString(), "进行中", palette.brandCyan)
+                    StatTile(counts.third.toString(), "完成", palette.brandGreen)
+                }
+
+                Spacer(Modifier.height(Space.sm))
+
+                // ⚠️ **A1 判据的原始口径** —— 7 日滚动日均 ≥ 8 条。
+                //    没有这一行，用户只能靠人工每天记「今日」的数字，忘了就回看不了。
+                // ⚠️ 样式跟刊头副标题一致（`Body`）—— `Label` 是全大写 + 宽字距，中文会散。
+                Text(
+                    text = "近 7 日 $captured7Days 条 · 日均 ${"%.1f".format(captured7Days / 7.0)}",
+                    style = ZNoteType.Body,
+                    color = palette.textSecondary,
+                )
+
+                Spacer(Modifier.height(Space.lg))
+
+                SearchSlot(
+                    query = query,
+                    resultCount = if (loaded) items.size else null,
+                    onQueryChange = { query = it },
+                )
+
+                Spacer(Modifier.height(Space.md))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    for (v in HomeView.entries) {
+                        ZNoteChip(
+                            text = v.label,
+                            selected = query.isBlank() && view == v,
+                            onClick = {
+                                view = v
+                                query = ""
+                            },
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(Space.md))
+
+                if (loaded && items.isEmpty()) {
+                    EmptyState(hasQuery = query.isNotBlank())
+                } else {
+                    LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                        // ⚠️ **搜索结果屏（S02）的入口** —— 首屏的搜索槽是「即时过滤」，
+                        //    只显示前若干条；点这里进 S02 看**全部**结果 + 二次筛选
+                        //    （`SPEC-screens.md` S02）。没有这个入口 S02 就不可达。
+                        if (query.isNotBlank() && items.isNotEmpty()) {
+                            item(key = "search-more") {
+                                ZNoteButton(
+                                    text = "在搜索结果中查看（${items.size} 条）",
+                                    onClick = { onOpenSearch(query) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        items(items, key = { it.id }) { item ->
+                            BlockCard(item, onOpen)
+                        }
                     }
                 }
             }
         }
+
+    }
+
+    if (showViews) {
+        // ⚠️ **预置视图清单在 Rust**（`core-model::filter::PRESET_VIEWS`）→
+        //    这里只把它列出来，不在 Android 侧复制（`CLAUDE.md` §3.2）。
+        val views = remember { PresetViews.all() }
+        AlertDialog(
+            onDismissRequest = { showViews = false },
+            title = { Text("视图") },
+            text = {
+                Column {
+                    for (v in views) {
+                        TextButton(
+                            onClick = {
+                                showViews = false
+                                onOpenView(v.id)
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(v.label, style = ZNoteType.Body)
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showViews = false }) { Text("取消") }
+            },
+        )
+    }
+
+    if (showAppearance) {
+        AppearanceDialog(
+            current = themeMode,
+            onSelect = onThemeModeChange,
+            onDismiss = { showAppearance = false },
+        )
     }
 }
 
-/** 条目卡片 —— M3 `Card`（带色调层抬升）。 */
+/**
+ * 外观选择 —— **深浅两套都可选**（D35.5：浅色不是反色，是另一套材质）。
+ *
+ * 三档：跟随系统 / 强制深色 / 强制浅色。
+ */
+@Composable
+internal fun AppearanceDialog(
+    current: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalZNotePalette.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("外观") },
+        text = {
+            Column {
+                Text(
+                    text = "深色是玻璃材质的主场；浅色版是另一套材质，不是反色。",
+                    style = ZNoteType.Body,
+                    color = palette.textSecondary,
+                    modifier = Modifier.padding(bottom = Space.md),
+                )
+                for (mode in ThemeMode.entries) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onSelect(mode)
+                                onDismiss()
+                            }
+                            .padding(vertical = Space.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = mode.label,
+                            style = ZNoteType.Body,
+                            color = if (mode == current) palette.brandCyan else palette.textPrimary,
+                        )
+                        if (mode == current) {
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = "当前",
+                                style = ZNoteType.Label,
+                                color = palette.brandCyan,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("关闭") }
+        },
+    )
+}
+
+/** 条目卡片 —— 玻璃条（D35）。 */
 @Composable
 private fun BlockCard(item: BlockSummary, onOpen: (String) -> Unit) {
-    Card(
+    GlassStrip(
+        title = item.body.ifBlank { "（无内容）" },
+        meta = relativeTime(item.updatedAt),
         onClick = { onOpen(item.id) },
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(Space.lg)) {
-            Text(
-                text = item.body.ifBlank { "（无内容）" },
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Row(
-                modifier = Modifier.padding(top = Space.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                if (item.status != null) {
-                    StatusDot(
-                        label = statusLabel(item.status),
-                        color = statusColorOf(item.status),
-                    )
-                }
-                Text(
-                    text = relativeTime(item.updatedAt),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.padding(start = Space.sm),
+        trailing = {
+            if (item.status != null) {
+                StatusDot(
+                    label = statusLabel(item.status),
+                    color = statusColorOf(item.status),
                 )
             }
-        }
-    }
+        },
+    )
 }
 
-/** 空状态 —— M3 风格：图标 + 标题 + 说明。 */
+/** 空状态 —— 图标 + 标题 + 一行引导（不列功能、不做宫格）。 */
 @Composable
 private fun EmptyState(hasQuery: Boolean) {
+    val palette = LocalZNotePalette.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -228,18 +397,19 @@ private fun EmptyState(hasQuery: Boolean) {
             imageVector = if (hasQuery) Icons.Default.Search else Icons.Outlined.Inbox,
             contentDescription = null,
             modifier = Modifier.size(IconSize.large),
-            tint = MaterialTheme.colorScheme.outline,
+            tint = palette.textTertiary,
         )
         Text(
             text = if (hasQuery) "没找到匹配的内容" else "还没有内容",
-            style = MaterialTheme.typography.titleMedium,
+            style = ZNoteType.Title,
+            color = palette.textPrimary,
             modifier = Modifier.padding(top = Space.md),
         )
         if (!hasQuery) {
             Text(
                 text = "从任意 App 里分享一段文字，或点下拉通知栏的 Z-Note 磁贴",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = ZNoteType.Body,
+                color = palette.textTertiary,
                 modifier = Modifier.padding(top = Space.sm),
             )
         }

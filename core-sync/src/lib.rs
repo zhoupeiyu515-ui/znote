@@ -1,20 +1,42 @@
-//! Z-Note `core-sync` —— 同步客户端与中继协议。
+//! Z-Note `core-sync` —— **同步客户端**。
 //!
-//! **尚未实现。** 下一步要做的事（见 `docs/HANDOFF.md` 步骤 3）：
+//! 规格：
+//! - [`SPEC-core-sync.md`](../../docs/SPEC-core-sync.md) —— 传输层工程规格（状态机 / 退避 / 背压）
+//! - [`SPEC-core-model.md`](../../docs/SPEC-core-model.md) §4 —— 中继协议
+//! - [`SPEC-core-crypto.md`](../../docs/SPEC-core-crypto.md) §3.6 —— 签名链
 //!
-//! 1. `POST /v1/sync` 客户端：批量推送 + 拉取 + 游标管理。
-//! 2. `GET /v1/changes?cursor=N` 增量拉取。
-//! 3. **服务端仲裁**（对应 `relay/` 下的 Cloudflare Worker + Durable Object）：
-//!    per-field LWW，只比较明文元数据 `(lamport, device_id, instance)`，
-//!    **不解密 value**。裁决结果必须回传 `accepted` / `rejected`，
-//!    客户端据此把被覆盖的旧值写入本地历史表。
-//! 4. Join 流程（换机扫码接手）：旧机用新机公钥加密 `k_data` 中转，
-//!    中继全程只见密文。
-//! 5. 补齐 `core-model` 测试中标注为传输层的边界用例：
-//!    用例 8（中继丢历史 → 状态表即当前状态，恢复不受影响）
-//!    与用例 9（两客户端并发 push 同字段 → DO 串行仲裁，只有一个 accepted）。
+//! ## 边界（`CLAUDE.md` §2.3 的目录职责）
 //!
-//! 权威协议定义见 `docs/SPEC-core-model.md` §4。
+//! - **纯逻辑**：不引入 HTTP 客户端依赖。传输由 [`transport::Transport`] 抽象，
+//!   实现放 `core-cli`（桌面端）或 Android 侧；测试用**假中继**跑双设备收发。
+//! - **不碰数据层**：只负责「op 的产生 / 签名 / 推送 / 拉取 / 验签 / 应用」，
+//!   块与属性的存储由上层负责。
+//!
+//! ## T3 下的核心
+//!
+//! **客户端必须自己验签 + 验链** —— 中继侧的校验可被绕过（平台能改 Worker 代码）。
+//! 详见 [`verify`] 模块。
+
+pub mod client;
+pub mod compaction;
+pub mod error;
+pub mod op;
+pub mod retry;
+pub mod state;
+pub mod transport;
+pub mod verify;
+
+pub use client::{Maintenance, SyncClient, SyncReport, MAX_BATCH_BYTES, MAX_BATCH_OPS};
+pub use compaction::{evaluate, BackpressurePolicy, Pressure, PressureLevel};
+pub use error::{ChainVerdict, SyncError};
+pub use op::{OpKind, OpSigner, SyncOp, GENESIS_PREV_HASH, PREV_HASH_LEN, SIGNATURE_LEN};
+pub use retry::{Backoff, RetryPolicy};
+pub use state::{CompactionReport, OpId, SyncState};
+pub use transport::{
+    AcceptedOp, ChangePage, PushBatch, PushResponse, RejectReason, RejectedOp, SchemaStatus,
+    Transport,
+};
+pub use verify::{verify_device_chain, verify_signature};
 
 /// crate 版本号，用于协议握手时确认双方兼容。
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

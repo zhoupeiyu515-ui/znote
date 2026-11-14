@@ -62,7 +62,17 @@ enum class UiHint(val literal: String) {
     HIDDEN("Hidden"),
     ;
 
-    /** 是否应进入全文检索索引（对应 SPEC-core-model.md §11.1.2 的索引范围）。 */
+    /**
+     * 是否应进入全文检索索引（对应 SPEC-core-model.md §11.1.2 的索引范围）。
+     *
+     * ⚠️ **索引范围是「`ui_hint ∈ {Title, Body}` OR `value_type == Tags`」** ——
+     *    `Tags` 属性的 `ui_hint` 通常是 `Chip`，但**标签元素必须可检索**
+     *    （§11.1.2 明确把 Tags 元素列进了索引范围）。
+     *    因此判定**不能只看 `ui_hint`** → `NoteStore.reindex` 里用的是
+     *    `prop.uiHint.isSearchable || prop.valueType == ValueType.TAGS`。
+     *
+     * ⚠️ 本属性**只覆盖 `ui_hint` 这一半**；另一半（`value_type == Tags`）在调用点补。
+     */
     val isSearchable: Boolean
         get() = this == TITLE || this == BODY
 

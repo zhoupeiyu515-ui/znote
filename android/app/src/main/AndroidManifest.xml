@@ -12,20 +12,40 @@
         让常驻通知**真的常驻**。普通 ongoing 通知在进程被杀后就消失了，
         而这个功能的价值恰恰是「常驻可见」（D21）。
 
+      ⚠️ `INTERNET` —— **应用内更新通道的前提**（SPEC-update §4.4 / §4.6）。
+      没有它，`HttpURLConnection` 直接被系统拒绝 → 更新功能**在任何情况下都无法联网**。
+      ⚠️ 此前一直缺这条权限，而文档里写的是「刻意零权限」—— 那是**漏检**：
+      当时的核对只查了 `REQUEST_INSTALL_PACKAGES` / `INSTALL_PACKAGES`，
+      漏了「联网功能本身需要 INTERNET」。准确表述是：
+      **有 INTERNET（普通权限）+ 有 REQUEST_INSTALL_PACKAGES（安装类）**。
+
+      ⚠️ `REQUEST_INSTALL_PACKAGES`（**安装类权限**）—— 2026-11-12 起需要（SPEC-update §6.1）。
+      此前走的是 `PackageInstaller.Session`（不需要这条权限），但 2026-11-12 在 vivo 上
+      **实测证伪**：那条路的「用户确认页」在国产 ROM 上**拉不起来**
+      （三条路径全试过，详见 SPEC-update §6.2）。
+      → 改走 `FileProvider` + `ACTION_VIEW`（系统安装器的标准入口，所有 ROM 同一条路）。
+      代价：用户要在系统设置里给本 App 授权一次「安装未知来源应用」——
+      **用 `canRequestPackageInstalls()` 检测，没授权就跳设置页引导**（授权一次永久有效）。
+
       定时提醒所需的 `SCHEDULE_EXACT_ALARM` 仍未加入 —— 提醒属阶段 B 的另一项，
       且 `CLAUDE.md` §7.2 禁止把「手机后台准时执行」写进任何用户可见承诺。
     -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".ZNoteApp"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
         android:theme="@style/Theme.ZNote">
 
@@ -38,6 +58,48 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+          应用内更新的安装结果回执（SPEC-update §6.3）。
+
+          只处理 `ACTION_PACKAGE_ADDED` —— 包真的装上了（也覆盖用户手动装 APK 的情况）
+          → 在这里记录「已装过的最高 versionCode」（**降级防护的记录点**）。
+
+          ⚠️ 2026-11-12 之前这里还处理 `PackageInstaller` 的状态回执
+          （`STATUS_PENDING_USER_ACTION`）—— **那条路整体废弃**（SPEC-update §6.2）：
+          在 vivo 上系统确认页根本拉不起来，且每次尝试都会在系统里堆一个 install session
+          （实测堆到 823 个）。改走 `FileProvider` + `ACTION_VIEW` 后不再需要回执。
+
+          静态注册是必须的：系统发的广播若只在运行期动态注册，收不到 → 回调丢失。
+
+          `exported="false"` —— 只接受本应用与系统的定向广播。
+        -->
+        <receiver
+            android:name=".update.UpdateInstallReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.PACKAGE_ADDED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
+          应用内更新：把下载好的 APK 交给系统安装器（SPEC-update §6.3）。
+
+          `FileProvider` —— 只把**那一个待装的 APK** 暴露给系统安装器
+          （见 `res/xml/file_paths.xml`），不给整个 cacheDir。
+
+          `exported="false"` + `grantUriPermissions="true"` ——
+          只有我们显式授权（`FLAG_GRANT_READ_URI_PERMISSION`）的那个 Intent 能读到它。
+        -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
 
         <!--
           捕获入口 ①：Share target（ACTION_SEND · text/plain）

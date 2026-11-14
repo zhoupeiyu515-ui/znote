@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  `FileProvider` 的暴露范围（SPEC-update §6.3）。
+
+  ⚠️ **只暴露「待安装的那一个 APK」** —— 不给整个 `cacheDir`。
+  给了整个目录 = 任何拿到 URI 的应用都能读你缓存里的所有文件。
+  这里用**专用子目录** `cache/update/` —— root 与目标文件的 parent 都从
+  同一个 `getCacheDir()` 派生 → 路径前缀必然一致。
+
+  ⚠️ **为什么不用 `<cache-path path="znote-update.apk" />` 也不补 `<root-path>`**
+  （2026-11-13 两次真机失败换来的结论）：
+  ① `FileProvider` 的 root 必须是**目录** —— 它内部做的是
+     `file.getAbsolutePath().startsWith(rootPath + "/")`，
+     把**文件路径**写成 root 永远匹配不上（`…/znote-update.apk/` 不是任何文件的前缀）；
+  ② Android 上 `/data/data/<pkg>` 与 `/data/user/0/<pkg>` 是同一个目录的**两种写法**
+     （符号链接），而 root 与 `File` 的绝对路径可能各用一种 → 前缀对不上 → 报
+     `Failed to find configured root that contains …`。
+  → **用子目录**：root = `getCacheDir()/update`，文件 = `getCacheDir()/update/znote-update.apk`，
+    两者同源 → 不可能对不上（`ApkLauncher` 另外还走 `canonicalPath` 兜底）。
+-->
+<paths>
+    <cache-path
+        name="update_apk_dir"
+        path="update/" />
+</paths>

@@ -16,7 +16,7 @@ pub mod keys;
 pub mod sign;
 
 pub use aead::{open, seal, seal_with_nonce, DataKey, NONCE_LEN};
-pub use canonical::{build_aad, build_sign_msg, enc_bytes, enc_i64, enc_u64};
+pub use canonical::{build_aad, build_sign_msg, build_sign_msg_v2, enc_bytes, enc_i64, enc_u64};
 pub use keys::{
     derive_device_seed, derive_k_auth, derive_k_data, DeviceId, RootSeed, ROOT_SEED_LEN,
 };

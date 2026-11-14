@@ -126,7 +126,14 @@ object CapsuleNotifier {
     /** 启动常驻通知。**必须在 App 处于前台时调用**（Android 12+ 限制后台启动前台服务）。 */
     fun start(context: Context) {
         if (!hasPermission(context)) return
-        ensureChannel(context)
+        try {
+            // ⚠️ 建渠道也在 try 里 —— 某些 ROM 上 `createNotificationChannel` 会抛，
+            //    而它在**启动路径**上，崩了就是"点图标闪退"。
+            ensureChannel(context)
+        } catch (e: Exception) {
+            android.util.Log.w("ZNote", "建通知渠道失败：${e.javaClass.simpleName}")
+            return
+        }
         try {
             ContextCompat.startForegroundService(
                 context,

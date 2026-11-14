@@ -1,0 +1,21 @@
+# Z-Note 中继 —— wrangler 配置
+#
+# ⚠️ **部署前需要 Zpy 的 Cloudflare 账号**（`wrangler login`）——
+#    这是本项目当前唯一的外部阻塞项。
+#
+# 部署：cd relay && npm install && npx wrangler deploy
+
+name = "znote-relay"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+# 版本清单与 APK 的存放桶。
+# ⚠️ **桶名要改成你自己的**（Cloudflare 的桶名全局唯一）：
+#    `npx wrangler r2 bucket create znote-updates`
+[[r2_buckets]]
+binding = "UPDATES"
+bucket_name = "znote-updates"
+preview_bucket_name = "znote-updates-preview"
+
+# ⚠️ 本 Worker **不需要任何密钥 / 变量** ——
+#    信任根是 Android 的签名验证（docs/SPEC-update.md §2），中继被控制也换不掉 APK。

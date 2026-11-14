@@ -4,6 +4,7 @@ import android.app.Application
 import app.znote.data.NoteStore
 import app.znote.data.ZNoteDb
 import app.znote.data.sqliteEngineVersion
+import app.znote.diag.BootTrace
 import app.znote.diag.CrashReporter
 
 /**
@@ -33,17 +34,24 @@ class ZNoteApp : Application() {
         super.onCreate()
         // ⚠️ 必须是第一件业务逻辑 —— 之后的任何异常都要能被记录下来
         CrashReporter.install(this)
+        BootTrace.mark(this, STAGE_APP_START)
         try {
+            BootTrace.mark(this, STAGE_DB_CREATING)
             db = ZNoteDb(this)
+            BootTrace.mark(this, STAGE_DB_CREATED)
             val s = NoteStore(db)
             // 首次启动写入默认类型定义（`type:todo`）—— 与 core-model 的"类型即数据"一致：
             // 类型本身也是普通块 + 扁平属性，不需要任何代码改动就能加新类型。
             s.ensureDefaultType()
+            BootTrace.mark(this, STAGE_DEFAULT_TYPE)
             s.loadTypes()
+            BootTrace.mark(this, STAGE_TYPES_LOADED)
             // 检索索引自愈 —— 老库没有 `block_search` 行时全量重建一次。
             // ⚠️ 必须在 loadTypes 之后（算类型名需要类型注册表）。
             s.ensureSearchIndex()
+            BootTrace.mark(this, STAGE_INDEX_OK)
             store = s
+            BootTrace.mark(this, STAGE_READY)
         } catch (e: Throwable) {
             initError = buildString {
                 append("异常类型: ").append(e.javaClass.name).append('\n')
@@ -55,5 +63,17 @@ class ZNoteApp : Application() {
                 )
             }
         }
+    }
+
+    companion object {
+        /** 启动完成的标记 —— 到达这里说明启动路径走完了。 */
+        const val STAGE_READY = "app:ready"
+
+        const val STAGE_APP_START = "app:onCreate"
+        const val STAGE_DB_CREATING = "db:creating"
+        const val STAGE_DB_CREATED = "db:created"
+        const val STAGE_DEFAULT_TYPE = "store:defaultType"
+        const val STAGE_TYPES_LOADED = "store:typesLoaded"
+        const val STAGE_INDEX_OK = "store:indexEnsured"
     }
 }

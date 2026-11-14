@@ -9,15 +9,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -32,7 +28,13 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import app.znote.R
 import app.znote.data.CaptureResult
 import app.znote.data.NoteStore
+import app.znote.theme.GlassBackdrop
+import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Space
+import app.znote.theme.ZNoteButton
+import app.znote.theme.ZNoteTextField
+import app.znote.theme.ZNoteTopBar
+import app.znote.theme.ZNoteType
 import app.znote.theme.ZNoteTheme
 import kotlinx.coroutines.delay
 
@@ -60,7 +62,9 @@ class CaptureActivity : ComponentActivity() {
         }
 
         setContent {
-            ZNoteTheme {
+            // ⚠️ 主题模式要跟随全局偏好 —— 捕获页是**独立 Activity**，
+            //    不经过 MainActivity，但视觉必须与主 App 一致（深浅两套）。
+            ZNoteTheme(themeMode = app.znote.theme.ThemeStore(this@CaptureActivity).mode) {
                 CaptureScreen(
                     store = store,
                     prefill = prefill,
@@ -76,7 +80,6 @@ class CaptureActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CaptureScreen(
     store: NoteStore,
@@ -102,56 +105,67 @@ private fun CaptureScreen(
         keyboardController?.show()
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("记一条") },
-                navigationIcon = {
-                    TextButton(onClick = onCancel) { Text("取消") }
-                },
-            )
-        },
-    ) { padding ->
+    val palette = LocalZNotePalette.current
+
+    GlassBackdrop(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = Space.lg),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding(),
         ) {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it; tooLong = null },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .focusRequester(focusRequester),
-                placeholder = { Text("此刻想到什么？") },
-                isError = tooLong != null,
-                supportingText = if (tooLong != null) {
-                    { Text(tooLong!!, color = MaterialTheme.colorScheme.error) }
-                } else {
-                    null
-                },
+            // ⚠️ 捕获页**顶部无标题**（SPEC-ui §2.5 第 4 条：标题是干扰）——
+            //    这里只留一个关闭按钮「✕」（规格 §2.5 第 2 条：必须是图标按钮，
+            //    不是 TextButton 占 navigationIcon 位）。
+            ZNoteTopBar(
+                title = "",
+                onBack = onCancel,
+                backGlyph = "✕",
+                backLabel = "取消",
             )
-            Button(
-                onClick = {
-                    val body = text.trim()
-                    // 空输入**无反应**（E3：不报错、不提示）
-                    if (body.isEmpty()) return@Button
-                    when (val r = store.capture(body, source = SOURCE_TILE)) {
-                        is CaptureResult.Saved -> onSaved()
-                        is CaptureResult.TooLong -> {
-                            tooLong = context.getString(
-                                R.string.capture_too_long, r.chars, r.limitBytes,
-                            )
-                        }
-                    }
-                },
+
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = Space.md, bottom = Space.lg),
+                    .fillMaxSize()
+                    .padding(horizontal = Space.lg),
             ) {
-                Text("保存")
+                ZNoteTextField(
+                    value = text,
+                    onValueChange = { text = it; tooLong = null },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    placeholder = "此刻想到什么？",
+                    singleLine = false,
+                    errorText = tooLong,
+                    focusRequester = focusRequester,
+                )
+                Text(
+                    text = "记下来就行，之后再整理",
+                    style = ZNoteType.Body,
+                    color = palette.textTertiary,
+                    modifier = Modifier.padding(top = Space.md),
+                )
+                ZNoteButton(
+                    text = "保存",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Space.md, bottom = Space.lg),
+                    onClick = {
+                        val body = text.trim()
+                        // 空输入**无反应**（E3：不报错、不提示）
+                        if (body.isEmpty()) return@ZNoteButton
+                        when (val r = store.capture(body, source = SOURCE_TILE)) {
+                            is CaptureResult.Saved -> onSaved()
+                            is CaptureResult.TooLong -> {
+                                tooLong = context.getString(
+                                    R.string.capture_too_long, r.chars, r.limitBytes,
+                                )
+                            }
+                        }
+                    },
+                )
             }
         }
     }

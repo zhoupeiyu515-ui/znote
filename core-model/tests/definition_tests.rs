@@ -323,3 +323,29 @@ fn finite_number_is_accepted() {
     assert_eq!(prop.validate(&Value::Num(0.0)), Ok(()));
     assert_eq!(prop.validate(&Value::Num(-1.25)), Ok(()));
 }
+
+/// **枚举选项属于属性** —— 属性声明了枚举选项，但 `value_type` 不是 `Enum` → 拒绝。
+///
+/// 理由：枚举选项只在 `Value::Enum` 的写入路径下可达；
+/// 若 `value_type` 是 `Text`，那些选项**永远无法被写入** → 定义自相矛盾。
+///
+/// ⚠️ 这条规则是接 `core-bridge` 时**暴露出来的**——Android 侧的手写实现
+/// 一直有这条校验，而 Rust 侧此前没有 → 两侧行为不一致（Rust 更宽松）。
+#[test]
+fn enum_values_require_enum_value_type() {
+    let mut prop = status_prop();
+    prop.value_type = ValueType::Text; // 声明了枚举选项，却不是 Enum
+    let def = type_def_with(vec![prop], vec![]);
+
+    match def.validate() {
+        Err(DefinitionError::EnumValuesWithoutEnumType { key }) => assert_eq!(key, "status"),
+        other => panic!("应报 EnumValuesWithoutEnumType，实际 {other:?}"),
+    }
+}
+
+/// 对照组：`value_type` 是 `Enum` 且有选项 → 合法。
+#[test]
+fn enum_value_type_with_options_is_valid() {
+    let def = type_def_with(vec![status_prop()], vec![]);
+    assert_eq!(def.validate(), Ok(()));
+}

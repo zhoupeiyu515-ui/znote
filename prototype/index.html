@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Z-Note · 可交互原型（阶段 B 完整 v1 · 26 屏）</title>
+<style>
+/* ============================================================
+   Z-Note 原型 · 样式
+   视觉依据：docs/DESIGN-ui.md（D30：M3 + Material You）
+   尺寸依据：docs/design-tokens.json（Space 6 档）
+   动效依据：docs/SPEC-ui.md §3.2（时长 / 缓动 token）
+   ============================================================ */
+
+/* ---------- 1. M3 基线色板（Material 3 baseline） ---------- */
+:root{
+  /* 语义色 —— Material You 动态取色的基线表现（浅色） */
+  --primary:#6750A4; --on-primary:#FFFFFF; --primary-container:#EADDFF; --on-primary-container:#21005D;
+  --secondary:#625B71; --on-secondary:#FFFFFF; --secondary-container:#E8DEF8; --on-secondary-container:#1D192B;
+  --tertiary:#7D5260; --on-tertiary:#FFFFFF; --tertiary-container:#FFD8E4; --on-tertiary-container:#31111D;
+  --error:#B3261E; --on-error:#FFFFFF; --error-container:#F9DEDC; --on-error-container:#410E0B;
+  --background:#FFFBFE; --on-background:#1C1B1F;
+  --surface:#FFFBFE; --on-surface:#1C1B1F;
+  --surface-variant:#E7E0EC; --on-surface-variant:#49454F;
+  --outline:#79747E; --outline-variant:#CAC4D0;
+  --sc-lowest:#FFFFFF; --sc-low:#F7F2FA; --sc:#F3EDF7; --sc-high:#ECE6F0; --sc-highest:#E6E0E9;
+  --inverse-surface:#313033; --inverse-on-surface:#F4EFF4; --inverse-primary:#D0BCFF;
+  --scrim:rgba(0,0,0,.32);
+
+  /* 状态语义色 —— design-tokens.json（不随动态取色变化） */
+  --status-done:#2E6B4F;
+
+  /* 间距 token —— design-tokens.json */
+  --space-xs:4px; --space-sm:8px; --space-md:12px; --space-lg:16px; --space-xl:24px; --space-xxl:32px;
+
+  /* 形状 —— M3 Shapes */
+  --shape-xs:4px; --shape-sm:8px; --shape-md:12px; --shape-lg:16px; --shape-xl:28px; --shape-full:999px;
+
+  /* 动效 token —— SPEC-ui.md §3.2 */
+  --dur-xs:100ms; --dur-sm:150ms; --dur-md:250ms; --dur-std:300ms; --dur-lg:400ms;
+  --ease-standard:cubic-bezier(.2,0,0,1);
+  --ease-decelerate:cubic-bezier(0,0,0,1);
+  --ease-accelerate:cubic-bezier(.3,0,1,1);
+
+  /* 设备 */
+  --dev-w:412px; --dev-h:880px; --dev-scale:.82;
+}
+html[data-theme="dark"]{
+  --primary:#D0BCFF; --on-primary:#381E72; --primary-container:#4F378B; --on-primary-container:#EADDFF;
+  --secondary:#CCC2DC; --on-secondary:#332D41; --secondary-container:#4A4458; --on-secondary-container:#E8DEF8;
+  --tertiary:#EFB8C8; --on-tertiary:#492532; --tertiary-container:#633B48; --on-tertiary-container:#FFD8E4;
+  --error:#F2B8B5; --on-error:#601410; --error-container:#8C1D18; --on-error-container:#F9DEDC;
+  --background:#1C1B1F; --on-background:#E6E1E5;
+  --surface:#1C1B1F; --on-surface:#E6E1E5;
+  --surface-variant:#49454F; --on-surface-variant:#CAC4D0;
+  --outline:#938F99; --outline-variant:#49454F;
+  --sc-lowest:#0F0E11; --sc-low:#1D1B20; --sc:#211F26; --sc-high:#2B2930; --sc-highest:#36343B;
+  --inverse-surface:#E6E1E5; --inverse-on-surface:#313033; --inverse-primary:#6750A4;
+  --scrim:rgba(0,0,0,.55);
+  --status-done:#9CD5AE;
+}
+
+/* ---------- 2. 页面外壳（评审台） ---------- */
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+  font-family:Roboto,"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  background:#202024; color:#E6E1E5; min-height:100vh;
+  display:flex; font-size:14px; -webkit-font-smoothing:antialiased;
+}
+html[data-page-theme="light"] body{background:#F4F2F7;color:#1C1B1F}
+
+/* 侧栏 · 页面索引 */
+.sidebar{
+  width:264px; flex:0 0 264px; background:#17171A; color:#C9C5CE;
+  display:flex; flex-direction:column; height:100vh; position:sticky; top:0;
+}
+html[data-page-theme="light"] .sidebar{background:#fff;color:#49454F;border-right:1px solid #E7E0EC}
+.sidebar h1{font-size:15px;font-weight:500;color:#fff;padding:18px 16px 4px;letter-spacing:.2px}
+html[data-page-theme="light"] .sidebar h1{color:#1C1B1F}
+.sidebar .sub{font-size:12px;color:#8B8794;padding:0 16px 14px;line-height:1.5}
+.sidebar .scroll{overflow-y:auto;flex:1;padding-bottom:24px}
+.grp{font-size:12px;color:#7C7887;padding:14px 16px 6px;letter-spacing:.6px;font-weight:500}
+html[data-page-theme="light"] .grp{color:#79747E}
+.sidebar a{
+  display:flex;gap:8px;align-items:baseline;padding:5px 16px;cursor:pointer;
+  color:#C9C5CE;text-decoration:none;font-size:13px;border-left:2px solid transparent;
+}
+html[data-page-theme="light"] .sidebar a{color:#49454F}
+.sidebar a:hover{background:#222226}
+html[data-page-theme="light"] .sidebar a:hover{background:#F7F2FA}
+.sidebar a.on{background:#2A2637;border-left-color:#D0BCFF;color:#fff}
+html[data-page-theme="light"] .sidebar a.on{background:#EFE8FB;border-left-color:#6750A4;color:#21005D}
+.sidebar a .id{font-size:11px;color:#7C7887;font-variant-numeric:tabular-nums;min-width:24px}
+.sidebar a.on .id{color:#D0BCFF}
+html[data-page-theme="light"] .sidebar a.on .id{color:#6750A4}
+
+/* 主区 */
+.main{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{
+  display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid #2C2C31;
+  position:sticky;top:0;background:#202024;z-index:20;
+}
+html[data-page-theme="light"] .topbar{background:#fff;border-bottom-color:#E7E0EC}
+.topbar .t{font-size:14px;font-weight:500}
+.topbar .m{font-size:12px;color:#8B8794}
+html[data-page-theme="light"] .topbar .m{color:#79747E}
+.topbar .sp{flex:1}
+.tgl{
+  display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:5px 11px;border-radius:var(--shape-full);
+  background:#2C2C31;color:#C9C5CE;cursor:pointer;user-select:none;border:1px solid #3A3A40;
+}
+html[data-page-theme="light"] .tgl{background:#F3EDF7;color:#49454F;border-color:#CAC4D0}
+.tgl.on{background:#4F378B;color:#fff;border-color:#D0BCFF}
+html[data-page-theme="light"] .tgl.on{background:#6750A4;color:#fff;border-color:#6750A4}
+.stage{flex:1;display:flex;justify-content:center;align-items:flex-start;padding:26px 20px 60px;gap:26px}
+
+/* 设备框 */
+.device-wrap{width:calc(var(--dev-w) * var(--dev-scale));height:calc(var(--dev-h) * var(--dev-scale));flex:0 0 auto}
+.device{
+  width:var(--dev-w);height:var(--dev-h);transform:scale(var(--dev-scale));transform-origin:top left;
+  background:var(--background);color:var(--on-surface);border-radius:26px;overflow:hidden;
+  border:7px solid #0E0E10;box-shadow:0 18px 50px rgba(0,0,0,.45);position:relative;display:flex;flex-direction:column;
+}
+html[data-page-theme="light"] .device{border-color:#1C1B1F}
+.statusbar{
+  height:26px;flex:0 0 26px;display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;font-size:11px;color:var(--on-surface);font-variant-numeric:tabular-nums;letter-spacing:.3px;
+}
+.navbar{
+  position:absolute;left:0;right:0;bottom:0;height:22px;
+  display:flex;align-items:center;justify-content:center;
+}
+.navbar .pill{width:110px;height:4px;border-radius:2px;background:var(--on-surface);opacity:.35}
+.screen{position:absolute;inset:26px 0 22px 0;display:flex;flex-direction:column;background:var(--background);overflow:hidden}
+
+/* 说明卡 */
+.notes{width:340px;flex:0 0 340px;font-size:12.5px;line-height:1.75;color:#A8A4B0}
+html[data-page-theme="light"] .notes{color:#49454F}
+.notes h3{font-size:13px;color:#fff;margin-bottom:6px;font-weight:500}
+html[data-page-theme="light"] .notes h3{color:#1C1B1F}
+.notes .box{background:#282830;border-radius:12px;padding:14px 16px;margin-bottom:14px;border:1px solid #34343C}
+html[data-page-theme="light"] .notes .box{background:#fff;border-color:#E7E0EC}
+.notes .k{color:#8B8794;font-size:11px;display:block;margin-top:9px}
+html[data-page-theme="light"] .notes .k{color:#79747E}
+.notes b{color:#D0BCFF;font-weight:500}
+html[data-page-theme="light"] .notes b{color:#6750A4}
+.notes code{background:#33333B;padding:1px 5px;border-radius:4px;font-size:12px;color:#E6E1E5}
+html[data-page-theme="light"] .notes code{background:#F3EDF7;color:#1C1B1F}
+
+/* ---------- 3. M3 组件 ---------- */
+svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;height:20px}
+.tag svg{width:13px;height:13px;vertical-align:-2px}
+.appbar{
+  flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 4px;min-height:56px;
+  background:var(--surface);color:var(--on-surface);
+}
+.appbar .title{font-size:22px;font-weight:400;flex:1;padding-left:8px;letter-spacing:0}
+.appbar .title.center{text-align:center;padding-left:0;padding-right:0;font-size:16px;font-weight:500}
+.appbar .ic{
+  width:48px;height:48px;border-radius:var(--shape-full);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;color:var(--on-surface);flex:0 0 48px;
+}
+.appbar .ic:active{background:var(--surface-variant)}
+.appbar .ic.sm{width:40px;height:40px;flex-basis:40px}
+.appbar .ic svg{width:24px;height:24px;fill:currentColor}
+.appbar .ic.sm svg{width:22px;height:22px}
+.appbar .act{font-size:14px;font-weight:500;color:var(--primary);padding:0 12px;height:48px;display:flex;align-items:center;cursor:pointer;border-radius:var(--shape-full)}
+.appbar .act:active{background:var(--surface-variant)}
+.appbar.sub{background:var(--sc)}
+
+.body{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:24px;scrollbar-width:thin}
+.body::-webkit-scrollbar{width:4px}
+.body::-webkit-scrollbar-thumb{background:var(--outline-variant);border-radius:2px}
+
+.pad{padding-left:var(--space-lg);padding-right:var(--space-lg)}
+.divider{height:1px;background:var(--outline-variant);margin:var(--space-md) 0}
+.sectionlabel{font-size:16px;font-weight:500;color:var(--on-surface);padding:var(--space-lg) var(--space-lg) var(--space-sm)}
+.sectionlabel .count{font-size:12px;color:var(--outline);margin-left:var(--space-sm);font-weight:400}
+
+/* 搜索框 */
+.searchbar{padding:0 var(--space-lg) var(--space-sm)}
+.searchfield{
+  display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:var(--shape-md);
+  background:var(--sc-high);border:1px solid var(--outline);color:var(--on-surface);
+}
+.searchfield input{flex:1;background:none;border:none;outline:none;font:inherit;color:var(--on-surface);font-size:14px}
+.searchfield input::placeholder{color:var(--on-surface-variant)}
+.searchfield svg{width:22px;height:22px;fill:var(--on-surface-variant);flex:0 0 22px}
+.searchfield:focus-within{border-color:var(--primary);border-width:2px;padding:0 13px}
+
+/* chip */
+.chiprow{display:flex;gap:var(--space-sm);overflow-x:auto;padding:0 var(--space-lg) var(--space-sm);scrollbar-width:none}
+.chiprow::-webkit-scrollbar{display:none}
+.chip{
+  display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:var(--shape-sm);
+  border:1px solid var(--outline);font-size:13px;color:var(--on-surface-variant);cursor:pointer;white-space:nowrap;
+  transition:background var(--dur-sm) var(--ease-standard),border-color var(--dur-sm) var(--ease-standard);
+}
+.chip.on{background:var(--secondary-container);border-color:transparent;color:var(--on-secondary-container)}
+.chip svg{width:16px;height:16px;fill:currentColor}
+.chiprow.tight{gap:var(--space-xs)}
+/* segmented control —— S03 今日的「计划 / 队列」两页签 */
+.seg{display:flex;margin:0 var(--space-lg) var(--space-sm);border:1px solid var(--outline-variant);border-radius:var(--shape-full);overflow:hidden}
+.seg span{flex:1;text-align:center;font-size:13.5px;padding:8px 0;color:var(--on-surface-variant);cursor:pointer;transition:background var(--dur-sm) var(--ease-standard)}
+.seg span.on{background:var(--secondary-container);color:var(--on-secondary-container);font-weight:500}
+
+/* 卡片 */
+.card{
+  background:var(--sc-low);border-radius:var(--shape-md);margin:0 var(--space-lg) var(--space-sm);
+  padding:var(--space-md) var(--space-lg);cursor:pointer;
+  transition:background var(--dur-sm) var(--ease-standard);
+}
+.card:active{background:var(--sc-high)}
+.card .hd{font-size:15px;font-weight:500;line-height:1.45;margin-bottom:var(--space-xs);color:var(--on-surface)}
+.card .bd{font-size:13px;line-height:1.55;color:var(--on-surface-variant);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .meta{display:flex;align-items:center;gap:var(--space-sm);margin-top:var(--space-sm);flex-wrap:wrap}
+
+/* 状态点（StatusDot） */
+.dot{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--on-surface-variant)}
+.dot i{width:8px;height:8px;border-radius:50%;background:currentColor;flex:0 0 8px;display:block}
+.dot.open{color:var(--primary)}
+.dot.done{color:var(--status-done)}
+.dot.inbox{color:var(--on-surface-variant)}
+
+.tag{
+  font-size:12px;padding:3px 9px;border-radius:var(--shape-xs);
+  background:var(--surface-variant);color:var(--on-surface-variant);
+}
+.tag.duedate{background:var(--tertiary-container);color:var(--on-tertiary-container)}
+.tag.ai{border:1px dashed var(--primary);color:var(--primary);background:transparent}
+
+/* FAB */
+.fab{
+  position:absolute;right:16px;bottom:16px;height:56px;padding:0 20px;border-radius:var(--shape-lg);
+  background:var(--primary-container);color:var(--on-primary-container);display:flex;align-items:center;gap:10px;
+  box-shadow:0 4px 10px rgba(0,0,0,.18);cursor:pointer;z-index:8;
+  font-size:14px;font-weight:500;transition:all var(--dur-md) var(--ease-standard);
+}
+.fab svg{width:24px;height:24px;fill:currentColor}
+.fab.mini{width:56px;padding:0;justify-content:center}
+
+/* 列表行 */
+.listrow{
+  display:flex;align-items:center;gap:var(--space-md);padding:14px var(--space-lg);cursor:pointer;
+  background:var(--surface);transition:background var(--dur-sm) var(--ease-standard);
+}
+.listrow:active{background:var(--sc)}
+.listrow .ic{width:24px;height:24px;fill:var(--on-surface-variant);flex:0 0 24px}
+.listrow .txt{flex:1;min-width:0}
+.listrow .t1{font-size:15px;color:var(--on-surface);display:flex;align-items:center;gap:8px}
+.listrow .t2{font-size:12.5px;color:var(--on-surface-variant);margin-top:3px}
+.listrow .chev{width:20px;height:20px;fill:var(--on-surface-variant);flex:0 0 20px}
+
+/* 开关 */
+.switch{position:relative;width:52px;height:32px;border-radius:var(--shape-full);background:var(--surface-variant);cursor:pointer;transition:background var(--dur-sm) var(--ease-standard);flex:0 0 52px;border:2px solid transparent}
+.switch.on{background:var(--primary);border-color:var(--primary)}
+.switch .thumb{position:absolute;top:50%;left:6px;transform:translateY(-50%);width:16px;height:16px;border-radius:50%;background:var(--outline);transition:all var(--dur-sm) var(--ease-standard)}
+.switch.on .thumb{left:26px;width:24px;height:24px;background:var(--on-primary)}
+html[data-theme="dark"] .switch .thumb{background:var(--sc-highest)}
+html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)}
+
+/* 按钮 */
+.btn{
+  height:40px;padding:0 24px;border-radius:var(--shape-full);background:var(--primary);color:var(--on-primary);
+  font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;border:none;white-space:nowrap;
+}
+.btn.text{background:none;color:var(--primary);padding:0 12px;flex:0 0 auto;white-space:nowrap}
+.btn.outline{background:none;color:var(--primary);border:1px solid var(--outline)}
+.btn.tonal{background:var(--secondary-container);color:var(--on-secondary-container)}
+.btn.full{width:100%}
+.btn:disabled,.btn[disabled]{background:var(--surface-variant);color:var(--on-surface);opacity:.5;cursor:default}
+.btn svg{width:18px;height:18px;fill:currentColor}
+
+/* 空状态 */
+.empty{padding:56px var(--space-xl);text-align:center;display:flex;flex-direction:column;align-items:center;gap:var(--space-sm)}
+.empty svg{width:48px;height:48px;fill:var(--outline);margin-bottom:var(--space-sm)}
+.empty .t{font-size:16px;color:var(--on-surface)}
+.empty .d{font-size:13px;color:var(--on-surface-variant);line-height:1.6}
+
+/* 底部弹层 */
+.scrim{position:absolute;inset:0;background:var(--scrim);z-index:20;opacity:0;transition:opacity var(--dur-md) var(--ease-decelerate)}
+.scrim.show{opacity:1}
+.sheet{
+  position:absolute;left:0;right:0;bottom:0;background:var(--sc-low);z-index:21;border-radius:28px 28px 0 0;
+  padding:12px 0 20px;transform:translateY(100%);transition:transform var(--dur-md) var(--ease-decelerate);
+  max-height:78%;display:flex;flex-direction:column;
+}
+.sheet.show{transform:translateY(0)}
+.sheet .grab{width:32px;height:4px;border-radius:2px;background:var(--outline-variant);margin:0 auto 8px}
+.sheet .st{font-size:16px;font-weight:500;padding:8px var(--space-lg) 12px;color:var(--on-surface)}
+.sheet .sc{overflow-y:auto;padding-bottom:8px}
+
+/* 对话框 */
+.dialog{
+  position:absolute;z-index:22;left:50%;top:50%;transform:translate(-50%,-50%) scale(.9);
+  width:280px;background:var(--sc-high);border-radius:28px;padding:24px;opacity:0;
+  transition:opacity var(--dur-sm) var(--ease-standard),transform var(--dur-sm) var(--ease-standard);
+}
+.dialog.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.dialog .t{font-size:22px;font-weight:400;color:var(--on-surface);margin-bottom:12px}
+.dialog .c{font-size:14px;line-height:1.6;color:var(--on-surface-variant);margin-bottom:20px}
+.dialog .acts{display:flex;justify-content:flex-end;gap:8px}
+
+/* Snackbar */
+.snackbar{
+  position:absolute;left:16px;right:16px;bottom:16px;z-index:25;background:var(--inverse-surface);color:var(--inverse-on-surface);
+  border-radius:var(--shape-xs);padding:14px 16px;display:flex;align-items:center;gap:8px;font-size:14px;
+  transform:translateY(140%);transition:transform var(--dur-sm) var(--ease-decelerate);
+  box-shadow:0 4px 10px rgba(0,0,0,.25);
+}
+.snackbar.show{transform:translateY(0)}
+.snackbar .act{margin-left:auto;color:var(--inverse-primary);font-weight:500;cursor:pointer;padding:0 4px;flex:0 0 auto}
+
+/* 顶部状态条 */
+.statusbar-strip{
+  display:flex;align-items:center;gap:8px;padding:8px var(--space-lg);font-size:12.5px;
+  background:var(--tertiary-container);color:var(--on-tertiary-container);
+}
+.statusbar-strip svg{width:16px;height:16px;fill:currentColor;flex:0 0 16px}
+.statusbar-strip .act{margin-left:auto;font-weight:500;cursor:pointer}
+
+/* 属性行 */
+.prop{display:flex;align-items:center;gap:var(--space-md);padding:12px 0;cursor:pointer}
+.prop .k{font-size:14px;color:var(--on-surface-variant);width:76px;flex:0 0 76px}
+.prop .v{flex:1;font-size:14px;color:var(--on-surface);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.prop .v.emptyv{color:var(--outline)}
+.prop .chev{width:20px;height:20px;fill:var(--outline);flex:0 0 20px}
+.prop.ai .v{color:var(--primary);border-bottom:1px dashed var(--primary);padding-bottom:2px}
+.prop-row{border-bottom:1px solid var(--outline-variant)}
+
+/* 文本域 */
+.textarea{
+  width:100%;min-height:150px;border:1px solid var(--outline);border-radius:var(--shape-md);padding:12px 14px;
+  font:inherit;font-size:15px;line-height:1.6;color:var(--on-surface);background:var(--surface);resize:none;outline:none;
+}
+.textarea:focus{border-color:var(--primary);border-width:2px;padding:11px 13px}
+.titleinput{width:100%;border:none;outline:none;background:none;font:inherit;font-size:24px;font-weight:400;color:var(--on-surface);line-height:1.35}
+.titleinput::placeholder{color:var(--outline)}
+
+/* 底部固定操作区 */
+.bottombar{
+  flex:0 0 auto;display:flex;gap:var(--space-sm);padding:10px var(--space-lg);
+  border-top:1px solid var(--outline-variant);background:var(--surface);
+}
+.bottombar .chip{flex:1;justify-content:center}
+
+/* 画布 */
+.canvas{position:relative;flex:1;overflow:hidden;background:var(--sc-low);background-image:radial-gradient(var(--outline-variant) 1px,transparent 1px);background-size:24px 24px}
+.canvas .cc{position:absolute;background:var(--sc-highest);border-radius:var(--shape-sm);padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.16);font-size:12.5px;line-height:1.45;cursor:pointer;border:1px solid var(--outline-variant)}
+.canvas .cc .h{font-weight:500;font-size:13px;margin-bottom:3px}
+.zoombar{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;background:var(--sc-high);border-radius:var(--shape-sm);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.zoombar div{width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--on-surface-variant)}
+.zoombar div+div{border-top:1px solid var(--outline-variant)}
+.zoombar svg{width:20px;height:20px;fill:currentColor}
+
+/* 恢复码 */
+.recovery{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:16px;background:var(--sc);border-radius:var(--shape-md);font-size:15px;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px}
+.recovery span{color:var(--on-surface)}
+
+/* 步骤指示 */
+.steps{display:flex;gap:6px;justify-content:center;padding:8px 0 16px}
+.steps i{width:8px;height:8px;border-radius:50%;background:var(--surface-variant);display:block}
+.steps i.on{background:var(--primary)}
+
+/* 键值行 */
+.kv{display:flex;justify-content:space-between;align-items:flex-start;padding:11px 0;font-size:13.5px;gap:var(--space-lg)}
+.kv .k{color:var(--on-surface-variant);flex:0 0 auto}
+.kv .v{color:var(--on-surface);text-align:right;word-break:break-all}
+.kv+.kv{border-top:1px solid var(--outline-variant)}
+
+/* 进度 */
+.progress{height:4px;background:var(--surface-variant);border-radius:2px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--primary);border-radius:2px}
+
+/* 徽标 */
+.badge-num{font-size:11px;min-width:16px;height:16px;border-radius:8px;background:var(--error);color:var(--on-error);display:inline-flex;align-items:center;justify-content:center;padding:0 4px}
+
+/* ---------- 4. 转场动画（SPEC-ui §3.3） ---------- */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeDown{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+@keyframes fadeInSlow{from{opacity:0}to{opacity:1}}
+.screen.enter{animation:fadeIn var(--dur-std) var(--ease-standard)}
+.screen.enter.fade{animation:fadeInSlow var(--dur-sm) var(--ease-standard)}
+.screen.enter.up{animation:fadeUp var(--dur-sm) var(--ease-standard)}
+.screen.enter.down{animation:fadeDown var(--dur-md) var(--ease-decelerate)}
+.list-swap{animation:fadeIn var(--dur-sm) var(--ease-standard)}
+/* 减弱动效 —— SPEC-ui §3.6 */
+html[data-motion="reduced"] *{animation-duration:.05ms !important;transition-duration:.05ms !important}
+html[data-motion="reduced"] .screen.enter{opacity:1}
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <h1>Z-Note · 可交互原型</h1>
+  <div class="sub">阶段 B 完整 v1 · 26 屏<br>对应 <code>docs/SPEC-screens.md</code></div>
+  <div class="scroll" id="index"></div>
+</aside>
+
+<main class="main">
+  <div class="topbar">
+    <span class="t" id="crumb">S01 · 首屏·工作区</span>
+    <span class="m" id="routehint">#/home</span>
+    <span class="sp"></span>
+    <span class="tgl" id="t-motion">减弱动效</span>
+    <span class="tgl" id="t-theme">深色</span>
+  </div>
+  <div class="stage">
+    <div class="device-wrap"><div class="device" id="device">
+      <div class="statusbar"><span id="clock">9:41</span><span id="sicons">▲ ● ▮</span></div>
+      <div class="screen" id="screen"></div>
+      <div class="navbar"><div class="pill"></div></div>
+    </div></div>
+    <div class="notes" id="notes"></div>
+  </div>
+</main>
+
+<script>
+"use strict";
+/* ============================================================
+   Z-Note 原型 · 脚本
+   ============================================================ */
+
+/* ---------- 图标（Material Symbols 24x24 路径） ---------- */
+const ICON = {
+  search:"M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z",
+  back:"M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z",
+  add:"M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z",
+  close:"M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+  more:"M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z",
+  inbox:"M19 3H4.99c-1.11 0-1.98.89-1.98 2L3 19c0 1.1.88 2 1.99 2H19c1.1 0 2-.9 2-2V5c0-1.11-.9-2-2-2zm0 12h-4c0 1.66-1.35 3-3 3s-3-1.34-3-3H4.99V5H19v10z",
+  history:"M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z",
+  category:"M12 2l-5.5 9h11L12 2zm0 3.84L13.93 9h-3.87L12 5.84zM17.5 17.5c0 1.38-1.12 2.5-2.5 2.5s-2.5-1.12-2.5-2.5 1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5zM3 21.5h8v-8H3v8zm2-6h4v4H5v-4z",
+  settings:"M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z",
+  trash:"M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z",
+  chevron:"M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z",
+  down:"M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z",
+  up:"M12 8l-6 6 1.41 1.41L12 10.83l4.59 4.58L18 14z",
+  check:"M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
+  calendar:"M19 3h-1V1h-2v2H8V1H6v2H5c-1.11 0-1.99.9-1.99 2L3 19c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V8h14v11z",
+  label:"M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z",
+  attach:"M16.5 6v11.5c0 2.21-1.79 4-4 4s-4-1.79-4-4V5c0-1.38 1.12-2.5 2.5-2.5s2.5 1.12 2.5 2.5v10.5c0 .55-.45 1-1 1s-1-.45-1-1V6H10v9.5c0 1.38 1.12 2.5 2.5 2.5s2.5-1.12 2.5-2.5V5c0-2.21-1.79-4-4-4S7 2.79 7 5v12.5c0 3.04 2.46 5.5 5.5 5.5s5.5-2.46 5.5-5.5V6h-1.5z",
+  share:"M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z",
+  edit:"M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04c.39-.39.39-1.02 0-1.41l-2.34-2.34c-.39-.39-1.02-.39-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
+  undo:"M12.5 8c-2.65 0-5.05.99-6.9 2.6L2 7v9h9l-3.62-3.62c1.39-1.16 3.16-1.88 5.12-1.88 3.54 0 6.55 2.31 7.6 5.5l2.37-.78C21.08 11.03 17.15 8 12.5 8z",
+  refresh:"M17.65 6.35C16.2 4.9 14.21 4 12 4c-4.42 0-7.99 3.58-8 8s3.58 8 8 8c3.73 0 6.84-2.55 7.73-6h-2.08c-.82 2.33-3.04 4-5.65 4-3.31 0-6-2.69-6-6s2.69-6 6-6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z",
+  download:"M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z",
+  key:"M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z",
+  devices:"M4 6h18V4H4c-1.1 0-2 .9-2 2v11H0v3h14v-3H4V6zm16 4h-8V8h8v2zm-2-4h-4v4h4V6z",
+  palette:"M12 3c-4.97 0-9 4.03-9 9s4.03 9 9 9c.83 0 1.5-.67 1.5-1.5 0-.39-.15-.74-.39-1.01-.23-.26-.38-.61-.38-.99 0-.83.67-1.5 1.5-1.5H16c2.76 0 5-2.24 5-5 0-4.42-4.03-8-9-8zm-5.5 9c-.83 0-1.5-.67-1.5-1.5S5.67 9 6.5 9 8 9.67 8 10.5 7.33 12 6.5 12zm3-4C8.67 8 8 7.33 8 6.5S8.67 5 9.5 5s1.5.67 1.5 1.5S10.33 8 9.5 8zm5 0c-.83 0-1.5-.67-1.5-1.5S13.67 5 14.5 5s1.5.67 1.5 1.5S15.33 8 14.5 8zm3 4c-.83 0-1.5-.67-1.5-1.5S16.67 9 17.5 9s1.5.67 1.5 1.5-.67 1.5-1.5 1.5z",
+  bell:"M12 22c1.1 0 2-.9 2-2h-4c0 1.1.9 2 2 2zm6-6v-5c0-3.07-1.63-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.64 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z",
+  lock:"M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z",
+  shield:"M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z",
+  warning:"M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z",
+  error:"M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z",
+  tune:"M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z",
+  image:"M21 19V5c0-1.1-.9-2-2-2H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2zM8.5 13.5l2.5 3.01L14.5 12l4.5 6H5l3.5-4.5z",
+  link:"M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z",
+  code:"M9.4 16.6L4.8 12l4.6-4.6L8 6l-6 6 6 6 1.4-1.4zm5.2 0l4.6-4.6-4.6-4.6L16 6l6 6-6 6-1.4-1.4z",
+  today:"M20 3h-1V1h-2v2H7V1H5v2H4c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 18H4V8h16v13zM7 10h5v5H7z",
+  sync:"M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46A7.93 7.93 0 0 0 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74A7.93 7.93 0 0 0 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z",
+  cloud:"M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM17 13l-5-5-5 5h3v4h4v-4h3z",
+  zoom_in:"M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zm2.5-4h-2v2H9v2h2v2h2v-2h2v-2h-2V10z",
+  zoom_out:"M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14zM9 10v2H7v2h2v2h2v-2h2v-2h-2v-2H9z",
+  send:"M2.01 21L23 12 2.01 3 2 10l15 2-15 2z",
+  star:"M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z",
+  folder:"M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z",
+  info:"M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z",
+  grid:"M4 11h5V5H4v6zm0 7h5v-6H4v6zm6 0h5v-6h-5v6zm6-13v6h5V5h-5zM10 5v6h5V5h-5zm6 7h5v-6h-5v6zm-6 4h5v-6h-5v6zm-6 0h5v-6H4v6z",
+  restore:"M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z",
+  block:"M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z",
+  open_new:"M19 19H5V5h7V3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2v-7h-2v7zM14 3v2h3.59l-9.83 9.83 1.41 1.41L19 6.41V10h2V3h-7z",
+  visibility:"M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z",
+  text:"M5 4v3h5.5v12h3V7H19V4z",
+  numeric:"M7 9h2v6H7zm4 0h2v6h-2zm4 0h2v6h-2z",
+  switch_icon:"M16.56 8.94L7.62 0 6.21 1.41l2.38 2.38H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V5.79l2.38 2.38 1.41-1.41L16.56 8.94zM16 17.5H4v-11h12v11z",
+  filter:"M10 18h4v-2h-4v2zM3 6v2h18V6H3zm3 7h12v-2H6v2z",
+  sort:"M3 18h6v-2H3v2zM3 6v2h18V6H3zm0 7h12v-2H3v2z",
+  error_outline:"M11 15h2v2h-2zm0-8h2v6h-2zm.99-5C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8z",
+  drag:"M11 18c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm-2-8c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm0-8c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm8 0c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm0 8c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2zm0 8c0 1.1-.9 2-2 2s-2-.9-2-2 .9-2 2-2 2 .9 2 2z",
+  scan:"M3 5v4h2V5h4V3H5c-1.1 0-2 .9-2 2zm2 10H3v4c0 1.1.9 2 2 2h4v-2H5v-4zm14-10h-4V3h4c1.1 0 2 .9 2 2v4h-2V5zm-2 14v2h4c1.1 0 2-.9 2-2v-4h-2v4zM7 7h10v10H7z",
+  expand:"M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z",
+  copy:"M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z",
+};
+function svg(name, cls){ return '<svg viewBox="0 0 24 24"'+(cls?' class="'+cls+'"':'')+'><path d="'+ICON[name]+'"/></svg>'; }
+
+/* ---------- 模拟数据 ---------- */
+const TYPES = [
+  { id:"todo", label:"待办", icon:"check", props:[
+    {key:"title",label:"标题",hint:"Title",type:"Text"},
+    {key:"body",label:"正文",hint:"Body",type:"Text"},
+    {key:"status",label:"状态",hint:"Badge",type:"Enum",values:["inbox","open","done"]},
+    {key:"tags",label:"标签",hint:"Chip",type:"Tags"},
+    {key:"due",label:"截止",hint:"Row",type:"Date"},
+    {key:"count",label:"次数",hint:"Counter",type:"Num"}]},
+  { id:"note", label:"笔记", icon:"text", props:[
+    {key:"title",label:"标题",hint:"Title",type:"Text"},
+    {key:"body",label:"正文",hint:"Body",type:"Text"},
+    {key:"tags",label:"标签",hint:"Chip",type:"Tags"}]},
+  { id:"idea", label:"灵感", icon:"star", props:[
+    {key:"title",label:"标题",hint:"Title",type:"Text"},
+    {key:"body",label:"正文",hint:"Body",type:"Text"},
+    {key:"tags",label:"标签",hint:"Chip",type:"Tags"},
+    {key:"source",label:"来源",hint:"Row",type:"Text"}]},
+  { id:"snippet", label:"代码片段", icon:"code", props:[
+    {key:"title",label:"标题",hint:"Title",type:"Text"},
+    {key:"body",label:"代码",hint:"Body",type:"Text"},
+    {key:"lang",label:"语言",hint:"Row",type:"Text"}]},
+  /* ↓ 起步模板集（D31 / PRODUCT-plan §5.7.3.1）—— 改它们 = 改 type_def = 零发版 */
+  { id:"meeting", label:"会议记录", icon:"today", props:[
+    {key:"title",label:"标题",hint:"Title",type:"Text"},
+    {key:"topic",label:"议题",hint:"Body",type:"Text"},
+    {key:"attendees",label:"参会人",hint:"Chip",type:"Tags"},
+    {key:"conclusion",label:"结论",hint:"Body",type:"Text"},
+    {key:"actions",label:"行动项",hint:"Row",type:"Ref"}]},
+  { id:"reading", label:"读书笔记", icon:"palette", props:[
+    {key:"title",label:"标题",hint:"Title",type:"Text"},
+    {key:"book",label:"书名",hint:"Row",type:"Text"},
+    {key:"chapter",label:"章节",hint:"Row",type:"Text"},
+    {key:"quote",label:"原文摘录",hint:"Body",type:"Text"},
+    {key:"note",label:"个人批注",hint:"Body",type:"Text"},
+    {key:"actions",label:"行动项",hint:"Row",type:"Ref"}]},
+  { id:"daily", label:"每日计划", icon:"calendar", props:[
+    {key:"title",label:"标题",hint:"Title",type:"Text"},
+    {key:"date",label:"日期",hint:"Row",type:"Date"},
+    {key:"goal",label:"今日目标",hint:"Body",type:"Text"},
+    {key:"tasks",label:"任务清单",hint:"Row",type:"Ref"},
+    {key:"review",label:"复盘区",hint:"Body",type:"Text"}]},
+];
+const TYPEMAP = {}; TYPES.forEach(t=>TYPEMAP[t.id]=t);
+
+const BLOCKS = [
+  {id:"b1",type:"todo",title:"把阶段 B 的 28 屏页面清单定稿",body:"对照功能地图逐项落到页面，缺的那几项要么补屏要么标为延后。",status:"open",tags:["产品","设计"],due:"2026-11-20",ts:"12 分钟前",src:"手写",att:0,est:45,prio:"高",plan:true,srcBlock:"b8"},
+  {id:"b2",type:"todo",title:"写可交互原型",body:"HTML 单文件，覆盖 28 屏，先给评审用。",status:"open",tags:["设计"],due:"2026-11-18",ts:"1 小时前",src:"手写",att:0,est:30,prio:"中",plan:true},
+  {id:"b3",type:"todo",title:"真机跑一遍捕获链路",body:"Share target → 落盘 → 磁贴 → 输入 → 保存，全链路两遍。",status:"open",tags:["验证"],due:"2026-11-08",ts:"昨天",src:"手写",att:0,est:20,prio:"高",plan:true},
+  {id:"b4",type:"todo",title:"给 Zpy 看原型并收集反馈",body:"重点问：还有哪些页没列出来？",status:"inbox",tags:[],due:"",ts:"昨天",src:"磁贴",att:0,est:10,prio:"低",plan:true},
+  {id:"b5",type:"todo",title:"改掉那个「收藏箱统计是死按钮」",body:"要么不可点，要么并入今日区块。",status:"done",tags:["UI"],due:"",ts:"3 天前",src:"手写",att:0,est:25,prio:"中",plan:true},
+  {id:"b6",type:"note",title:"搜索降级路径的教训",body:"Android 12/13 的系统 SQLite 是 3.32a，没有 trigram。启动路径里建 FTS 表失败会连带整库回滚 → 点图标闪退。修法是运行期探测 + LIKE 降级。",status:"done",tags:["踩坑","SQLite"],ts:"2 天前",src:"手写",att:0},
+  {id:"b7",type:"note",title:"per-device 信封不是解药",body:"多端共享全量数据 → 每台设备都有全库解密能力 → 攻击者拿到已解锁设备时本地已有一份完整数据。epoch 轮换只保护未来。真正有效的是 Keystore 密钥绑定 user-auth + 敏感类型独立密钥。",status:"done",tags:["安全","决策"],ts:"2 天前",src:"手写",att:0},
+  {id:"b8",type:"idea",title:"「今天该看什么」比「我记了什么」更接近需求",body:"唤醒层的队列如果只放到期提醒，用户还是会自己翻列表。如果放「待整理 + 该复习 + 该回顾」，打开 App 才有价值。",status:"open",tags:["产品"],ts:"3 天前",src:"分享",att:0},
+  {id:"b9",type:"idea",title:"差异必须落在数据层",body:"创作者 / 学生 / 技术人 / 设计师 = 四组 type_id，结构免费，但渲染器要写代码。",status:"open",tags:["产品","架构"],ts:"4 天前",src:"分享",att:0},
+  {id:"b10",type:"snippet",title:"Rust: 仲裁比较器",body:"fn cmp(a: &OpMeta, b: &OpMeta) -> Ordering {\n    a.lamport.cmp(&b.lamport)\n        .then_with(|| a.device_id.cmp(&b.device_id))\n        .then_with(|| a.instance.cmp(&b.instance))\n}",lang:"rust",ts:"5 天前",src:"手写",att:0},
+  {id:"b11",type:"note",title:"Android 12/13 = SQLite 3.32a（无 trigram）",body:"AOSP external/sqlite 的 README.version 实际值。平台能力门槛不能靠推算，必须查源码。",status:"done",tags:["踩坑","Android"],ts:"6 天前",src:"手写",att:1},
+  {id:"b12",type:"todo",title:"过期提醒策略定案（C-6）",body:"建议 A 档：补发一条汇总，过期 >7 天折叠进逾期视图，循环任务不补做。",status:"inbox",tags:["待决策"],ts:"6 天前",src:"手写",att:0,est:15,prio:"中",plan:true},
+  {id:"b13",type:"note",title:"首帧 <800ms 的实现约束",body:"转场动画必须在首帧之后启动；进入详情页不触发同步握手、不触发全量解密、不触发 AI 整理。",status:"done",tags:["性能"],ts:"1 周前",src:"手写",att:0},
+  {id:"b14",type:"todo",title:"装到真机连用两周",body:"验证 A1 日均 ≥8 条与 A3 找回率 ≥9/10。",status:"open",tags:["验证"],due:"2026-11-19",ts:"1 周前",src:"手写",att:0,est:60,prio:"高",plan:true,srcBlock:"b9"},
+  {id:"b15",type:"idea",title:"本地统计别记正文",body:"只记计数与元数据：条数、时间戳、类型、是否被修改。诊断数据由用户主动导出。",status:"done",tags:["隐私"],ts:"1 周前",src:"分享",att:0},
+  {id:"b16",type:"note",title:"中继被完全控制也换不掉 APK",body:"Android 的签名验证把信任根放在平台上。中继最多只能阻止更新，不能降级——降级由客户端自防（本地记录最高 versionCode）。",status:"done",tags:["安全","更新"],ts:"2 周前",src:"手写",att:0},
+];
+let TRASH = [
+  {id:"t1",type:"todo",title:"旧的周计划模板",status:"inbox",tags:[],ts:"3 天前删除",left:"今天到期"},
+  {id:"t2",type:"note",title:"重复导入的旧会议纪要",status:"done",tags:[],ts:"5 天前删除",left:"剩余 1 天"},
+  {id:"t3",type:"idea",title:"试过但不适用的想法",status:"inbox",tags:[],ts:"8 天前删除",left:"已淡出"},
+];
+
+const STATE = { view:"recent", query:"", trash:[], toast:null, settings:{wakeLocal:true,wakeCloud:false,aiA:false,aiB:false,reduced:false}, onboarding:0, recoveryOk:false, updateStep:0, canvasZoom:1, planOrder:[], actual:{}, todayTab:"queue" };
+
+/* ---------- 通用组件 ---------- */
+function appbar(title, o){
+  o = o || {};
+  const left = o.back ? '<div class="ic" onclick="go(\''+(o.backHash||'#/home')+'\')" role="button">'+svg("back")+'</div>' : '';
+  const right = (o.right||"") + (o.more ? '<div class="ic" onclick="openMenu()" role="button">'+svg("more")+'</div>' : "");
+  return '<div class="appbar'+(o.sub?" sub":"")+'">'+left+
+    '<div class="title'+(o.center?" center":"")+'">'+(o.title||title)+'</div>'+right+'</div>';
+}
+function chip(label, on, click, ico){
+  return '<span class="chip'+(on?" on":"")+'" onclick="'+(click||"void 0")+'">'+(ico?svg(ico):"")+label+'</span>';
+}
+function statusDot(st){
+  const map = {inbox:"收集箱",open:"进行中",done:"完成"};
+  const cls = st||"inbox";
+  return '<span class="dot '+cls+'"><i></i>'+(map[cls]||cls)+'</span>';
+}
+function blockCard(b, extra){
+  const t = TYPEMAP[b.type];
+  const due = b.due ? '<span class="tag duedate">'+svg("calendar")+' '+b.due.slice(5).replace("-","/")+'</span>' : "";
+  const tags = (b.tags||[]).map(x=>'<span class="tag">'+x+'</span>').join("");
+  return '<div class="card" onclick="go(\'#/block/'+b.id+'\')">'+
+    '<div class="hd">'+b.title+'</div>'+
+    (b.body?'<div class="bd">'+b.body+'</div>':"")+
+    '<div class="meta">'+statusDot(b.status)+'<span class="tag">'+t.label+'</span>'+tags+due+'</div>'+
+    (extra||"")+'</div>';
+}
+function emptyState(ico, t, d){
+  return '<div class="empty">'+svg(ico)+'<div class="t">'+t+'</div>'+(d?'<div class="d">'+d+'</div>':"")+'</div>';
+}
+function sectionLabel(t, c){
+  return '<div class="sectionlabel">'+t+(c?'<span class="count">'+c+'</span>':"")+'</div>';
+}
+function kv(k,v){ return '<div class="kv"><span class="k">'+k+'</span><span class="v">'+v+'</span></div>'; }
+function listRow(ico, t1, t2, right, onclick){
+  return '<div class="listrow" onclick="'+(onclick||"void 0")+'">'+
+    (ico?svg(ico,'ic'):"")+
+    '<div class="txt"><div class="t1">'+t1+'</div>'+(t2?'<div class="t2">'+t2+'</div>':"")+'</div>'+
+    (right||"")+svg("chevron",'chev')+'</div>';
+}
+function switchEl(on, onclick){
+  return '<span class="switch'+(on?" on":"")+'" onclick="'+(onclick||"void 0")+'" role="switch"><span class="thumb"></span></span>';
+}
+function fab(label, mini){ return '<div class="fab'+(mini?" mini":"")+'" onclick="go(\'#/capture\')">'+svg("add")+(label&&!mini?label:"")+'</div>'; }
+
+/* ---------- 交互层：弹层 / 抽屉 / 对话框 / Snackbar ---------- */
+function openSheet(title, body, actions){
+  const d = document.getElementById("device");
+  const scrim = document.createElement("div"); scrim.className="scrim"; scrim.onclick="closeSheet()";
+  const sh = document.createElement("div"); sh.className="sheet";
+  sh.innerHTML = '<div class="grab"></div>'+(title?'<div class="st">'+title+'</div>':'')+'<div class="sc">'+body+'</div>'+(actions||'');
+  d.appendChild(scrim); d.appendChild(sh);
+  requestAnimationFrame(()=>{ scrim.classList.add("show"); sh.classList.add("show"); });
+}
+function closeSheet(){
+  const d = document.getElementById("device");
+  const scrim = d.querySelector(".scrim"), sh = d.querySelector(".sheet");
+  if(!sh) return;
+  if(scrim) scrim.classList.remove("show");
+  sh.classList.remove("show");
+  setTimeout(()=>{ if(scrim) scrim.remove(); if(sh) sh.remove(); }, 260);
+}
+function openDialog(title, content, acts){
+  const d = document.getElementById("device");
+  const scrim = document.createElement("div"); scrim.className="scrim"; scrim.onclick="closeDialog()";
+  const dg = document.createElement("div"); dg.className="dialog";
+  dg.innerHTML = '<div class="t">'+title+'</div><div class="c">'+content+'</div><div class="acts">'+acts+'</div>';
+  d.appendChild(scrim); d.appendChild(dg);
+  requestAnimationFrame(()=>{ scrim.classList.add("show"); dg.classList.add("show"); });
+}
+function closeDialog(){
+  const d = document.getElementById("device");
+  const scrim = d.querySelector(".scrim"), dg = d.querySelector(".dialog");
+  if(!dg) return;
+  scrim.classList.remove("show"); dg.classList.remove("show");
+  setTimeout(()=>{ if(scrim) scrim.remove(); if(dg) dg.remove(); }, 200);
+}
+let snackTimer=null;
+function snack(msg, action, actionFn){
+  const d = document.getElementById("device");
+  let s = d.querySelector(".snackbar");
+  if(!s){ s=document.createElement("div"); s.className="snackbar"; d.appendChild(s); }
+  s.innerHTML = '<span>'+msg+'</span>'+(action?'<span class="act" onclick="'+(actionFn||"void 0")+'">'+action+'</span>':"");
+  requestAnimationFrame(()=>s.classList.add("show"));
+  clearTimeout(snackTimer);
+  snackTimer = setTimeout(()=>s.classList.remove("show"), 3200);
+}
+function openMenu(){
+  openSheet("", [
+    listRow("settings","设置","", "", "go('#/settings');closeSheet()"),
+    listRow("category","类型管理","组织面 · 改类型不需发版","", "go('#/types');closeSheet()"),
+    listRow("restore","回收站","可见期 3 天","", "go('#/trash');closeSheet()"),
+    listRow("download","导出","Markdown / JSON","", "go('#/settings/export');closeSheet()"),
+    listRow("info","关于与更新","信任根 = Android 签名验证","", "go('#/settings/about');closeSheet()")
+  ].join(""));
+}
+function openBlockMenu(id){
+  openSheet("", [
+    listRow("edit","编辑","", "", "closeSheet()"),
+    listRow("share","分享","", "", "closeSheet()"),
+    listRow("copy","复制","", "", "closeSheet()"),
+    listRow("trash","删除","移入回收站","", "doDelete('"+id+"');closeSheet()")
+  ].join(""));
+}
+function doDelete(id){
+  const i = BLOCKS.findIndex(b=>b.id===id);
+  if(i<0) return;
+  const b = BLOCKS.splice(i,1)[0];
+  TRASH.unshift(Object.assign({},b,{ts:"刚刚删除",left:"剩余 3 天"}));
+  go("#/home");
+  setTimeout(()=>snack("已移入回收站","撤销","undoDelete('"+id+"')"),120);
+}
+function undoDelete(id){
+  const i = TRASH.findIndex(b=>b.id===id);
+  if(i<0) return;
+  BLOCKS.unshift(TRASH.splice(i,1)[0]);
+  go("#/home");
+}
+
+/* ---------- 路由 ---------- */
+const SCREENS = {};
+const PAGES = [
+  {g:"A 组 · 主干（捕获 → 找回 → 消费）", items:[
+    ["S01","首屏·工作区","#/home"],["S02","搜索结果","#/search"],["S03","今日（计划/队列）","#/today"],
+    ["S04","视图页","#/view"],["S05","条目详情","#/block/b1"],["S06","画布视图","#/canvas/todo"]]},
+  {g:"B 组 · 捕获面", items:[
+    ["S07","捕获页（App 内）","#/capture"],["S08","附件预览","#/attachment/b11"]]},
+  {g:"C 组 · 组织面", items:[
+    ["S09","类型管理","#/types"],["S10","类型编辑","#/type/todo"],["S11","属性编辑（弹层）","#/prop/todo/tags"],["S12","回收站","#/trash"]]},
+  {g:"D 组 · 设置", items:[
+    ["S13","设置主页","#/settings"],["S14","捕获入口设置","#/settings/capture"],["S15","唤醒与提醒","#/settings/wakeup"],
+    ["S16","外观与动效","#/settings/appearance"],["S17","隐私与明文窗口","#/settings/privacy"],["S18","导出","#/settings/export"],
+    ["S26","存储管理","#/settings/storage"],
+    ["S19","同步与加密（C）","#/settings/sync"],["S20","关于与更新","#/settings/about"],["S21","更新流程","#/update"]]},
+  {g:"E 组 · 一次性流程", items:[
+    ["S22","首次设置向导","#/onboarding"],["S23","换机向导（C）","#/transfer"],["S24","冲突旧值（C）","#/block/b1/history"],["S25","错误页","#/error"]]},
+];
+const NOTES = {
+  "S01":"**首屏 = 搜索 + 今日 + 列表**。<br>无功能宫格（`RESEARCH` §8.9 避坑项）。统计**不做成可点按钮**（现状是死交互）。<br>「今日」区块队列为空时**整块不渲染**。<br><span class='k'>试试</span> 搜索框打字 → 列表实时过滤；点 chip 换视图；点 FAB 进捕获；点 ⋮ 打开菜单。",
+  "S02":"痛点 #2 的唯一解法。<br>覆盖**正文 / 标题 / 标签 / 类型名**；<b>离线可用</b>（本地 FTS）。<br>结果**淡入淡出不位移**，滚动位置不跳回顶部。<br><span class='k'>试试</span> 输入 <code>trigram</code> 或 <code>安全</code> 看命中。",
+  "S03":"唤醒层的**完整出口** + **今日计划**（v1.1 改造：两个页签）。<br>〔队列〕= <b>系统生成</b>，分组固定顺序：到期 → 复习 → 回顾 → 待整理。<br>〔计划〕= <b>用户编排</b>，拖拽排序 + 预估耗时统计。<br>两种来源、<b>共用一个数据源</b>（条目上的 plan/date）—— 所以合成一屏，不拆两屏。<br><span class='k'>试试</span> 切到「计划」页签 → 点左侧把手调顺序 · 点右侧状态点标记完成 · 底部「生成复盘笔记」。",
+  "S04":"视图 = 同一批块的另一种排布，**不新增数据源**。<br>固定视图 + 组合视图（本周到期 / 已逾期 / 标签组合）。",
+  "S05":"**顶栏放类型名，不放条目标题**；状态流转**固定在底部**；删除走 ⋮ 菜单，**不做滑动删除**。<br>AI 属性用**虚线淡色**区分，可「转正 / 忽略」。<br><span class='k'>试试</span> 底部改状态 → Snackbar 撤销；⋮ → 删除 → Snackbar 撤销 / 去回收站。",
+  "S06":"某 type 的专属画布，**有边界**（4000×4000，缩放 [0.5, 2.0]）。<br>卡片与列表**同一渲染器**；照常进 FTS；必须有**等价列表导航**（a11y）。",
+  "S07":"**零决策**：屏幕上只有输入框 + 保存。<br>无类型选择 / 无标签选择 / 无附件按钮。<br>App 内保存后**留在原地**可连续捕获；外部 Activity 保存后回调用方。",
+  "S08":"附件未上传完成时显示**进度**，不显示「已完成」的假象。",
+  "S09":"「类型即数据」的入口 —— 改类型**不需发版**。<br>成本倒挂提醒：组织面可以简陋，捕获面不能。",
+  "S10":"属性可增 / 改 label / 改 ui_hint / 删（写**属性级墓碑**，可撤销）。<br>**`value_type` v1 不可改**（破坏性且无自动转换）→ 置灰。",
+  "S11":"**每种 ValueType 有且只有一种输入器**，由 `value_type` 决定，不由业务类型决定。<br>日期有快捷 chip；标签回车成词 + 历史建议；枚举**只能选已声明的字面量**。",
+  "S12":"回收站 = 墓碑的**可见视图**，可见期 3 天。<br>超期**只淡出，数据永不物理删除**。<br>⚠️ 不得在 UI 里承诺「已彻底删除」。",
+  "S13":"设置**不放在首屏**。每项带一句状态摘要。不嵌套超过一层。",
+  "S14":"**不隐藏不可用的入口** —— 未启用也给提示 + 一键修复（跳系统设置）。",
+  "S15":"**本地唤醒默认开 / 云端唤醒默认关**（按隐私成本分档）。<br>过期策略：补发**一条汇总**，不逐条轰炸；>7 天折叠；循环任务不补做。",
+  "S16":"主题跟随系统（Material You 动态取色，**不做 fallback**）。<br>减弱动效开关必须在此 —— 部分 ROM 不暴露系统动画选项；两者取「任一为关闭即减弱」。",
+  "S17":"**A 档**（后台自动 · 恒为单条）与 **B 档**（用户主动 · 当场勾选 ≤10 条 + 逐次确认）**分两档独立开关**。<br>每个开关旁写明**发什么 / 什么时候发 / 怎么关**。",
+  "S18":"**单向**导出（v1 不做导入回填）。**不设门槛**（P7 硬性要求）。",
+  "S19":"阶段 C 展开：中继地址与凭据 / 同步状态 / 设备列表与吊销 / 密钥管理。<br>v1 形态 = 占位说明，**不留空白页**。",
+  "S20":"**信任根 = Android 签名验证**，独立于中继 —— 中继被完全控制也换不掉 APK。",
+  "S21":"只在设置页**手动触发**（守启动路径禁网）。<br>校验双保险：APK sha256 + 签名证书指纹。<br>**降级防护**：本地记录已装过的最高 versionCode，不信服务端。",
+  "S22":"步骤 ② 恢复码**不可跳过**（唯一后门），其余**全部可跳过**。<br>必须写明 A / B 两档明文窗口。",
+  "S23":"阶段 C。扫码 + X25519 + **人工核对校验短语** —— 不是「扫码即完全信任」。<br>含「旧设备不可用」的降级路径说明。",
+  "S24":"阶段 C。冲突可视化 **T1**（查看旧值，只读）。T2（并排对比 + 搬内容）推迟。",
+  "S25":"**不闪退**。SQLite 版本 + trigram 状态 + 堆栈 → **用户截图即可定位**，不需要 adb。",
+  "S26":"**只允许清理「缓存」与「已上传成功的云端副本」** —— 本地正本不可一键清除（否则违反「数据是用户的」与「捕获永不失败」）。<br>**清理不删条目** —— 删条目走回收站（D27）。<br>不提供「清空全部」。"
+};
+let CUR = "#/home", CURID = "S01";
+function go(hash){
+  if(location.hash === hash){ render(); return; }
+  location.hash = hash;
+}
+function buildIndex(){
+  const el = document.getElementById("index");
+  el.innerHTML = PAGES.map(g=>
+    '<div class="grp">'+g.g+'</div>'+g.items.map(it=>
+      '<a data-h="'+it[2]+'"><span class="id">'+it[0]+'</span><span>'+it[1]+'</span></a>').join("")
+  ).join("");
+  el.querySelectorAll("a").forEach(a=>a.onclick=()=>go(a.dataset.h));
+}
+function markIndex(hash){
+  document.querySelectorAll("#index a").forEach(a=>a.classList.toggle("on", a.dataset.h===hash));
+}
+function render(){
+  const hash = location.hash || "#/home";
+  const key = hash.replace(/^#\//,"");
+  const parts = key.split("/");
+  let id = "S01", fn = SCREENS.home, trans = "";
+  const map = {
+    "home":"S01","search":"S02","today":"S03","view":"S04","block":"S05","canvas":"S06","capture":"S07",
+    "attachment":"S08","types":"S09","type":"S10","prop":"S11","trash":"S12","settings":"S13",
+    "settings/capture":"S14","settings/wakeup":"S15","settings/appearance":"S16","settings/privacy":"S17",
+    "settings/export":"S18","settings/sync":"S19","settings/about":"S20","update":"S21","onboarding":"S22",
+    "transfer":"S23","error":"S25","settings/storage":"S26"
+  };
+  const norm = parts[0]==="settings" ? (parts[1] ? "settings/"+parts[1] : "settings") : parts[0];
+  if(norm==="block" && parts[2]==="history"){ id="S24"; fn=SCREENS.conflict; trans="fade"; }
+  else if(map[norm]){ id=map[norm]; fn=SCREENS[norm]; }
+  if(!fn){ fn=SCREENS.home; id="S01"; }
+  const screen = document.getElementById("screen");
+  /* 弹层/对话框挂在 #device 上（需盖住整个设备框），导航时必须显式清掉，
+     否则从弹层里跳转会残留旧弹层 —— 与真机「返回即 dismiss」语义一致 */
+  document.querySelectorAll("#device > .scrim, #device > .sheet, #device > .dialog").forEach(e=>e.remove());
+  screen.innerHTML = fn(parts);
+  screen.className = "screen enter"+(trans?" "+trans:"");
+  if(POST){ const hook=POST; POST=null; setTimeout(hook,40); }
+  CUR = hash; CURID = id;
+  document.getElementById("crumb").textContent = id+" · "+screenTitle(id);
+  document.getElementById("routehint").textContent = hash;
+  document.getElementById("notes").innerHTML = (NOTES[id]||"").replace(/\*\*(.+?)\*\*/g,"<b>$1</b>");
+  markIndex(hash);
+  const b = screen.querySelector(".body"); if(b) b.scrollTop = 0;
+}
+function screenTitle(id){
+  const m={S01:"首屏·工作区",S02:"搜索结果",S03:"今日",S04:"视图页",S05:"条目详情",S06:"画布视图",S07:"捕获页（App 内）",
+    S08:"附件预览",S09:"类型管理",S10:"类型编辑",S11:"属性编辑",S12:"回收站",S13:"设置主页",S14:"捕获入口设置",
+    S15:"唤醒与提醒",S16:"外观与动效",S17:"隐私与明文窗口",S18:"导出",S19:"同步与加密",S20:"关于与更新",
+    S21:"更新流程",S22:"首次设置向导",S23:"换机向导",S24:"冲突旧值",S25:"错误页",
+    S26:"存储管理"};
+  return m[id]||"";
+}
+window.addEventListener("hashchange", render);
+
+/* ============================================================
+   S01 · 首屏·工作区
+   ============================================================ */
+function viewList(v){
+  if(v==="inbox") return BLOCKS.filter(b=>b.status==="inbox");
+  if(v==="open")  return BLOCKS.filter(b=>b.status==="open");
+  if(v==="done")  return BLOCKS.filter(b=>b.status==="done");
+  if(v==="todo")  return BLOCKS.filter(b=>b.type==="todo");
+  if(v==="note")  return BLOCKS.filter(b=>b.type==="note");
+  return BLOCKS.slice();
+}
+function matchQuery(b,q){
+  if(!q) return true;
+  const hay = (b.title+" "+b.body+" "+(b.tags||[]).join(" ")+" "+TYPEMAP[b.type].label).toLowerCase();
+  return q.toLowerCase().split(/\s+/).filter(Boolean).every(w=>hay.indexOf(w)>=0);
+}
+function onSearch(v){
+  STATE.query = v;
+  const s = document.getElementById("screen");
+  const inp = s.querySelector(".searchfield input");
+  const pos = inp ? inp.selectionStart : 0;
+  render();
+  const ni = document.querySelector(".searchfield input");
+  if(ni){ ni.focus(); try{ ni.setSelectionRange(pos,pos); }catch(e){} }
+}
+SCREENS.home = function(){
+  const q = STATE.query;
+  let list = viewList(STATE.view).filter(b=>matchQuery(b,q));
+  const queue = BLOCKS.filter(b=>b.due && b.status!=="done");
+  const viewChips = [
+    chip("收集箱", STATE.view==="inbox", "setView('inbox')"),
+    chip("最近", STATE.view==="recent", "setView('recent')"),
+    chip("按类型", STATE.view==="todo", "setView('todo')"),
+    chip("更多", false, "openViews()")
+  ].join("");
+  const todayBlock = queue.length ? (
+    '<div class="card" style="margin-left:var(--space-lg);margin-right:var(--space-lg);background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
+      '<div style="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:500;margin-bottom:6px">'+
+        svg("today")+'<span>今日</span><span style="margin-left:auto;font-size:12px;font-weight:400">还有 '+queue.length+' 条 →</span></div>'+
+      '<div style="display:flex;align-items:center;gap:16px;font-size:13px;line-height:1.6">'+
+        '<span style="display:inline-flex;align-items:center;gap:5px">'+svg("bell")+'有 '+queue.length+' 项到期</span>'+
+        '<span style="display:inline-flex;align-items:center;gap:5px">'+svg("refresh")+'1 张卡片该复习</span>'+
+      '</div>'+
+    '</div>') : "";
+  const body = todayBlock +
+    (list.length ? list.map(b=>blockCard(b)).join("")
+      : (q ? emptyState("search","没找到匹配的内容","试试更短的关键词，或按类型筛选")
+            : emptyState("inbox","还没有条目","从任意 App 里分享一段文字，或点右下角的按钮记一条"))) ;
+  return appbar("Z-Note",{more:true,right:'<div class="ic sm" onclick="snack(\'设置在下方 ⋮ 菜单里\')">'+svg("search")+'</div>'})+
+    '<div class="body">'+
+      '<div class="searchbar"><div class="searchfield">'+svg("search")+
+        '<input placeholder="搜索…" value="'+STATE.query+'" oninput="onSearch(this.value)"/></div></div>'+
+      '<div class="chiprow">'+viewChips+'</div>'+
+      body+
+    '</div>'+fab("记一条");
+};
+function setView(v){ STATE.view=v; render(); }
+function openViews(){
+  openSheet("视图",[
+    listRow("inbox","收集箱","未处理的条目","", "setView('inbox');closeSheet()"),
+    listRow("history","最近","按时间倒序","", "setView('recent');closeSheet()"),
+    listRow("category","按类型","待办 / 笔记 / 灵感 / 代码片段","", "setView('todo');closeSheet()"),
+    listRow("calendar","本周到期","组合筛选 · 截止日期在本周","", "go('#/view/week');closeSheet()"),
+    listRow("warning","已逾期","组合筛选 · 过期 > 7 天","", "go('#/view/overdue');closeSheet()"),
+    listRow("label","标签组合","自定义视图","", "go('#/view/tags');closeSheet()")
+  ].join(""));
+}
+
+/* ============================================================
+   S02 · 搜索结果
+   ============================================================ */
+SCREENS.search = function(){
+  const q = STATE.query;
+  const res = BLOCKS.filter(b=>matchQuery(b,q));
+  return appbar("搜索",{back:true,center:true,right:'<div class="ic sm" onclick="go(\'#/home\')">'+svg("close")+'</div>'})+
+    '<div class="body">'+
+      '<div class="searchbar"><div class="searchfield">'+svg("search")+
+        '<input placeholder="搜索…" value="'+q+'" oninput="onSearch(this.value)"/></div></div>'+
+      '<div class="chiprow tight">'+
+        chip("全部",true)+chip("待办",false)+chip("笔记",false)+chip("灵感",false)+chip("代码",false)+chip("按时间",false,"void 0",'sort')+
+      '</div>'+
+      (res.length
+        ? '<div style="font-size:12px;color:var(--on-surface-variant);padding:4px var(--space-lg) 8px">'+res.length+' 条结果 · 覆盖正文 / 标题 / 标签 / 类型名</div>'+res.map(b=>blockCard(b)).join("")
+        : emptyState("search","没找到匹配的内容","试试更短的关键词"))+
+    '</div>';
+};
+
+/* ============================================================
+   S03 · 今日
+   ============================================================ */
+/* ============================================================
+   S03 · 今日（v1.1 改造：〔队列〕〔计划〕两个页签）
+   --------------------------------------------------------
+   两个页签 = 两种来源，不是两套模型：
+     队列 = 系统生成（唤醒层，分组顺序固定）
+     计划 = 用户编排（拖拽排序 + 预估耗时统计）
+   共用一个数据源：条目上的 plan/date（原型里用 plan:true 标记）
+   —— 所以合成一屏，不拆两屏。
+   ============================================================ */
+function planItems(){
+  const base = BLOCKS.filter(b=>b.type==="todo" && b.plan);
+  const order = STATE.planOrder||[];
+  if(!order.length) return base;
+  const ordered = order.map(id=>base.find(b=>b.id===id)).filter(Boolean);
+  const rest = base.filter(b=>order.indexOf(b.id)<0);
+  return ordered.concat(rest);
+}
+function fmtEst(m){
+  if(!m) return "—";
+  const h = Math.floor(m/60), mm = m%60;
+  if(h && mm) return h+"h"+mm+"m";
+  if(h) return h+"h";
+  return mm+"m";
+}
+function planCard(b){
+  const done = b.status==="done";
+  const src = b.srcBlock ? BLOCKS.find(x=>x.id===b.srcBlock) : null;
+  return '<div class="card" style="display:flex;gap:12px;align-items:flex-start;'+(done?"opacity:.55;":"")+'">'+
+    '<div onclick="planGrip(\''+b.id+'\')" style="flex:0 0 20px;color:var(--outline);font-size:17px;line-height:1.2;cursor:grab" title="调整顺序">⣿</div>'+
+    '<div style="flex:1;min-width:0" onclick="go(\'#/block/'+b.id+'\')">'+
+      '<div class="hd" style="margin-bottom:0;'+(done?"text-decoration:line-through;":"")+'">'+b.title+'</div>'+
+      '<div class="meta" style="margin-top:6px">'+
+        '<span class="tag">'+b.prio+'</span>'+
+        '<span class="tag">'+fmtEst(b.est)+'</span>'+
+        (b.due?'<span class="tag duedate">'+svg("calendar")+' '+b.due.slice(5).replace("-","/")+'</span>':"")+
+      '</div>'+
+      (src?'<div style="font-size:11.5px;color:var(--on-surface-variant);margin-top:6px;display:flex;align-items:center;gap:4px" onclick="go(\'#/block/'+src.id+'\')">'+
+        svg("link")+'来自「'+src.title.slice(0,12)+(src.title.length>12?"…":"")+'」</div>':"")+
+    '</div>'+
+    '<div style="flex:0 0 auto" onclick="planToggle(\''+b.id+'\')">'+statusDot(b.status)+'</div>'+
+  '</div>';
+}
+function planToggle(id){
+  const b = BLOCKS.find(x=>x.id===id); if(!b) return;
+  const old = b.status;
+  b.status = (b.status==="done" ? "open" : "done");
+  render();
+  setTimeout(()=>snack(b.status==="done"?"已完成":"已恢复为进行中","撤销","planSetStatus('"+id+"','"+old+"')"),80);
+}
+function planSetStatus(id,s){ const b = BLOCKS.find(x=>x.id===id); if(b){ b.status=s; render(); } }
+function planGrip(id){
+  const list = planItems();
+  const i = list.findIndex(x=>x.id===id);
+  const body =
+    '<div class="pad" style="font-size:13px;color:var(--on-surface-variant);line-height:1.75;margin-bottom:12px">'+
+      '「今天先做哪个」是<b>本地 UI 状态</b> —— 只改本机顺序，<b>不写进数据、不跨端同步</b>。<br>'+
+      '（每台设备排得不一样是正常的；同步它只会制造无意义冲突。）</div>'+
+    '<div class="pad" style="display:flex;gap:10px;padding-left:0;padding-right:0">'+
+      '<button class="btn tonal" style="flex:1" '+(i<=0?"disabled":"")+' onclick="planMove(\''+id+'\',-1)">上移</button>'+
+      '<button class="btn tonal" style="flex:1" '+(i>=list.length-1?"disabled":"")+' onclick="planMove(\''+id+'\',1)">下移</button>'+
+    '</div>';
+  openSheet("调整顺序", body, '<div class="pad" style="padding-top:8px"><button class="btn text" onclick="closeSheet()">关闭</button></div>');
+}
+function planMove(id,d){
+  const list = planItems().slice();
+  const i = list.findIndex(x=>x.id===id), j = i+d;
+  if(i<0 || j<0 || j>=list.length){ closeSheet(); return; }
+  const tmp = list[i]; list[i] = list[j]; list[j] = tmp;
+  STATE.planOrder = list.map(x=>x.id);
+  closeSheet(); render();
+  snack("顺序已更新 · 仅本机，不跨端同步");
+}
+function reviewStats(){
+  const list = planItems();
+  const done = list.filter(b=>b.status==="done");
+  const open = list.filter(b=>b.status!=="done");
+  const late = list.filter(b=>b.due && b.due<"2026-11-11");
+  const est = open.reduce((s,b)=>s+(b.est||0),0);
+  const actual = done.reduce((s,b)=>s+(STATE.actual[b.id]||0),0);
+  return {list:list, done:done, open:open, late:late, est:est, actual:actual};
+}
+function genReview(){
+  const s = reviewStats();
+  const preview =
+    '<div style="text-align:left">'+
+      '<div style="font-size:13px;color:var(--on-surface);margin-bottom:6px">日期 &nbsp;2026-11-11</div>'+
+      '<div style="font-size:13px;color:var(--on-surface);margin-bottom:6px">今日目标 &nbsp;完成 '+s.done.length+' / '+s.list.length+' 项</div>'+
+      '<div style="font-size:13px;color:var(--on-surface);margin-bottom:6px">任务清单 &nbsp;'+(s.done.map(b=>b.title).join("、")||"（无）")+'</div>'+
+      '<div style="font-size:13px;color:var(--on-surface);margin-bottom:6px">时间轴 &nbsp;预计 '+fmtEst(s.est)+' · 实际 '+(s.actual?fmtEst(s.actual):"未填")+'</div>'+
+      '<div style="font-size:13px;color:var(--on-surface);margin-bottom:10px">复盘区 &nbsp;（空）</div>'+
+      '<div style="font-size:12px;color:var(--on-surface-variant);line-height:1.7">按「每日计划」模板填充 —— 仍是<b>普通块</b>，不是独立实体。<br>实际耗时<b>在生成的笔记里手填</b>（v1 不做自动计时）。</div>'+
+    '</div>';
+  openDialog("生成复盘笔记", preview,
+    '<button class="btn text" onclick="closeDialog()">取消</button>'+
+    '<button class="btn full" onclick="closeDialog();doGenReview()">生成并继续编辑</button>');
+}
+function doGenReview(){
+  const s = reviewStats();
+  const id = "rv"+(BLOCKS.length+1)+"x";
+  BLOCKS.unshift({
+    id:id, type:"daily", title:"复盘 · 2026-11-11",
+    body:"今日目标：完成 "+s.done.length+" / "+s.list.length+" 项\n任务清单："+(s.done.map(b=>b.title).join("、")||"（无）")+
+         "\n时间轴：预计 "+fmtEst(s.est)+" · 实际 "+(s.actual?fmtEst(s.actual):"未填")+"\n复盘区：",
+    status:"inbox", tags:["复盘"], ts:"刚刚", src:"手写", att:0
+  });
+  go("#/block/"+id);
+  setTimeout(()=>snack("已生成复盘笔记草稿（模板填充）","撤销","delReview('"+id+"')"),120);
+}
+function delReview(id){
+  const i = BLOCKS.findIndex(b=>b.id===id);
+  if(i>=0) BLOCKS.splice(i,1);
+  go("#/today");
+}
+function setTodayTab(t){ STATE.todayTab = t; render(); }
+function todayQueueTab(){
+  const due = BLOCKS.filter(b=>b.due && b.status!=="done");
+  const review = BLOCKS.filter(b=>b.type==="note" && b.status==="done").slice(0,2);
+  const tidy = BLOCKS.filter(b=>b.status==="inbox");
+  const grp = (label, list)=> list.length ? sectionLabel(label, list.length)+list.map(b=>blockCard(b)).join("") : "";
+  return (due.length||review.length||tidy.length)
+    ? grp("到期",due)+grp("复习",review)+grp("待整理",tidy)
+    : emptyState("today","今天没有要做的事","捕获到的东西会自动出现在这里");
+}
+function todayPlanTab(){
+  const list = planItems();
+  const done = list.filter(b=>b.status==="done").length;
+  const est = list.filter(b=>b.status!=="done").reduce((s,b)=>s+(b.est||0),0);
+  const s = reviewStats();
+  if(!list.length){
+    return emptyState("today","今天还没安排","从「队列」页签添加，或在条目里把「计划日期」设成今天");
+  }
+  const stat = '<div class="pad" style="padding-top:6px;padding-bottom:12px;display:flex;gap:20px;font-size:13px;color:var(--on-surface-variant)">'+
+    '<span><b style="color:var(--on-surface);font-weight:500">'+list.length+'</b> 项</span>'+
+    '<span><b style="color:var(--on-surface);font-weight:500">'+done+'</b> 已完成</span>'+
+    '<span>预计 <b style="color:var(--on-surface);font-weight:500">'+fmtEst(est)+'</b></span>'+
+  '</div>';
+  const reviewCard = '<div class="card" style="margin-top:4px;background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
+      '<div style="font-size:14px;font-weight:500;margin-bottom:4px">今日完成 '+s.done.length+' / '+s.list.length+' · 延期 '+s.late.length+'</div>'+
+      '<div style="font-size:12.5px;line-height:1.6;margin-bottom:10px">预计 '+fmtEst(s.est)+' · 实际 '+(s.actual?fmtEst(s.actual):"未填")+
+        '（在生成的笔记里手填）</div>'+
+      '<button class="btn" style="width:100%" onclick="genReview()">'+svg("edit")+'生成复盘笔记</button>'+
+    '</div>';
+  return stat + list.map(planCard).join("") + reviewCard;
+}
+SCREENS.today = function(){
+  const tab = STATE.todayTab || "queue";
+  const seg = '<div class="seg">'+
+      '<span class="'+(tab==="queue"?"on":"")+'" onclick="setTodayTab(\'queue\')">队列</span>'+
+      '<span class="'+(tab==="plan"?"on":"")+'" onclick="setTodayTab(\'plan\')">计划</span>'+
+    '</div>';
+  return appbar("今日",{back:true,center:true})+
+    '<div class="body">'+seg+
+      (tab==="queue" ? todayQueueTab() : todayPlanTab())+
+    '</div>';
+};
+
+/* ============================================================
+   S04 · 视图页
+   ============================================================ */
+SCREENS.view = function(parts){
+  const vid = parts[1]||"week";
+  const sets = {
+    week:{n:"本周到期",f:b=>b.due&&b.due<="2026-11-22"},
+    overdue:{n:"已逾期",f:b=>b.due&&b.due<"2026-11-06"},
+    tags:{n:"标签组合",f:b=>(b.tags||[]).length>0},
+    type:{n:"按类型",f:b=>true}
+  };
+  const s = sets[vid]||sets.week;
+  const list = BLOCKS.filter(s.f);
+  return appbar(s.n,{back:true,center:true})+
+    '<div class="body">'+
+      '<div class="chiprow tight">'+
+        chip("收集箱",false,"go('#/view/inbox')")+chip("本周到期",vid==="week","go('#/view/week')")+
+        chip("已逾期",vid==="overdue","go('#/view/overdue')")+chip("标签组合",vid==="tags","go('#/view/tags')")+
+      '</div>'+
+      '<div style="font-size:12px;color:var(--on-surface-variant);padding:4px var(--space-lg) 8px">'+list.length+' 条 · 视图只是同一批块的另一种排布，不新增数据源</div>'+
+      (list.length?list.map(b=>blockCard(b)).join(""):emptyState("category","该视图暂无条目","换个视图或先记一条"))+
+    '</div>';
+};
+
+/* ============================================================
+   S05 · 条目详情
+   ============================================================ */
+function propRow(k,v,opt){
+  opt=opt||{};
+  const empty = (v===null||v===undefined||v==="");
+  return '<div class="prop'+(opt.ai?" ai":"")+(opt.row?" prop-row":"")+'" onclick="'+(opt.on||"void 0")+'">'+
+    '<span class="k">'+k+'</span>'+
+    '<span class="v'+(empty?" emptyv":"")+'">'+(empty?"未设置":v)+'</span>'+
+    (opt.ai?'<span style="display:flex;gap:10px;margin-left:auto">'+
+        '<span class="act" style="color:var(--primary);font-size:12.5px;font-weight:500;cursor:pointer" onclick="promoteAI(event)">转正</span>'+
+        '<span style="color:var(--outline);font-size:12.5px;cursor:pointer" onclick="ignoreAI(event)">忽略</span></span>':"")+
+    (opt.chev!==false?svg("chevron",'chev'):"")+'</div>';
+}
+function promoteAI(e){ e.stopPropagation(); snack("已转为你的标签","撤销","void 0"); }
+function ignoreAI(e){ e.stopPropagation(); snack("已忽略这条建议","撤销","void 0"); }
+SCREENS.block = function(parts){
+  const b = BLOCKS.find(x=>x.id===parts[1]);
+  if(!b) return appbar("条目",{back:true})+"<div class='body'>"+emptyState("error","条目不存在或已被删除","它可能在回收站里")+"</div>";
+  const t = TYPEMAP[b.type];
+  const st = [
+    '<span class="chip'+(b.status==="inbox"?" on":"")+'" onclick="setStatus(\''+b.id+'\',\'inbox\')">收集箱</span>',
+    '<span class="chip'+(b.status==="open"?" on":"")+'" onclick="setStatus(\''+b.id+'\',\'open\')">进行中</span>',
+    '<span class="chip'+(b.status==="done"?" on":"")+'" onclick="setStatus(\''+b.id+'\',\'done\')">完成</span>'
+  ].join("");
+  const aiRow = b.aiTags ? propRow("AI 建议", b.aiTags.map(x=>'<span class="tag ai">'+x+'</span>').join(" "), {ai:true}) : "";
+  const related = BLOCKS.filter(x=>x.id!==b.id).slice(0,3);
+  return appbar(t.label,{back:true,right:'<div class="ic sm" onclick="openBlockMenu(\''+b.id+'\')">'+svg("more")+'</div>'})+
+    '<div class="body">'+
+      '<div class="pad" style="padding-top:8px">'+
+        '<input class="titleinput" value="'+b.title+'" oninput="void 0"/>'+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'+
+          (b.tags||[]).map(x=>'<span class="tag">'+x+'</span>').join("")+
+          (b.due?'<span class="tag duedate">'+svg("calendar")+' '+b.due+'</span>':"")+
+        '</div>'+
+      '</div>'+
+      '<div class="divider"></div>'+
+      '<div class="pad">'+
+        propRow("状态", statusDot(b.status), {chev:false})+
+        propRow("标签", (b.tags||[]).length?b.tags.map(x=>'<span class="tag">'+x+'</span>').join(" "):"", {on:"openProp('"+b.type+"','tags','val',b.id)"})+
+        propRow("截止", b.due||"", {on:"openProp('"+b.type+"','due','val',b.id)"})+
+        (b.type==="todo"?propRow("次数", b.count||"1", {on:"openProp('"+b.type+"','count','val',b.id)"}):"")+
+        (b.type==="snippet"?propRow("语言", b.lang||"", {on:"openProp('"+b.type+"','lang','val',b.id)"}):"")+
+        (b.type==="idea"?propRow("来源", b.src||"", {on:"openProp('"+b.type+"','source','val',b.id)"}):"")+
+        aiRow+
+      '</div>'+
+      (b.body?'<div class="divider"></div><div class="pad" style="font-size:15px;line-height:1.7;color:var(--on-surface);white-space:pre-wrap">'+b.body+'</div>':"")+
+      (b.att?'<div class="pad" style="margin-top:12px"><div class="card" style="margin:0" onclick="go(\'#/attachment/'+b.id+'\')">'+
+        '<div style="display:flex;align-items:center;gap:10px">'+svg("image")+'<div style="flex:1">'+
+        '<div style="font-size:13.5px">screenshot-2026-11-05.png</div>'+
+        '<div style="font-size:12px;color:var(--on-surface-variant);margin-top:2px">已上传 · 1.2 MB</div></div>'+svg("chevron",'chev')+'</div></div></div>':"")+
+      '<div class="divider"></div>'+
+      sectionLabel("关联", related.length)+
+      related.map(r=>listRow("link",r.title,"", "", "go('#/block/"+r.id+"')")).join("")+
+      '<div class="pad" style="font-size:12px;color:var(--on-surface-variant);margin-top:12px">来源：'+b.src+" · "+b.ts+'</div>'+
+    '</div>'+
+    '<div class="bottombar">'+st+'</div>';
+};
+function setStatus(id,s){
+  const b = BLOCKS.find(x=>x.id===id); if(!b) return;
+  const old = b.status; b.status = s;
+  render();
+  const label = {inbox:"收集箱",open:"进行中",done:"完成"}[s];
+  setTimeout(()=>snack("已改为「"+label+"」","撤销","setStatus('"+id+"','"+old+"')"),80);
+}
+function openProp(type,key,mode,blockId){
+  const t = TYPEMAP[type]; const p = t.props.find(x=>x.key===key); if(!p) return;
+  /* mode = "def" → 改「属性定义」（写 type_def，SPEC-editor §3.4）
+     mode = "val" → 改「这一条的值」（写 Property，SPEC-editor §3.3） */
+  if(mode==="def"){
+    const body = '<div class="pad">'+
+        '<div class="searchfield" style="margin-bottom:12px"><span style="font-size:13px;width:56px;color:var(--on-surface-variant)">名称</span>'+
+          '<input value="'+p.label+'"/></div>'+
+        '<div class="searchfield" style="margin-bottom:12px"><span style="font-size:13px;width:56px;color:var(--on-surface-variant)">ui_hint</span>'+
+          '<input value="'+p.hint+'"/></div>'+
+        '<div class="searchfield" style="margin-bottom:12px"><span style="font-size:13px;width:56px;color:var(--on-surface-variant)">类型</span>'+
+          '<input value="'+p.type+'" disabled style="opacity:.5"/></div>'+
+        '<div class="searchfield" style="margin-bottom:12px"><span style="font-size:13px;width:56px;color:var(--on-surface-variant)">max_len</span>'+
+          '<input value="'+(p.type==="Text"?"8192":"—")+'"/></div>'+
+        (p.values?'<div style="font-size:13px;color:var(--on-surface-variant);margin:14px 0 8px">枚举值</div>'+
+          '<div style="display:flex;gap:8px;flex-wrap:wrap">'+p.values.map(v=>'<span class="chip">'+v+'</span>').join("")+
+          '<span class="chip" style="border-style:dashed">+ 添加</span></div>':"")+
+      '</div>'+
+      '<div class="pad" style="font-size:12px;color:var(--on-surface-variant);line-height:1.7;margin-top:6px">'+
+        '改属性定义写入 <code>type_def</code>，<b>自动同步、零发版</b>。<br>'+
+        '<b>value_type v1 不可改</b>（破坏性且无自动转换）→ 置灰。</div>';
+    openSheet("编辑属性定义", body, '<div class="pad" style="display:flex;gap:10px;padding-top:8px"><button class="btn text" onclick="closeSheet()">取消</button><button class="btn full" onclick="closeSheet();snack(\'属性定义已保存 · 零发版\')">保存</button></div>');
+    return;
+  }
+  const inputs = {
+    Text:'<div class="pad"><textarea class="textarea" placeholder="'+p.label+'">'+valueOf(type,key,blockId)+'</textarea></div>',
+    Num:'<div class="pad"><div class="searchfield" style="margin-bottom:12px">'+svg("numeric")+'<input value="'+valueOf(type,key,blockId)+'" inputmode="decimal"/></div>'+
+        '<div style="display:flex;gap:10px"><button class="btn tonal" onclick="void 0">−</button><button class="btn tonal" onclick="void 0">+</button></div></div>',
+    Bool:'<div class="pad"><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0">'+
+        '<span style="font-size:15px">开启</span>'+switchEl(true,"void 0")+'</div></div>',
+    Date:'<div class="pad"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">'+
+        chip("今天",false)+chip("明天",false)+chip("下周",false)+chip("清除",false)+'</div>'+
+        '<div class="searchfield">'+svg("calendar")+'<input value="'+valueOf(type,key,blockId)+'" placeholder="YYYY-MM-DD"/></div></div>',
+    Tags:'<div class="pad"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+
+        (valueOf(type,key,blockId)||[]).map(x=>'<span class="tag">'+x+'</span>').join("")+'</div>'+
+        '<div class="searchfield">'+svg("label")+'<input placeholder="输入标签，回车成词"/></div>'+
+        '<div style="font-size:12px;color:var(--on-surface-variant);margin-top:12px">历史标签（最近 20 个）</div>'+
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+
+        ["产品","设计","验证","踩坑","SQLite","安全"].map(x=>'<span class="chip">'+x+'</span>').join("")+'</div></div>',
+    Ref:'<div class="pad"><div class="searchfield">'+svg("search")+'<input placeholder="搜索本机条目…"/></div>'+
+        '<div style="margin-top:12px">'+BLOCKS.slice(0,3).map(b=>listRow("link",b.title,"","", "closeSheet()")).join("")+'</div></div>',
+    Enum:'<div class="pad"><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+        (p.values||[]).map(v=>'<span class="chip'+(v===valueOf(type,key,blockId)?" on":"")+'">'+({inbox:"收集箱",open:"进行中",done:"完成"}[v]||v)+'</span>').join("")+'</div>'+
+        '<div style="font-size:12px;color:var(--on-surface-variant);margin-top:12px">枚举只能选已声明的字面量，无「其他」</div></div>'
+  };
+  openSheet(p.label, inputs[p.type]||inputs.Text, '<div class="pad" style="display:flex;gap:10px;padding-top:8px"><button class="btn text" onclick="closeSheet()">取消</button><button class="btn full" onclick="closeSheet();snack(\'已保存\')">保存</button></div>');
+}
+function valueOf(type,key,blockId){
+  const b = blockId ? BLOCKS.find(x=>x.id===blockId) : BLOCKS.find(x=>x.type===type);
+  if(!b) return key==="tags"?[]:"";
+  if(key==="tags") return b.tags||[];
+  if(key==="due") return b.due||"";
+  if(key==="count") return b.count||"1";
+  return b[key]||"";
+}
+
+/* ============================================================
+   S06 · 画布视图
+   ============================================================ */
+SCREENS.canvas = function(){
+  const cards = [
+    {id:"b1",x:60,y:70,w:150,h:78},{id:"b2",x:250,y:130,w:150,h:78},{id:"b3",x:110,y:230,w:170,h:90},{id:"b12",x:300,y:300,w:150,h:78}
+  ];
+  const unplaced = BLOCKS.filter(b=>b.type==="todo").length - cards.length;
+  return appbar("画布 · 待办",{back:true,right:'<div class="ic sm" onclick="go(\'#/view/todo\')">'+svg("folder")+'</div>'})+
+    '<div class="body" style="padding:0;display:flex">'+
+      '<div class="canvas">'+
+        cards.map(c=>{ const b=BLOCKS.find(x=>x.id===c.id); return b?
+          '<div class="cc" style="left:'+c.x+'px;top:'+c.y+'px;width:'+c.w+'px" onclick="go(\'#/block/'+b.id+'\')">'+
+          '<div class="h">'+b.title.slice(0,16)+'</div>'+statusDot(b.status)+'</div>':""; }).join("")+
+        '<div class="zoombar"><div onclick="zoom(1)">'+svg("zoom_in")+'</div><div onclick="zoom(-1)">'+svg("zoom_out")+'</div></div>'+
+      '</div>'+
+    '</div>'+
+    '<div style="flex:0 0 auto;padding:10px var(--space-lg);border-top:1px solid var(--outline-variant);font-size:12.5px;color:var(--on-surface-variant);display:flex;align-items:center;gap:8px">'+
+      svg("info")+'<span>还有 '+Math.max(0,unplaced)+' 条未放上画布</span>'+
+      '<span style="margin-left:auto;cursor:pointer;color:var(--primary)" onclick="go(\'#/view/todo\')">列表视图 →</span></div>';
+};
+function zoom(d){ STATE.canvasZoom = Math.min(2,Math.max(0.5,STATE.canvasZoom+d*0.1)); snack("缩放 "+Math.round(STATE.canvasZoom*100)+"%"); }
+
+/* ============================================================
+   S07 · 捕获页（App 内）
+   ============================================================ */
+SCREENS.capture = function(){
+  const tooLong = false;
+  return '<div class="appbar"><div class="ic" onclick="go(\'#/home\')">'+svg("close")+'</div></div>'+
+    '<div class="body" style="display:flex;flex-direction:column;padding:var(--space-lg)">'+
+      '<textarea class="textarea" id="cap" style="flex:1;min-height:0;border:none;padding:0;font-size:19px;line-height:1.6" placeholder="此刻想到什么？"></textarea>'+
+      '<div style="font-size:12.5px;color:var(--on-surface-variant);margin-top:12px">记下来就行，之后再整理</div>'+
+      (tooLong?'<div style="color:var(--error);font-size:12.5px;margin-top:8px">内容太长（4200 字），请拆成多条</div>':"")+
+    '</div>'+
+    '<div class="bottombar" style="justify-content:flex-end;border-top:none">'+
+      '<button class="btn" disabled id="capbtn">保存</button></div>';
+};
+
+/* ============================================================
+   S08 · 附件预览
+   ============================================================ */
+SCREENS.attachment = function(){
+  return appbar("附件",{back:true,center:true,right:'<div class="ic sm" onclick="snack(\'已用其他应用打开\')">'+svg("open_new")+'</div>'})+
+    '<div class="body" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--space-lg)">'+
+      '<div style="width:100%;aspect-ratio:4/3;border-radius:var(--shape-md);background:linear-gradient(135deg,var(--sc-high) 0%,var(--surface-variant) 100%);display:flex;align-items:center;justify-content:center;color:var(--on-surface-variant)">'+svg("image")+'</div>'+
+      '<div style="margin-top:14px;font-size:15px">screenshot-2026-11-05.png</div>'+
+      '<div style="margin-top:4px;font-size:12.5px;color:var(--on-surface-variant)">1.2 MB · PNG · 已上传</div>'+
+      '<div style="display:flex;gap:10px;margin-top:18px"><button class="btn tonal" onclick="snack(\'已用其他应用打开\')">用其他应用打开</button>'+
+      '<button class="btn text" onclick="snack(\'已删除附件\')">删除</button></div>'+
+    '</div>';
+};
+
+/* ============================================================
+   S09 · 类型管理
+   ============================================================ */
+SCREENS.types = function(){
+  const rows = TYPES.map(t=>
+    listRow(t.icon==="check"?"check":t.icon==="code"?"code":t.icon==="star"?"star":"text",
+      t.label, t.props.length+" 个属性 · "+BLOCKS.filter(b=>b.type===t.id).length+" 条",
+      '<span class="tag">'+t.id+'</span>', "go('#/type/"+t.id+"')")).join("");
+  return appbar("类型管理",{back:true,center:true})+
+    '<div class="body">'+
+      '<div style="padding:0 var(--space-lg) 12px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.6">'+
+        '类型是<b>数据</b>，不是代码 —— 增删属性、换枚举值都自动同步，<b>不需发版</b>。</div>'+
+      rows+
+      '<div class="divider"></div>'+
+      sectionLabel("预置人群模板")+
+      '<div style="padding:0 var(--space-lg);font-size:13px;color:var(--on-surface-variant);line-height:1.7">'+
+        '创作者 · 学生 · 技术人 · 设计师 —— 四组 type_id 组合，同一张块表内共存。<br>数据结构免费，<b>渲染器要写代码</b>。</div>'+
+    '</div>'+
+    '<div class="fab mini" onclick="snack(\'新建类型：先选一个模板，或从空白开始\')">'+svg("add")+'</div>';
+};
+
+/* ============================================================
+   S10 · 类型编辑
+   ============================================================ */
+SCREENS.type = function(parts){
+  const t = TYPEMAP[parts[1]]||TYPES[0];
+  const rows = t.props.map(p=>{
+    const locked = p.type==="Text"&&p.key==="title" ? "" : "";
+    return '<div class="prop prop-row" onclick="openProp(\''+t.id+'\',\''+p.key+'\',\'def\')">'+
+      '<span class="k" style="width:auto;flex:1;color:var(--on-surface)">'+p.label+'</span>'+
+      '<span style="font-size:12px;color:var(--on-surface-variant);margin-left:auto">'+p.type+' · '+p.hint+'</span>'+
+      svg("chevron",'chev')+'</div>';
+  }).join("");
+  return appbar(t.label,{back:true,center:true,right:'<div class="ic sm" onclick="snack(\'已保存\')">'+svg("check")+'</div>'})+
+    '<div class="body">'+
+      '<div class="pad" style="padding-top:14px">'+
+        kv("类型 ID",'<code style="font-size:12px">'+t.id+'</code>')+
+        kv("条目数", String(BLOCKS.filter(b=>b.type===t.id).length))+
+        kv("排序", "最近更新")+
+      '</div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("属性", t.props.length)+
+      rows+
+      '<div class="pad" style="padding-top:12px"><button class="btn outline full" onclick="snack(\'新增属性：选 ValueType → 自动决定输入器\')">'+svg("add")+'添加属性</button></div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("危险操作")+
+      '<div class="pad">'+
+        '<div class="kv"><span class="k">删除属性</span><span class="v">写属性级墓碑，可撤销</span></div>'+
+        '<div class="kv"><span class="k">改 value_type</span><span class="v" style="color:var(--outline)">v1 不允许（破坏性且无自动转换）</span></div>'+
+        '<button class="btn full" style="margin-top:14px;background:var(--error-container);color:var(--on-error-container)" onclick="delPropDialog()">删除属性</button>'+
+      '</div>'+
+    '</div>';
+};
+
+function delPropDialog(){
+  openDialog("删除属性「正文」？",
+    "已删除的条目仍保留属性值，回收站可见。<br><br>此操作写入<b>属性级墓碑</b>，可撤销。",
+    '<button class="btn text" onclick="closeDialog()">取消</button>'+
+    '<button class="btn text" style="color:var(--error)" onclick="closeDialog();snack(\'已删除属性 · 撤销\')">删除</button>');
+}
+
+/* ============================================================
+   S11 · 属性编辑（底部弹层）
+   ============================================================ */
+let POST = null;
+SCREENS.prop = function(parts){
+  /* S11 是「属性定义编辑」：底屏 = 类型编辑（S10），上层 = 属性编辑弹层 */
+  POST = function(){ openProp(parts[1],parts[2],"def"); };
+  return SCREENS.type(["type",parts[1]]);
+};
+
+/* ============================================================
+   S12 · 回收站
+   ============================================================ */
+SCREENS.trash = function(){
+  const rows = TRASH.map(b=>{
+    const faded = b.left==="已淡出";
+    return '<div class="card" style="'+(faded?"opacity:.45":"")+'">'+
+      '<div class="hd">'+b.title+'</div>'+
+      '<div class="meta"><span class="tag">'+TYPEMAP[b.type].label+'</span>'+
+      '<span class="tag'+(faded?"":" duedate")+'">'+b.left+'</span>'+
+      '<span style="margin-left:auto;display:flex;gap:12px">'+
+        (faded?"":'<span style="color:var(--primary);font-size:12.5px;font-weight:500;cursor:pointer" onclick="restore(\''+b.id+'\')">恢复</span>')+
+        '<span style="color:var(--outline);font-size:12.5px;cursor:pointer" onclick="snack(\'超期后只能淡出，不能物理删除\')">删除</span>'+
+      '</span></div></div>';
+  }).join("");
+  return appbar("回收站",{back:true,center:true})+
+    '<div class="body">'+
+      '<div style="padding:0 var(--space-lg) 12px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.6">'+
+        '回收站是墓碑的<b>可见视图</b>，可见期 3 天。超期只淡出，<b>数据永不物理删除</b>。</div>'+
+      (TRASH.length?rows:emptyState("restore","回收站是空的","删除的条目会先到这里"))+
+    '</div>';
+};
+function restore(id){
+  const i = TRASH.findIndex(b=>b.id===id); if(i<0) return;
+  BLOCKS.unshift(TRASH.splice(i,1)[0]);
+  go("#/trash"); setTimeout(()=>snack("已恢复，属性值完整回来"),80);
+}
+
+/* ============================================================
+   S13 · 设置主页
+   ============================================================ */
+SCREENS.settings = function(){
+  const rows = [
+    ["send","捕获入口","已启用 4 / 6","#/settings/capture"],
+    ["bell","唤醒与提醒","本地唤醒开 · 云端唤醒关","#/settings/wakeup"],
+    ["palette","外观与动效","跟随系统","#/settings/appearance"],
+    ["lock","隐私与明文窗口","A 档关 · B 档关","#/settings/privacy"],
+    ["download","导出","Markdown / JSON","#/settings/export"],
+    ["sync","同步与加密","阶段 C 启用","#/settings/sync"],
+    ["info","关于与更新","v0.2.0 (2)","#/settings/about"]
+  ].map(r=>listRow(r[0],r[1],r[2],"", "go('"+r[3]+"')")).join("");
+  return appbar("设置",{back:true,center:true})+
+    '<div class="body">'+rows+
+      '<div class="divider"></div>'+
+      sectionLabel("数据")+
+      listRow("restore","回收站",TRASH.length+" 条待清理","", "go('#/trash')")+
+      '<div class="pad" style="margin-top:20px;font-size:12px;color:var(--on-surface-variant);line-height:1.7">'+
+        'Z-Note 不注册账号、不上传明文。<br>全部统计在本地完成，只记计数与元数据，<b>不记正文</b>。</div>'+
+    '</div>';
+};
+
+/* ============================================================
+   S14 · 捕获入口设置
+   ============================================================ */
+SCREENS["settings/capture"] = function(){
+  const rows = [
+    ["分享菜单","系统标准入口 · 已就绪",true,"", "snack('无需额外设置')"],
+    ["快捷磁贴","已添加到通知栏",true,"", "snack('长按通知栏磁贴区可重新排序')"],
+    ["桌面快捷方式","已创建",true,"", "snack('长按桌面图标可拖到任意位置')"],
+    ["桌面小部件","未添加",false,"未添加", "go('#/settings/capture');snack('长按桌面空白处 → 小组件 → 找到 Z-Note')"],
+    ["通知胶囊","未授予通知权限",false,"未授予", "go('#/settings/capture');snack('去系统设置允许通知')"],
+    ["输入法工具栏","未启用",false,"未启用", "go('#/settings/capture');snack('Gboard 设置 → 工具栏 → 添加 Z-Note')"]
+  ].map(r=>{
+    const fixed = r[2];
+    return '<div class="listrow" style="align-items:flex-start" onclick="'+r[4]+'">'+
+      '<div class="txt"><div class="t1">'+r[0]+'</div><div class="t2">'+r[1]+'</div>'+
+      (r[3]?'<div style="margin-top:6px"><span class="tag duedate">'+r[3]+' · 点此修复</span></div>':"")+
+      '</div>'+switchEl(fixed,"void 0")+'</div>';
+  }).join("");
+  return appbar("捕获入口",{back:true,center:true})+
+    '<div class="body">'+
+      '<div style="padding:0 var(--space-lg) 12px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.6">'+
+        '不可用的入口<b>不隐藏</b> —— 全部列出并给一键修复。</div>'+rows+
+      '<div class="divider"></div>'+
+      sectionLabel("捕获路径")+
+      '<div class="pad" style="font-size:13px;color:var(--on-surface-variant);line-height:1.8">'+
+        'App 内捕获 = <b>2 次交互</b>（打开 + 保存）<br>Share target 分享进来 = <b>1 次</b>（自动落盘）<br><br>捕获时<b>零决策</b>：不选类型、不选标签、不看列表。</div>'+
+    '</div>';
+};
+
+/* ============================================================
+   S15 · 唤醒与提醒
+   ============================================================ */
+SCREENS["settings/wakeup"] = function(){
+  const s = STATE.settings;
+  return appbar("唤醒与提醒",{back:true,center:true})+
+    '<div class="body">'+
+      sectionLabel("唤醒层")+
+      '<div class="listrow" style="align-items:center">'+
+        '<div class="txt"><div class="t1">本地唤醒</div><div class="t2">到期 / 复习 / 回顾 / 待整理 —— 全部在本机算</div></div>'+
+        switchEl(s.wakeLocal,"toggleWake('wakeLocal')")+'</div>'+
+      '<div class="listrow" style="align-items:center">'+
+        '<div class="txt"><div class="t1">云端唤醒</div><div class="t2">需要联网与计算，<b>默认关</b></div></div>'+
+        switchEl(s.wakeCloud,"toggleWake('wakeCloud')")+'</div>'+
+      '<div style="padding:0 var(--space-lg) 8px;font-size:12px;color:var(--on-surface-variant);line-height:1.6">'+
+        '按隐私成本分档：本地唤醒默认开，云端唤醒默认关。两档可独立关闭。</div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("过期提醒策略")+
+      '<div class="pad">'+
+        '<div class="kv" style="cursor:pointer" onclick="snack(\'已选：汇总补发\')"><span class="k">● 汇总补发（推荐）</span><span class="v">「有 3 项已到期」</span></div>'+
+        '<div class="kv"><span class="k">○ 逐条补发</span><span class="v" style="color:var(--outline)">会训练用户关通知</span></div>'+
+        '<div class="kv"><span class="k">○ 直接丢弃</span><span class="v" style="color:var(--outline)">用户永久错过承诺</span></div>'+
+      '</div>'+
+      '<div class="pad" style="font-size:12.5px;color:var(--on-surface-variant);line-height:1.7">'+
+        '过期 &gt; 7 天 → 折叠进「逾期」视图，不再主动通知。<br>循环任务错过 → <b>不补做</b>，只推进到下个周期。</div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("系统权限")+
+      '<div class="listrow" onclick="snack(\'去系统设置 → 应用 → 闹钟和提醒\')">'+
+        '<div class="txt"><div class="t1">精确闹钟</div><div class="t2">未授予 · 到期提醒无法准时触发</div></div>'+svg("chevron",'chev')+'</div>'+
+    '</div>';
+};
+function toggleWake(k){ STATE.settings[k] = !STATE.settings[k]; render(); }
+
+/* ============================================================
+   S16 · 外观与动效
+   ============================================================ */
+SCREENS["settings/appearance"] = function(){
+  const s = STATE.settings;
+  return appbar("外观与动效",{back:true,center:true})+
+    '<div class="body">'+
+      sectionLabel("主题")+
+      '<div class="listrow" onclick="setTheme(\'light\')">'+
+        '<div class="txt"><div class="t1">浅色</div><div class="t2">Material You 动态取色</div></div>'+
+        (document.documentElement.dataset.theme==="light"?'<span style="color:var(--primary)">'+svg("check")+'</span>':"")+'</div>'+
+      '<div class="listrow" onclick="setTheme(\'dark\')">'+
+        '<div class="txt"><div class="t1">深色</div><div class="t2">Material You 动态取色</div></div>'+
+        (document.documentElement.dataset.theme==="dark"?'<span style="color:var(--primary)">'+svg("check")+'</span>':"")+'</div>'+
+      '<div style="padding:0 var(--space-lg) 10px;font-size:12px;color:var(--on-surface-variant);line-height:1.6">'+
+        '颜色全部由系统按壁纸生成，<b>不做 fallback 配色</b>（minSdk 31 全部设备支持）。<br>'+
+        '唯一固定的是「完成」色 —— 语义不能随壁纸变。</div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("动效")+
+      '<div class="listrow" style="align-items:center">'+
+        '<div class="txt"><div class="t1">减弱动效</div><div class="t2">转场降为交叉淡入 ≤50ms；拖动对位触觉<b>保留</b></div></div>'+
+        switchEl(s.reduced,"toggleReduced()")+'</div>'+
+      '<div style="padding:0 var(--space-lg) 8px;font-size:12px;color:var(--on-surface-variant);line-height:1.6">'+
+        '与系统「移除动画」取「<b>任一为关闭即减弱</b>」。<br>部分 ROM 不暴露系统动画选项，所以应用内也要有开关。</div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("动效 token（SPEC-ui §3.2）")+
+      '<div class="pad">'+
+        kv("极短", "100ms · 状态点变色")+kv("短", "150ms · chip 选中 / Snackbar")+
+        kv("中", "250ms · 展开折叠 / 底部弹层")+kv("标准", "300ms · 屏幕转场")+kv("长", "400ms · 容器转场")+
+      '</div>'+
+    '</div>';
+};
+function toggleReduced(){
+  STATE.settings.reduced = !STATE.settings.reduced;
+  document.documentElement.dataset.motion = STATE.settings.reduced ? "reduced" : "full";
+  document.getElementById("t-motion").classList.toggle("on", STATE.settings.reduced);
+  render();
+}
+
+/* ============================================================
+   S17 · 隐私与明文窗口
+   ============================================================ */
+SCREENS["settings/privacy"] = function(){
+  const s = STATE.settings;
+  return appbar("隐私与明文窗口",{back:true,center:true})+
+    '<div class="body">'+
+      sectionLabel("明文出设备 · 两档")+
+      '<div class="listrow" style="align-items:flex-start">'+
+        '<div class="txt"><div class="t1">A 档 · 后台自动</div>'+
+        '<div class="t2">自动分类时<b>恒为单条</b>「待分类文本」出设备。默认<b>关闭</b>。</div>'+
+        '<div style="margin-top:6px"><span class="tag">发什么：1 条文本</span> <span class="tag">何时：打开 App 后台</span></div>'+
+        '</div>'+switchEl(s.aiA,"toggleAi('aiA')")+'</div>'+
+      '<div class="listrow" style="align-items:flex-start">'+
+        '<div class="txt"><div class="t1">B 档 · 用户主动批量</div>'+
+        '<div class="t2">当场勾选 ≤10 条、正文合计 ≤32KB、<b>逐次确认</b>、<b>不记忆授权</b>。</div>'+
+        '<div style="margin-top:6px"><span class="tag">发什么：≤10 条</span> <span class="tag">何时：每次确认</span></div>'+
+        '</div>'+switchEl(s.aiB,"toggleAi('aiB')")+'</div>'+
+      '<div style="padding:0 var(--space-lg) 8px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.7">'+
+        '两档<b>都可一键关闭</b>。敏感类型<b>不参与 B 档</b>。<br>这是明文出设备的<b>全部</b>窗口 —— 没有第三个。</div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("敏感类型")+
+      '<div class="listrow" onclick="snack(\'标记后：不进 FTS 索引 / 不落明文缓存 / 打开需设备认证\')">'+
+        '<div class="txt"><div class="t1">敏感数据模式</div><div class="t2">按<b>类型</b>标记，缩小暴露面</div></div>'+
+        '<span class="tag">0 个类型</span>'+svg("chevron",'chev')+'</div>'+
+      '<div style="padding:0 var(--space-lg) 8px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.7;background:var(--sc);margin:12px var(--space-lg);border-radius:var(--shape-md);padding:12px">'+
+        '<b style="color:var(--on-surface)">它不能做什么</b><br>'+
+        '设备物理失窃后<b>无法远程擦除</b> —— 多端共享全量数据，每台设备都有全库解密能力。<br>'+
+        '所以 UI 里<b>不得承诺「已彻底删除」</b>。</div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("诊断数据")+
+      '<div class="listrow" onclick="snack(\'已导出 CSV（只含计数与元数据）\')">'+
+        '<div class="txt"><div class="t1">导出诊断数据</div><div class="t2">只含条数 / 时间戳 / 类型 / 是否被修改，<b>不含正文</b></div></div>'+
+        svg("chevron",'chev')+'</div>'+
+    '</div>';
+};
+function toggleAi(k){ STATE.settings[k] = !STATE.settings[k]; render(); }
+
+/* ============================================================
+   S18 · 导出
+   ============================================================ */
+SCREENS["settings/export"] = function(){
+  return appbar("导出",{back:true,center:true})+
+    '<div class="body">'+
+      sectionLabel("格式")+
+      '<div class="pad"><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+        chip("Markdown",true)+chip("JSON",false)+chip("CSV",false)+
+      '</div></div>'+
+      sectionLabel("范围")+
+      '<div class="pad"><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+        chip("全部",true)+chip("按类型",false)+chip("按日期段",false)+chip("仅当前视图",false)+
+      '</div></div>'+
+      '<div class="pad" style="font-size:12.5px;color:var(--on-surface-variant);line-height:1.7;margin-top:8px">'+
+        '导出范围将包含 <b>'+BLOCKS.length+' 条</b>条目 · 含 '+
+        BLOCKS.filter(b=>b.att).length+' 个附件引用。</div>'+
+      '<div class="divider"></div>'+
+      '<div class="pad"><button class="btn full" onclick="snack(\'已生成 znote-export-20261106.md\')">'+svg("download")+'导出 Markdown</button></div>'+
+      '<div class="pad" style="margin-top:14px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.7">'+
+        '导出是<b>单向</b>的（v1 不做导入回填）。<br>不设门槛 —— 随时可拿走全部数据（P7）。</div>'+
+    '</div>';
+};
+
+/* ============================================================
+   S19 · 同步与加密（阶段 C 占位）
+   ============================================================ */
+SCREENS["settings/sync"] = function(){
+  return appbar("同步与加密",{back:true,center:true})+
+    '<div class="body">'+
+      '<div class="card" style="background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
+        '<div style="font-size:16px;font-weight:500;margin-bottom:6px">阶段 C 启用</div>'+
+        '<div style="font-size:13px;line-height:1.6">中继地址与凭据 · 同步状态与失败可见性 · 设备列表与吊销 · 密钥与恢复码管理</div>'+
+      '</div>'+
+      sectionLabel("现状")+
+      '<div class="pad">'+
+        kv("中继","未配置")+kv("同步","未启用")+kv("加密","本地库未启用 SQLCipher")+kv("设备","1 台")+
+      '</div>'+
+      '<div style="padding:0 var(--space-lg) 8px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.7">'+
+        '信任根 = <b>Android 签名验证</b>，独立于中继 —— 中继被完全控制也换不掉 APK，最多只能<b>阻止更新</b>。<br>降级由客户端自防：本地记录已装过的最高 versionCode。</div>'+
+    '</div>';
+};
+
+/* ============================================================
+   S20 · 关于与更新
+   ============================================================ */
+SCREENS["settings/about"] = function(){
+  return appbar("关于与更新",{back:true,center:true})+
+    '<div class="body">'+
+      '<div class="pad" style="text-align:center;padding-top:24px;padding-bottom:18px">'+
+        '<div style="font-size:22px;font-weight:500">Z-Note</div>'+
+        '<div style="font-size:13px;color:var(--on-surface-variant);margin-top:4px">v0.2.0 (versionCode 2)</div>'+
+      '</div>'+
+      '<div class="divider"></div>'+
+      '<div class="pad">'+
+        kv("信任根", "Android 签名验证")+
+        kv("APK sha256", "3f9a…c21d")+
+        kv("签名证书指纹", "c4621987…9e4b")+
+        kv("加密", "ChaCha20-Poly1305 · HKDF-SHA256")+
+        kv("中继", "未配置")+
+      '</div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("更新")+
+      '<div class="listrow" onclick="go(\'#/update\')">'+
+        '<div class="txt"><div class="t1">检查更新</div><div class="t2">只在设置页手动触发（启动路径禁网）</div></div>'+
+        svg("chevron",'chev')+'</div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("数据")+
+      '<div class="listrow" onclick="go(\'#/settings/export\')">'+
+        '<div class="txt"><div class="t1">导出全部数据</div><div class="t2">Markdown / JSON</div></div>'+svg("chevron",'chev')+'</div>'+
+      '<div class="pad" style="margin-top:22px;font-size:12px;color:var(--on-surface-variant);line-height:1.8">'+
+        '个人自用工具 · 不上架 · 无账号 · 无埋点<br>第三方开源许可：SQLite · SQLCipher · Rust crates</div>'+
+    '</div>';
+};
+
+/* ============================================================
+   S21 · 更新流程
+   ============================================================ */
+SCREENS.update = function(){
+  const st = STATE.updateStep;
+  const body = [
+    '<div class="empty">'+svg("refresh")+'<div class="t">正在检查更新…</div></div>',
+    '<div class="pad"><div style="font-size:20px;font-weight:500;margin-bottom:14px">发现新版本</div>'+
+      kv("版本","0.3.0 (versionCode 3)")+kv("大小","2.4 MB")+
+      kv("sha256","a1b2c3…9f")+kv("签名指纹","c4621987…9e4b")+
+      '<div style="font-size:12px;color:var(--on-surface-variant);margin-top:12px;line-height:1.7">'+
+      '校验双保险：APK <b>sha256</b> + <b>签名证书指纹</b>（动态读已装版本，不硬编码）。<br>'+
+      '<b>降级防护</b>：本地记录已装过的最高 versionCode，不信服务端。</div>'+
+      '<button class="btn full" style="margin-top:16px" onclick="setUpdateStep(3)">下载</button></div>',
+    '<div class="empty">'+svg("cloud")+'<div class="t">已是最新版本</div><div class="d">v0.2.0 已是最新</div></div>',
+    '<div class="pad"><div style="font-size:16px;font-weight:500;margin-bottom:12px">正在下载</div>'+
+      '<div class="progress"><i style="width:64%"></i></div>'+
+      '<div style="font-size:12.5px;color:var(--on-surface-variant);margin-top:8px">1.5 MB / 2.4 MB</div></div>',
+    '<div class="pad"><div style="font-size:16px;font-weight:500;margin-bottom:12px">正在校验</div>'+
+      '<div style="font-size:13px;color:var(--on-surface-variant);line-height:1.8">校验 sha256…<br>校验签名证书指纹…</div></div>',
+    '<div class="pad"><div style="color:var(--error);font-size:16px;font-weight:500;margin-bottom:10px">校验失败</div>'+
+      '<div style="font-size:13px;color:var(--on-surface-variant);line-height:1.7">'+
+      '签名证书指纹与已安装版本<b>不匹配</b>。<br>APK 未被安装 —— 当前版本不受影响。<br><br>'+
+      '<b>这说明下载到的包不是本项目签发的。</b>请检查网络，或重新下载。</div>'+
+      '<button class="btn full" style="margin-top:16px" onclick="setUpdateStep(0)">重新检查</button></div>',
+    '<div class="pad"><div style="font-size:16px;font-weight:500;margin-bottom:12px">正在安装</div>'+
+      '<div class="progress"><i style="width:90%"></i></div></div>',
+    '<div class="pad"><div style="color:var(--error);font-size:16px;font-weight:500;margin-bottom:10px">安装失败</div>'+
+      '<div style="font-size:13px;color:var(--on-surface-variant);line-height:1.7">'+
+      '系统安装器返回错误（INSTALL_FAILED_UPDATE_INCOMPATIBLE）。<br>常见原因：已安装版本的签名与本次不一致。</div>'+
+      '<button class="btn full" style="margin-top:16px" onclick="setUpdateStep(0)">重试</button></div>'
+  ][st];
+  const actions = st===1?'<div class="pad"><button class="btn text" onclick="setUpdateStep(0)">稍后</button></div>':"";
+  return appbar("应用内更新",{back:true,center:true})+
+    '<div class="body">'+body+'</div>'+actions;
+};
+function setUpdateStep(n){ STATE.updateStep=n; render(); }
+
+/* ============================================================
+   S22 · 首次设置向导
+   ============================================================ */
+const WORDS="olive\nbrave\ncopper\ndrift\nember\nfable\nglint\nharbor\nivory\njuniper\nkestrel\nlantern".split("\n");
+SCREENS.onboarding = function(){
+  const i = STATE.onboarding;
+  const steps = [
+    {t:"欢迎", c:'<div class="empty" style="padding-top:40px">'+svg("inbox")+
+      '<div class="t">Z-Note</div><div class="d">一个自用的捕获工作台。<br>先记下来，之后再整理。</div></div>'+
+      '<div class="pad" style="font-size:13px;color:var(--on-surface-variant);line-height:1.8;margin-top:8px">'+
+      '· 手机上一键捕获，不选类型、不选标签<br>· 全文检索，三个月前的东西也找得到<br>· 不注册账号、不上传明文</div>', next:"开始"},
+    {t:"恢复码", c:'<div class="pad" style="font-size:13.5px;line-height:1.8">'+
+      '这是<b>唯一的后门</b>。换手机时没有它，数据就找不回来了。<br><br>'+
+      '<b>抄下来，存到密码管理器或打印出来。</b></div>'+
+      '<div class="pad" style="margin-top:14px"><div class="recovery">'+WORDS.map((w,i)=>'<span>'+(i+1)+'. '+w+'</span>').join("")+'</div></div>'+
+      '<div class="pad" style="margin-top:16px"><div class="listrow" onclick="toggleRecovery()" style="padding-left:0;padding-right:0">'+
+      '<div class="txt"><div class="t1" style="font-size:14px">我已抄录并妥善保存</div></div>'+switchEl(STATE.recoveryOk,"void 0")+'</div></div>',
+      next:"下一步", gate:!STATE.recoveryOk},
+    {t:"默认类型", c:'<div class="pad" style="font-size:13.5px;line-height:1.8">'+
+      '新捕获的内容先放进哪个类型？<br><b>可以跳过</b> —— 之后随时能改，类型是数据不是代码。</div>'+
+      '<div class="pad" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">'+
+      TYPES.map(t=>chip(t.label, t.id==="todo")).join("")+'</div>', next:"下一步", skip:"跳过"},
+    {t:"中继", c:'<div class="pad" style="font-size:13.5px;line-height:1.8">'+
+      '同步需要一个自建中继地址。<br><b>可以稍后设置</b> —— 不配也能用，只是不跨设备同步。</div>'+
+      '<div class="pad" style="margin-top:16px"><div class="searchfield">'+svg("cloud")+'<input placeholder="https://relay.example.workers.dev"/></div></div>', next:"下一步", skip:"稍后设置"},
+    {t:"明文出设备", c:'<div class="pad" style="font-size:13.5px;line-height:1.8">'+
+      '只有两处明文可能离开这台设备，<b>都可一键关闭</b>：</div>'+
+      '<div class="pad" style="margin-top:14px">'+
+      kv("A 档 · 后台自动","恒为单条「待分类文本」")+kv("B 档 · 用户主动","当场勾选 ≤10 条 + 逐次确认")+
+      '</div><div class="pad" style="margin-top:14px;font-size:13px;color:var(--on-surface-variant);line-height:1.8">'+
+      '敏感类型<b>不参与 B 档</b>。默认两档都<b>关闭</b>。</div>', next:"完成"}
+  ][i];
+  return '<div class="appbar"><div class="ic" onclick="'+ (i===0?"go('#/home')":"obStep(-1)")+'">'+svg("back")+'</div>'+
+      '<div class="title center">'+steps.t+'</div></div>'+
+    '<div class="body">'+steps.c+'</div>'+
+    '<div class="bottombar" style="justify-content:flex-end">'+
+      (steps.skip?'<button class="btn text" onclick="obStep(1)">'+steps.skip+'</button>':"")+
+      '<button class="btn"'+(steps.gate?' disabled':'')+' onclick="obStep(1)">'+steps.next+'</button></div>';
+};
+function toggleRecovery(){ STATE.recoveryOk = !STATE.recoveryOk; render(); }
+function obStep(d){
+  const i = STATE.onboarding + d;
+  if(i<0) return;
+  if(i>4){ go("#/home"); snack("设置完成 · 恢复码请妥善保存"); return; }
+  STATE.onboarding = i; render();
+}
+
+/* ============================================================
+   S23 · 换机向导（阶段 C）
+   ============================================================ */
+SCREENS.transfer = function(){
+  return appbar("换机",{back:true,center:true})+
+    '<div class="body">'+
+      '<div class="card" style="background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
+        '<div style="font-size:15px;font-weight:500;margin-bottom:6px">阶段 C 启用</div>'+
+        '<div style="font-size:13px;line-height:1.6">扫码 + X25519 一次性密钥交换 + <b>人工核对校验短语</b></div></div>'+
+      sectionLabel("流程")+
+      '<div class="pad">'+
+        '<div class="kv"><span class="k">1 · 旧设备生成一次性密钥</span><span class="v">二维码</span></div>'+
+        '<div class="kv"><span class="k">2 · 新设备扫码</span><span class="v">加密 seed</span></div>'+
+        '<div class="kv"><span class="k">3 · <b>核对校验短语</b></span><span class="v" style="color:var(--primary)">人工比对</span></div>'+
+        '<div class="kv"><span class="k">4 · 传输历史 oplog</span><span class="v">旧设备直传</span></div>'+
+        '<div class="kv"><span class="k">5 · 设备担保注册</span><span class="v">Ed25519</span></div>'+
+      '</div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("降级路径")+
+      '<div class="pad" style="font-size:13px;color:var(--on-surface-variant);line-height:1.8">'+
+        '<b>旧设备不可用时</b>：当前状态仍然正确，但<b>冲突历史丢失</b>。<br>不突破 E2EE 边界 —— 换机走旧设备直传，不经中继。</div>'+
+    '</div>';
+};
+
+/* ============================================================
+   S24 · 冲突旧值（阶段 C）
+   ============================================================ */
+SCREENS.conflict = function(parts){
+  const b = BLOCKS.find(x=>x.id===parts[1])||BLOCKS[0];
+  return appbar("修改历史",{back:true,center:true})+
+    '<div class="body">'+
+      '<div style="padding:0 var(--space-lg) 12px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.6">'+
+        '此条在 <b>2026-11-02 21:14</b> 被另一台设备修改过。以下是属性粒度的旧值。</div>'+
+      sectionLabel("标题")+
+      '<div class="pad">'+
+        '<div class="kv"><span class="k">旧值</span><span class="v" style="color:var(--on-surface-variant)">'+(b.title+"（旧）")+'</span></div>'+
+        '<div class="kv"><span class="k">当前</span><span class="v">'+b.title+'</span></div>'+
+      '</div>'+
+      sectionLabel("状态")+
+      '<div class="pad">'+
+        '<div class="kv"><span class="k">旧值</span><span class="v">收集箱</span></div>'+
+        '<div class="kv"><span class="k">当前</span><span class="v">'+statusDot(b.status)+'</span></div>'+
+        '<button class="btn outline full" style="margin-top:12px" onclick="snack(\'已采用旧值\')">采用旧值</button>'+
+      '</div>'+
+      '<div class="pad" style="font-size:12px;color:var(--on-surface-variant);line-height:1.7;margin-top:12px">'+
+        '只读。「采用旧值」= 写一次显式块级写。<br>并排对比 + 手动搬内容（T2）<b>推迟</b> —— 复杂度不对应发生率。</div>'+
+    '</div>';
+};
+
+/* ============================================================
+   S25 · 错误页
+   ============================================================ */
+SCREENS.error = function(){
+  return '<div class="appbar"><div class="title center">启动失败</div></div>'+
+    '<div class="body" style="padding:var(--space-lg)">'+
+      '<div class="empty" style="padding-top:32px">'+svg("error_outline")+
+        '<div class="t">数据库初始化失败</div>'+
+        '<div class="d">已停止启动，避免数据损坏。<br>下面的信息截图发给开发者即可定位。</div></div>'+
+      '<div class="pad" style="margin-top:16px;font-size:12.5px;line-height:1.9;font-family:ui-monospace,Consolas,monospace;background:var(--sc);border-radius:var(--shape-md);padding:14px;color:var(--on-surface-variant)">'+
+        'SQLite 版本 &nbsp;3.32a<br>'+
+        'trigram &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--error)">不可用</span><br>'+
+        '降级路径 &nbsp;<span style="color:var(--status-done)">已启用（LIKE）</span><br>'+
+        '<span style="color:var(--outline)">── stack ──</span><br>'+
+        'SQLiteException: fts5:<br>&nbsp;&nbsp;no such tokenizer: trigram<br>'+
+        '&nbsp;&nbsp;&nbsp;&nbsp;at ZNoteDb.onCreate<br>'+
+        '&nbsp;&nbsp;&nbsp;&nbsp;at ZNoteDb.onCreate</div>'+
+      '<div style="display:flex;gap:10px;margin-top:18px">'+
+        '<button class="btn tonal" style="flex:1" onclick="go(\'#/home\')">忽略并继续</button>'+
+        '<button class="btn" style="flex:1" onclick="snack(\'已复制诊断信息\')">复制诊断信息</button></div>'+
+      '<div style="font-size:12px;color:var(--on-surface-variant);margin-top:14px;line-height:1.7">'+
+        'Android 12 / 13 的系统 SQLite 是 <b>3.32a</b>，<b>没有 trigram</b>；Android 14（API 33）起才是 3.39.2。</div>'+
+    '</div>';
+};
+
+/* ============================================================
+   S26 · 存储管理
+   ============================================================ */
+SCREENS["settings/storage"] = function(){
+  const items = [
+    {k:"正文",   v:Math.round(BLOCKS.length*2.1), c:false},
+    {k:"图片",   v:1200,  c:true},
+    {k:"音频",   v:0,     c:true},
+    {k:"视频",   v:0,     c:true},
+    {k:"附件",   v:BLOCKS.filter(b=>b.att).length*1200, c:true},
+    {k:"数据库", v:1840,  c:false},
+    {k:"oplog",  v:420,   c:false}
+  ];
+  const total = items.reduce((s,x)=>s+x.v,0);
+  const cache = items.filter(x=>x.c).reduce((s,x)=>s+x.v,0);
+  const kb = v => v>=1024 ? (v/1024).toFixed(1)+" MB" : v+" KB";
+  const bar = items.map(x=>{
+    const pct = total ? Math.round(x.v/total*100) : 0;
+    return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:9px">'+
+      '<span style="flex:0 0 56px;font-size:13px;color:var(--on-surface)">'+x.k+'</span>'+
+      '<span style="flex:1;height:8px;border-radius:4px;background:var(--surface-variant);overflow:hidden">'+
+        '<span style="display:block;height:100%;width:'+pct+'%;background:'+(x.c?"var(--primary)":"var(--outline)")+'"></span></span>'+
+      '<span style="flex:0 0 68px;text-align:right;font-size:12px;color:var(--on-surface-variant)">'+kb(x.v)+'</span>'+
+    '</div>';
+  }).join("");
+  return appbar("存储管理",{back:true,center:true})+
+    '<div class="body">'+
+      '<div class="pad" style="padding-top:10px">'+
+        '<div style="font-size:26px;font-weight:400;color:var(--on-surface)">'+kb(total)+'</div>'+
+        '<div style="font-size:12.5px;color:var(--on-surface-variant);margin-top:2px">应用占用 · 设备剩余 12.4 GB</div>'+
+      '</div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("按类型")+
+      '<div class="pad">'+bar+'</div>'+
+      '<div class="divider"></div>'+
+      sectionLabel("可清理")+
+      '<div class="pad">'+
+        kv("缓存与已上传副本",kb(cache))+
+        '<div style="display:flex;gap:10px;margin-top:12px">'+
+          '<button class="btn full" onclick="snack(\'已释放 '+kb(cache)+'\')">'+svg("trash")+'清理 '+kb(cache)+'</button>'+
+        '</div>'+
+      '</div>'+
+      '<div class="pad" style="font-size:12.5px;color:var(--on-surface-variant);line-height:1.75;margin-top:14px">'+
+        '<b>只允许清理「缓存」与「已上传成功的云端副本」</b> —— 本地正本不可一键清除（否则违反「数据是用户的」与「捕获永不失败」）。<br>'+
+        '<b>清理不删条目</b> —— 删条目走回收站（D27）。<br>不提供「清空全部」。</div>'+
+    '</div>';
+};
+
+/* ============================================================
+   页面主题 / 动效开关 / 启动
+   ============================================================ */
+function setTheme(t){
+  document.documentElement.dataset.theme = t;
+  document.getElementById("t-theme").textContent = t==="dark"?"浅色":"深色";
+  document.getElementById("t-theme").classList.toggle("on", t==="dark");
+  render();
+}
+document.getElementById("t-theme").onclick = function(){
+  setTheme(document.documentElement.dataset.theme==="dark"?"light":"dark");
+};
+document.getElementById("t-motion").onclick = function(){
+  STATE.settings.reduced = !STATE.settings.reduced;
+  document.documentElement.dataset.motion = STATE.settings.reduced?"reduced":"full";
+  this.classList.toggle("on", STATE.settings.reduced);
+};
+buildIndex();
+if(!location.hash) location.hash = "#/home";
+render();
+</script>
+</body>
+</html>

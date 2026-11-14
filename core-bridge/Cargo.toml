@@ -1,0 +1,26 @@
+[package]
+name = "core-bridge"
+description = "Rust core → Android 的 UniFFI 绑定层"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+# ⚠️ `cdylib` 是 UniFFI 的硬要求 —— Kotlin 侧 `System.loadLibrary("znote_core_bridge")`
+#    加载的就是它；`lib` 保留是为了让 Rust 侧的单元测试能直接引用本 crate。
+crate-type = ["lib", "cdylib"]
+name = "znote_core_bridge"
+
+[lints]
+workspace = true
+
+[dependencies]
+core-model = { path = "../core-model" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2.0.21"
+# ⚠️ **不启用 `bindgen` feature** —— 那条路要 libclang；
+#    Kotlin 后端用自己的 UDL 解析器，**不需要 libclang**。
+uniffi = "0.32.2"

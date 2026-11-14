@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Z-Note · 底栏三个候选</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --font-sans:"Noto Sans SC","Source Han Sans SC","PingFang SC","Microsoft YaHei",sans-serif;
+  --bg:#0C0E13; --text:#F2F2F4; --text-2:#B4B7C0; --text-3:#868A93;
+  --accent:#7FD7E8; --action:#E8B87A; --action-ink:#201A10;
+  --glass-line:rgba(255,255,255,.11);
+  --dock-fill:linear-gradient(180deg,rgba(52,57,69,.92),rgba(30,34,43,.94));
+  --dock-line:rgba(255,255,255,.16);
+  --dock-shadow:0 14px 34px rgba(0,0,0,.48);
+  --glow1:rgba(127,215,232,.16); --glow2:rgba(232,184,122,.13);
+}
+html[data-theme=light]{
+  --bg:#F7F5F1; --text:#1A1A1C; --text-2:#575A62; --text-3:#6E6C66;
+  --accent:#0E6B7E; --action:#1F2833; --action-ink:#FFFFFF;
+  --glass-line:rgba(20,22,28,.08);
+  --dock-fill:linear-gradient(180deg,#FFFFFF,#FDFCFA);
+  --dock-line:rgba(20,22,28,.07);
+  --dock-shadow:0 12px 30px rgba(50,44,34,.16);
+  --glow1:rgba(14,107,126,.10); --glow2:rgba(143,92,30,.08);
+}
+body{
+  font-family:var(--font-sans);background:var(--bg);color:var(--text);
+  min-height:100vh;padding:28px 32px 80px;-webkit-font-smoothing:antialiased;
+  transition:background .2s,color .2s;
+}
+.toolbar{display:flex;align-items:center;gap:14px;padding-bottom:20px;border-bottom:1px solid var(--glass-line);margin-bottom:26px}
+.toolbar h1{font-size:17px;font-weight:600;letter-spacing:.02em}
+.toolbar .hint{font-size:12.5px;color:var(--text-3);margin-left:auto}
+.seg{border:1px solid var(--glass-line);border-radius:999px;padding:3px;display:flex;gap:2px}
+.seg button{
+  font:inherit;font-size:12.5px;padding:6px 16px;border:0;border-radius:999px;
+  background:transparent;color:var(--text-2);cursor:pointer;transition:.15s;
+}
+.seg button.on{background:var(--action);color:var(--action-ink);font-weight:600}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;align-items:start}
+.opt{
+  border:1px solid var(--glass-line);border-radius:20px;overflow:hidden;
+  background:linear-gradient(180deg,var(--glow1),transparent 60%),var(--bg);
+}
+.opt__head{padding:16px 18px 12px}
+.opt__tag{display:inline-block;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:7px}
+.opt__name{font-size:15px;font-weight:600;margin-bottom:6px}
+.opt__desc{font-size:12.5px;line-height:1.65;color:var(--text-2)}
+.opt__desc b{color:var(--text);font-weight:600}
+.opt__desc .warn{color:#E8A08C}
+html[data-theme=light] .opt__desc .warn{color:#A63A22}
+
+.stage{
+  position:relative;height:216px;margin:6px 0 0;
+  display:flex;align-items:flex-end;justify-content:center;
+  background:radial-gradient(circle at 50% 118%,var(--glow2),transparent 62%);
+}
+/* 设备内的底栏容器：宽 400，底部留 12 */
+.dockwrap{position:relative;width:400px;max-width:88%;height:68px;margin-bottom:12px}
+.dockwrap.tall{height:68px}
+
+/* ============ 通用 ============ */
+.dock{position:relative;width:100%;height:100%}
+.dock__svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 10px 20px rgba(0,0,0,.28))}
+html[data-theme=light] .dock__svg{filter:drop-shadow(0 8px 18px rgba(60,50,40,.18))}
+.docktabs{position:absolute;inset:0;display:flex;align-items:center}
+.docktabs a{
+  flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  color:var(--text-3);font-size:10.5px;letter-spacing:.01em;text-decoration:none;
+}
+.docktabs a svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.docktabs a.on{color:var(--accent)}
+.docktabs a.on svg{stroke-width:2.2}
+.docktabs a.on .dot{opacity:1}
+.dot{width:3px;height:3px;border-radius:50%;background:var(--accent);opacity:0;margin-top:1px}
+
+/* ============ A · 下凹槽 ============ */
+.a-notch,.a-ball{position:absolute;left:50%;transform:translateX(-50%)}
+.a-ball{
+  top:-14px;width:60px;height:60px;border-radius:50%;
+  display:grid;place-items:center;
+  background:linear-gradient(180deg,var(--action),color-mix(in srgb,var(--action) 78%,#000));
+  color:var(--action-ink);
+  box-shadow:0 10px 22px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,255,255,.24);
+}
+.a-ball svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linecap:round}
+.a-notch{top:0;width:400px;height:68px;pointer-events:none}
+
+/* ============ B · 中央胶囊 ============ */
+.b-cap{
+  position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+  height:40px;padding:0 18px;border-radius:999px;display:flex;align-items:center;gap:7px;
+  background-color:var(--action);
+  background-image:linear-gradient(180deg,var(--action),color-mix(in srgb,var(--action) 80%,#000));
+  color:var(--action-ink);font-size:13px;font-weight:600;white-space:nowrap;
+  box-shadow:0 8px 18px rgba(0,0,0,.30),inset 0 1px 0 rgba(255,255,255,.20);
+}
+.b-cap svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}
+.b-gap{flex:none;width:104px}
+
+/* ============ C · 纯 5 格 ============ */
+.c-plus svg{stroke-width:2.2}
+.c-plus{color:var(--text-2)}
+.c-plus .cbtn{
+  width:34px;height:34px;border-radius:11px;display:grid;place-items:center;
+  background:var(--action);color:var(--action-ink);
+  box-shadow:0 5px 12px rgba(0,0,0,.24),inset 0 1px 0 rgba(255,255,255,.20);
+}
+.c-plus .cbtn svg{width:18px;height:18px;stroke-width:2.4}
+
+/* 底部说明 */
+.opt__foot{padding:12px 18px 16px;border-top:1px solid var(--glass-line)}
+.opt__foot ul{list-style:none;font-size:12px;line-height:1.75;color:var(--text-2)}
+.opt__foot li::before{content:"·  ";color:var(--accent)}
+.opt__foot .pro::before{content:"✓  ";color:#9CD5AE}
+.opt__foot .con::before{content:"✕  ";color:#E8917C}
+html[data-theme=light] .opt__foot .con::before{color:#A63A22}
+
+.summary{margin-top:34px;border:1px solid var(--glass-line);border-radius:18px;padding:20px 24px;background:linear-gradient(180deg,var(--glow1),transparent 55%),var(--bg)}
+.summary h2{font-size:15px;margin-bottom:12px}
+.summary table{width:100%;border-collapse:collapse;font-size:12.5px}
+.summary th,.summary td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--glass-line);color:var(--text-2)}
+.summary th{color:var(--text-2);font-weight:500;font-size:11.5px;letter-spacing:.05em}
+.summary td:first-child{color:var(--text);font-weight:600}
+.summary .pick{color:var(--accent);font-weight:600}
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <h1>底栏三个候选</h1>
+  <span class="hint">深色 / 浅色两套分别看；选中态都用「时间线」演示</span>
+  <div class="seg">
+    <button id="btnD" class="on">深色</button>
+    <button id="btnL">浅色</button>
+  </div>
+</div>
+
+<div class="grid">
+
+  <!-- A -->
+  <section class="opt">
+    <div class="opt__head">
+      <span class="opt__tag">方案 A</span>
+      <div class="opt__name">下凹槽 + 圆球</div>
+      <div class="opt__desc">就是你要的那张参考图。<b>修好了深色看不见的问题</b>：药丸不再是近黑，改用比底亮两档的玻璃面 + 顶部高光 + 外投影，凹槽才显得出来。</div>
+    </div>
+    <div class="stage">
+      <div class="dockwrap">
+        <div class="dock">
+          <svg class="dock__svg a-notch" viewBox="0 0 400 68" preserveAspectRatio="none">
+            <path d="M22,0 H140 C154,0 160,6 164,17 C169,31 183,38 200,38 C217,38 231,31 236,17 C240,6 246,0 260,0 H378 A22,22 0 0 1 400,22 V46 A22,22 0 0 1 378,68 H22 A22,22 0 0 1 0,46 V22 A22,22 0 0 1 22,0 Z"
+              fill="url(#dockfillA)" stroke="var(--dock-line)" stroke-width="1"/>
+            <defs>
+              <linearGradient id="dockfillA" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="rgba(52,57,69,.92)"/>
+                <stop offset="1" stop-color="rgba(30,34,43,.94)"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="a-ball">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+          </div>
+          <div class="docktabs">
+            <a><svg viewBox="0 0 24 24"><path d="M4 8h16M4 14h10"/></svg><span>今日</span></a>
+            <a class="on"><svg viewBox="0 0 24 24"><path d="M12 3v18M12 7h6a3 3 0 0 1 0 6h-6M12 13H6a3 3 0 0 0 0 6h6"/></svg><span>时间线</span><i class="dot"></i></a>
+            <span style="flex:none;width:96px"></span>
+            <a><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>类型</span></a>
+            <a><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg><span>我的</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="opt__foot">
+      <ul>
+        <li class="pro">捕获键最显眼，最贴合「日均 8 条」的生死判据</li>
+        <li class="pro">和参考图一致，视觉重心在中央</li>
+        <li class="con">凹槽 + 悬浮球要画 SVG path，Android 端得自绘，工作量最大</li>
+        <li class="con">球占中间一格，4 个 tab 被挤窄</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- B -->
+  <section class="opt">
+    <div class="opt__head">
+      <span class="opt__tag">方案 B</span>
+      <div class="opt__name">中央胶囊「记一笔」</div>
+      <div class="opt__desc">底栏是一整条平顶药丸，中央嵌一颗<b>带文字的主色胶囊</b>。不是球，是可点面积更大的横向按钮——文字比图标更明确表达「这是新建」。</div>
+    </div>
+    <div class="stage">
+      <div class="dockwrap">
+        <div class="dock">
+          <svg class="dock__svg" viewBox="0 0 400 68" preserveAspectRatio="none">
+            <rect x="0" y="0" width="400" height="68" rx="22" fill="url(#dockfillB)" stroke="var(--dock-line)" stroke-width="1"/>
+            <defs>
+              <linearGradient id="dockfillB" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="rgba(52,57,69,.92)"/>
+                <stop offset="1" stop-color="rgba(30,34,43,.94)"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="docktabs">
+            <a><svg viewBox="0 0 24 24"><path d="M4 8h16M4 14h10"/></svg><span>今日</span></a>
+            <a class="on"><svg viewBox="0 0 24 24"><path d="M12 3v18M12 7h6a3 3 0 0 1 0 6h-6M12 13H6a3 3 0 0 0 0 6h6"/></svg><span>时间线</span><i class="dot"></i></a>
+            <span class="b-gap"></span>
+            <a><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>类型</span></a>
+            <a><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg><span>我的</span></a>
+          </div>
+          <div class="b-cap">
+            <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>记一笔</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="opt__foot">
+      <ul>
+        <li class="pro">纯矩形 + 圆角，Android 用 Compose 直接画，零自绘</li>
+        <li class="pro">带文字，点错率最低；可点面积比 60dp 圆球大 40%</li>
+        <li class="pro">4 个 tab 不吃亏（胶囊只占中间一格宽度）</li>
+        <li class="con">不如参考图「像」——中央不是圆球</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- C -->
+  <section class="opt">
+    <div class="opt__head">
+      <span class="opt__tag">方案 C</span>
+      <div class="opt__name">纯 5 格（＋ 是普通格）</div>
+      <div class="opt__desc">没有凹槽、没有悬浮。五个等分格：今日 / 时间线 / ＋ / 类型 / 我的。＋ 只是一个<b>带主色底的小方块</b>，和其他格同高。</div>
+    </div>
+    <div class="stage">
+      <div class="dockwrap">
+        <div class="dock">
+          <svg class="dock__svg" viewBox="0 0 400 68" preserveAspectRatio="none">
+            <rect x="0" y="0" width="400" height="68" rx="22" fill="url(#dockfillC)" stroke="var(--dock-line)" stroke-width="1"/>
+            <defs>
+              <linearGradient id="dockfillC" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="rgba(52,57,69,.92)"/>
+                <stop offset="1" stop-color="rgba(30,34,43,.94)"/>
+              </linearGradient>
+            </defs>
+          </svg>
+          <div class="docktabs">
+            <a><svg viewBox="0 0 24 24"><path d="M4 8h16M4 14h10"/></svg><span>今日</span></a>
+            <a class="on"><svg viewBox="0 0 24 24"><path d="M12 3v18M12 7h6a3 3 0 0 1 0 6h-6M12 13H6a3 3 0 0 0 0 6h6"/></svg><span>时间线</span><i class="dot"></i></a>
+            <a class="c-plus"><span class="cbtn"><svg viewBox="0 0 24 24"><path d="M12 6v12M6 12h12"/></svg></span></a>
+            <a><svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg><span>类型</span></a>
+            <a><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.4"/><path d="M5 20c0-3.6 3.1-6 7-6s7 2.4 7 6"/></svg><span>我的</span></a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="opt__foot">
+      <ul>
+        <li class="pro">最简单、最不容易出错，和 M3 NavigationBar 结构完全一致</li>
+        <li class="pro">日后要加第 6 个 tab 也能塞得下</li>
+        <li class="con">捕获不突出——它只是五个格子之一</li>
+        <li class="con">最不像参考图</li>
+      </ul>
+    </div>
+  </section>
+
+</div>
+
+<div class="summary">
+  <h2>我的判断</h2>
+  <table>
+    <tr><th>方案</th><th>捕获显性度</th><th>实现成本</th><th>和参考图的相似度</th><th>适合</th></tr>
+    <tr><td>A 下凹圆球</td><td>高</td><td>高（自绘 path + 悬浮球定位）</td><td>完全一致</td><td class="pick">想要参考图那个样子</td></tr>
+    <tr><td>B 中央胶囊</td><td class="pick">最高</td><td class="pick">低（纯 Compose）</td><td>形态接近、中央不是球</td><td class="pick">想让「记一笔」最容易被点到</td></tr>
+    <tr><td>C 纯 5 格</td><td>中</td><td class="pick">最低</td><td>不像</td><td>想要最克制、最不出错</td></tr>
+  </table>
+  <p style="font-size:12.5px;line-height:1.8;color:var(--text-2);margin-top:14px">
+    我的推荐是 <b style="color:var(--accent)">B</b>：A1 判据是「日均捕获 ≥ 8 条」——捕获键每一点额外的可点面积、每一分多的视觉重量，都在直接影响这条生死线。
+    圆球 60dp 是拇指可及性的下限，而 B 的胶囊在同样高度下横向多出 40% 面积，还带文字。
+    但如果你就是想要参考图那个形态，<b style="color:var(--accent)">A 修好对比度之后没有别的问题</b>，可以直接用。
+  </p>
+</div>
+
+<script>
+function setTheme(t){
+  document.documentElement.setAttribute('data-theme',t);
+  document.getElementById('btnD').classList.toggle('on',t==='dark');
+  document.getElementById('btnL').classList.toggle('on',t==='light');
+  // 浅色下药丸走白色，需要覆盖渐变
+  document.querySelectorAll('stop').forEach(s=>{
+    const isTop = s.getAttribute('offset')==='0';
+    if(t==='light'){ s.setAttribute('stop-color', isTop?'#FFFFFF':'#FDFCFA'); }
+    else { s.setAttribute('stop-color', isTop?'rgba(52,57,69,.92)':'rgba(30,34,43,.94)'); }
+  });
+}
+document.getElementById('btnD').onclick=()=>setTheme('dark');
+document.getElementById('btnL').onclick=()=>setTheme('light');
+</script>
+</body>
+</html>

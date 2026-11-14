@@ -1,0 +1,23 @@
+# Rust 工具链 —— **版本要求钉在项目里，安装位置在环境里**。
+#
+# 为什么要这个文件：
+# - 本项目用 edition 2021 + 较新的 API，**低于 1.97 编译不过**
+#   （下限同时写在 `Cargo.toml` 的 `rust-version = "1.97"`）；
+# - `cargo` 进入项目目录时**自动**读取本文件 → clone 下来的人不用手动切版本。
+#
+# ⚠️ **为什么写 `stable` 而不是精确版本号**
+#
+# 精确写 `channel = "1.97.1"` 会让 rustup **另装一套 1.97.1**（含 4 个 Android target，
+# 约 1GB）—— 而本机的 `stable` 当前**就是** 1.97.1，且已带全部 target，
+# 等于白下一遍。所以这里钉 `stable`，把**实际版本号写在注释里**。
+#
+# ⚠️ 发版前若要完全复现，把 `channel` 改成具体版本号并接受首次下载成本。
+#
+# ⚠️ **不列 `targets`** —— Android target 是**机器状态**（装在哪台机器上是那台机器的事），
+#    缺 target 时 `android/app/build.gradle.kts` 的 `buildRustAndroidLibs` 会自动跳过，
+#    只编出本机已装的那几个 ABI，不会构建失败。
+#
+# 装 Android target：`rustup target add aarch64-linux-android`（其余三个同理）。
+[toolchain]
+# 当前 stable = 1.97.1（2026-07-16 发布）；下限见 Cargo.toml 的 rust-version
+channel = "stable"

@@ -3,10 +3,9 @@ package app.znote.theme
 import androidx.compose.ui.unit.dp
 
 /**
- * 间距 token —— **D30 之后唯一保留的自定义 token 组**。
+ * 间距 token —— **D30 起保留、D35 继续沿用**（与视觉方案无关）。
  *
- * M3 有形状层级与配色，但**没有间距 token** —— 而布局规范是需要的。
- * 这组值与 M3 隐含的栅格一致（4 的倍数），与动态取色无关，跨端同样适用。
+ * 4 的倍数。跨端同样适用（阶段 E 的 Web 侧从 `design-tokens.json` 导出 CSS 变量）。
  */
 object Space {
     /** 4dp —— 同一元素内部的极小间隙。 */
@@ -32,4 +31,61 @@ object Space {
 object IconSize {
     /** 空状态的大图标。 */
     val large = 48.dp
+}
+
+/**
+ * 圆角 token —— **D35 新增**。
+ *
+ * M3 有形状层级，但 D35 已放弃 M3 视觉规范，因此圆角改由本项目自己定义。
+ */
+object Radius {
+    /** 10dp —— 输入框、按钮等控件。 */
+    val control = 10.dp
+
+    /** 12dp —— 玻璃卡片、列表条。 */
+    val card = 12.dp
+
+    /** 20dp —— 底部弹层。 */
+    val sheet = 20.dp
+
+    /** 34dp —— 底部悬浮药丸（= 高 68dp 的一半，即完全胶囊）。 */
+    val pill = 34.dp
+}
+
+/**
+ * 底部悬浮栏（Dock）几何 —— **D35 新增**。
+ *
+ * 数值来自参考图（`prototype/architecture.html` 的下凹槽方案 A），**几何必须整体照搬**：
+ *
+ * - 药丸高 68dp、圆角 34dp（= 一半高，完全胶囊）
+ * - 中央圆形按钮直径 70dp，**上探 26dp**（球底沉进药丸 44dp）
+ * - 顶边被按钮压出马鞍凹口：半宽 42dp、深 32dp，
+ *   两端用**贝塞尔 S 曲线**接入直边（切线水平 → **不能出现尖角**）
+ * - 药丸左右各留 35dp、离底 16dp
+ *
+ * **凹口轮廓必须用 path 一次画完整形状**（药丸 + 凹口），
+ * 描边会顺着凹口弧线走；**不要用 mask 挖洞** —— mask 切边是硬边 + 锯齿，
+ * 1.25× 缩放下会出现明显锯齿环。
+ */
+object Dock {
+    /** 68dp —— 药丸高度。 */
+    val height = 68.dp
+
+    /** 70dp —— 中央圆形按钮直径。 */
+    val fabDiameter = 70.dp
+
+    /** 26dp —— 按钮顶端高出药丸顶边的距离（其余 44dp 沉进药丸）。 */
+    val fabLift = 26.dp
+
+    /** 42dp —— 凹口半宽（比按钮半径 35dp 宽 → 露出一圈窝边）。 */
+    val notchHalfWidth = 42.dp
+
+    /** 32dp —— 凹口深度。 */
+    val notchDepth = 32.dp
+
+    /** 35dp —— 药丸左右各留的边距。 */
+    val sideMargin = 35.dp
+
+    /** 16dp —— 药丸离屏幕底部的距离。 */
+    val bottomMargin = 16.dp
 }

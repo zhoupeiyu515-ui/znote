@@ -32,3 +32,12 @@ Thumbs.db
 # Kotlin / Gradle 缓存
 android/.kotlin/
 android/captures/
+
+# core-bridge 的本地 cargo 配置（路径随 NDK 安装位置变化，由 Gradle 生成到 build 目录）
+core-bridge/.cargo/
+
+# 真机验证的临时产物（tools/verify_update_flow.sh 等）：
+#   .tmp/   —— 临时 APK 存档（OLD / NEW 两个版本）
+#   .tmp_*  —— uiautomator dump、截图、服务器日志
+/.tmp/
+/.tmp_*

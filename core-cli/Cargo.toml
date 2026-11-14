@@ -10,8 +10,20 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[lib]
+name = "core_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "core-cli"
+path = "src/main.rs"
+
 [dependencies]
+axum = "0.8"
 core-model = { path = "../core-model" }
 core-crypto = { path = "../core-crypto" }
 core-sync = { path = "../core-sync" }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }

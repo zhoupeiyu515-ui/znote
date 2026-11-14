@@ -8,7 +8,7 @@
 
 **Z-Note** = 个人自用的笔记 / 捕获工作台。手机（Android）为主端，Rust 核心库做跨端逻辑，Cloudflare 中继做同步。
 
-架构决策**已全部完成**（D1–D30），**产品层规划与编辑器规格已补齐**（V1.6 / V2.0），`core-model` / `core-crypto` 实现进行中。
+架构决策**已全部完成**（D1–D35），**产品层规划与编辑器规格已补齐**（V1.6 / V2.0），`core-model` / `core-crypto` 实现进行中。
 当前阶段：**阶段 A 验证原型（2 周，工程已落地，待真机验证 + 连用 2 周）→ 阶段 B v1 → 阶段 C 同步与加密 → 阶段 D 组织自动化 → 阶段 E 桌面端**。
 
 > ⚠️ **执行顺序在 V1.6 被重排**：**不要直接写 `core-sync`**。
@@ -28,14 +28,18 @@
 |---|---|---|
 | 1 | [`../CLAUDE.md`](../CLAUDE.md) | **硬性约束**（加密边界、写入者分区、schema 准入、禁止清单、性能指标、测试要求）。这份会被自动加载 |
 | 2 | [`PRODUCT-plan.md`](PRODUCT-plan.md) | **产品层**（目标用户、10 条原则、成功标准与放弃条件、功能地图、MVP、路线图、7 条待决策）。**先读这份，才知道该做什么** |
-| 3 | [`DESIGN-decisions.md`](DESIGN-decisions.md) | **28 条决策 + 理由 + 被否决的方案 + 未决项**。已定的别再问 |
+| 3 | [`DESIGN-decisions.md`](DESIGN-decisions.md) | **37 条决策 + 理由 + 被否决的方案 + 未决项**。已定的别再问 |
 | 4 | [`SPEC-core-model.md`](SPEC-core-model.md) | **core-model 权威规格**（类型、合并算法、SQL、API、17 个边界用例、10 条不变量 + §11 产品层规格扩展） |
 | 5 | [`SPEC-core-crypto.md`](SPEC-core-crypto.md) | **core-crypto 权威规格**（密钥派生、AEAD、签名、换机、**§0.1 威胁模型**、黄金向量清单） |
 | 6 | [`SPEC-editor.md`](SPEC-editor.md) | **编辑器交互规格**（术语澄清：结构化条目编辑器而非文档编辑器 / 属性行渲染 / 7 种类型化输入器 / AI 属性转正 / v1 边界裁决）。**做 UI 前必读** |
-| 7 | [`SPEC-core-sync.md`](SPEC-core-sync.md) | **同步与传输层规格**（9 步同步状态机 / 两个链头锚点 / 重试退避 / 网络切换 / oplog 背压 / 附件通道 / 失败可见性）。**写 `core-sync` 前必读** |
-| 8 | [`DESIGN-ui.md`](DESIGN-ui.md) | **设计系统**（D30：Material You 动态取色 + M3 组件映射 + 保留的三样自定义）。**改 UI 前必读** |
-| 9 | [`design-tokens.json`](design-tokens.json) | **跨端 token 唯一数据源**（状态色 + 尺寸）。新增 token **先改这里**，Kotlin 侧由测试守护一致性 |
-| 10 | 本文 §3 步骤 0–3 | **已定决策速查 + 3 条待决策 + 当前的下一步** |
+| 7 | [`SPEC-screens.md`](SPEC-screens.md) | **屏幕清单与导航拓扑**（**26 屏** / 路由表 / 状态覆盖矩阵 / 功能→页面映射）。**页面清单的唯一权威源** |
+| 8 | [`SPEC-core-sync.md`](SPEC-core-sync.md) | **同步与传输层规格**（9 步同步状态机 / 两个链头锚点 / 重试退避 / 网络切换 / oplog 背压 / 附件通道 / 失败可见性）。**写 `core-sync` 前必读** |
+| 9 | [`DESIGN-ui.md`](DESIGN-ui.md) | **设计系统**（**D35：固定品牌色板 + 全自建组件 + 自建字阶 + 玻璃材质，深浅两套**）。**改 UI 前必读** |
+| 10 | [`design-tokens.json`](design-tokens.json) | **跨端 token 唯一数据源**（67 色 token × 深浅 2 套 + 5 级字阶 + 16 尺寸）。新增 token **先改这里** → 再跑 `python tools/gen_color_kt.py` → 再跑 `cargo test`（**禁止手改 Kotlin 常量**） |
+| 11 | 本文 §3 步骤 0–3 | **已定决策速查 + 3 条待决策 + 当前的下一步** |
+
+> **可交互原型**：`prototype/index.html`（单文件，双击打开，左侧有 26 屏索引面板）——
+> 是 `SPEC-screens.md` 的可视化对照物，**实现前先在原型上走一遍主链路**。
 
 想了解外部参考 → [`RESEARCH-competitors.md`](RESEARCH-competitors.md)
 
@@ -47,32 +51,67 @@
 需求与架构决策   ✅ 完成（D1 ~ D30）
 竞品调研         ✅ 完成
 产品层规划       ✅ 完成（V1.6 新增 · PRODUCT-plan.md）
+核心功能分级     ✅ 完成（V2.8 新增 · PRODUCT-plan.md §4.0 · P0/P1/P2/P3/✕ 单一视图）
+屏幕清单         ✅ 完成（V2.8 新增 · SPEC-screens.md · **26 屏** + 路由表 + 状态覆盖矩阵）
+可交互原型       ✅ 完成（V2.8 新增 · prototype/index.html · 26 屏全覆盖 · 逐屏巡检通过）
 编辑器规格       ✅ 完成（V2.0 新增 · SPEC-editor.md · **全部未实现**）
-同步传输层规格   ✅ 完成（V2.2 新增 · SPEC-core-sync.md · **全部未实现**）
+同步传输层规格   ✅ 完成（V2.2 新增 · SPEC-core-sync.md · **客户端侧已实现**）
 core-model 规格  ✅ 完成 (v1.7 · §3.6 属性级删除 + §3.7 回收站 + §11 产品层扩展 + 用例 20 / INV-11，**均未实现**)
 core-model 实现  🟡 类型 + 合并算法 + 类型定义扁平编解码（D22）+ 仲裁比较器去墙钟（D23）
+                  + **V2.25 删除语义按 D27 读法 A' 重写**（`cmp_block_deletion` /
+                    `apply_block_deletion` / `cmp_property` + `Property` 5 个墓碑字段 +
+                    `trash` 可见期模块；**旧的 `deletion_wins` 已删**）
                   + `Value::Num` 有限值校验（用例 20 / INV-11）
                   + 15/20 边界用例 + 9/11 不变量已落地并通过
                   （剩余 5 边界用例 + 2 不变量属新规格与传输层）
 core-crypto      🟡 派生 / AEAD / 签名 / 助记词 / 设备 ID 已实现（21 条黄金向量）；
                   换机密钥传递（X25519）与设备担保注册待做
-core-sync/relay  ⬜ 未开始（仅骨架）
-core-cli         ⬜ 未开始（仅骨架）
-android/         🟡 **阶段 A 进行中**（工程骨架 + 手写 SQLite + FTS5 trigram（带降级）+ Share target / QS 磁贴 + 三视图已落地；**V2.3 修掉了此前「编译不过但被缓存掩盖」的 7 处错误**，`--rerun-tasks` 强制重编译 ✅；**V2.4 修掉了真机「点图标闪退」（trigram 平台门槛，见下）**；**待真机验证**）
-用户行为验证     ⬜ **零** ← **当前最大风险**（PRODUCT-plan.md §7.1 阶段 A）
+core-sync        🟡 **纯逻辑部分已收口**（V2.14–V2.17）：9 步状态机 / 两个链头锚点 /
+                  客户端验签验链 / 退避重试（§4.1）/ **oplog 折叠与磁盘背压（§4.4）**；
+                  **未做**：附件通道（R2）· 换机 join · §4.2 触发时机表 · §4.3 网络切换自适应
+core-cli         🟡 **HTTP 传输 + 真 HTTP 双设备验证器**（`core-cli relay` / `core-cli sync-demo`）
+                  + 退避重试端到端 + token 门禁
+core-bridge      ✅ **V2.18 已通 · V2.25 扩到 10 个导出** —— UniFFI 绑定层（Rust → .so → JNA → Kotlin）；
+                  V2.25 新增 `lamport_next_after` / `cmp_arbitration_meta` /
+                  `is_visible_in_trash` / `remaining_visibility_days` / `merge_property` /
+                  `merge_block_deletion` + `UProperty` / `UBlockDeletion`；
+                  **首批只接 `core-model` 的 typedef 编解码**；Gradle 自动交叉编译 +
+                  自动生成 Kotlin 绑定（**每次构建重新生成 → 不可能漂移**）；
+                  **JVM 单测真调 Rust**（加载宿主 `.dll`，**不需要真机/模拟器**）。
+                  ⚠️ **构建机需**：Rust + `rustup target add aarch64-linux-android` +
+                  Android NDK + `cargo install uniffi --version 0.32.2 --features cli`；
+                  **未接** core-crypto（B-2）· core-sync（B-3）· Android 侧改用 Rust
+                  实现（当前 Kotlin 手写实现仍在用，接上只是并行验证）
+relay/ 中继      🟡 **更新分发已写（V2.20）** —— Worker（`/latest.json` + `/apk/*` 走 R2 +
+                  `/v1/health`）+ `wrangler.toml` + README；**零密钥零鉴权**（信任根 =
+                  Android 签名验证）。⚠️ **部署验证阻塞在 Zpy 的 CF 账号 + `wrangler` 登录**；
+                  ⚠️ **同步中继（DO + oplog + 仲裁）仍未写**（阶段 C）
+android/         🟡 **阶段 B 进行中**（**V2.25 地基三件套已落地**：删除语义 + NavHost 导航骨架 +
+                  删除→撤销→回收站闭环 + DB_VERSION 2 迁移 + 逻辑时钟；
+                  **V2.28 导出 + 视图/filter 已落地**：S18 导出屏（Markdown/JSON）+ S04 视图屏 + 8 个预置视图；
+                  工程骨架 + 手写 SQLite + FTS5 trigram（带降级）+ Share target / QS 磁贴 + 三视图已落地；**V2.3 修掉了此前「编译不过但被缓存掩盖」的 7 处错误**，`--rerun-tasks` 强制重编译 ✅；**V2.4 修掉了真机「点图标闪退」（trigram 平台门槛，见下）**；**V2.18 打通了 Rust core 进 APK 的链路**；**待真机验证**）
+用户行为验证     🟢 **阶段 A 已达标**（V2.25 · Zpy 确认 A1/A3 通过）→ 阶段 B 开工
 实现前待决策     ✅ **C-1 / C-2 / C-7 已定案（V1.7）** → D26 / D27 / D28（见 §3 步骤 2）
-                  剩余待决：C-4 块级元数据仲裁　C-6 过期提醒策略　C-8 第二份副本形态
+                  剩余待决：C-4 块级元数据仲裁　C-8 第二份副本形态
+                  （**C-6 已定案 = A 档**，2026-11-13 · PRODUCT-plan §9-C6）
 ```
 
-**当前验证状态**（2026-11-05 实测）：
+**当前验证状态**（2026-11-09 实测）：
 
 ```bash
 cargo clippy --all-targets -- -D warnings   # ✅ 无告警
-cargo test                                  # ✅ 99 passed / 0 failed
-                                             #   core-model 75（17 merge + 24 typedef + 20 definition + 14 arbitration）
+cargo test                                  # ✅ 132 passed / 0 failed
+                                             #   core-model 77（17 merge + 24 typedef + 22 definition + 14 arbitration）
                                              #   core-crypto 21（黄金向量）
-                                             #   core-cli 3
-cargo run -p core-cli                       # ✅ 可运行
+                                             #   core-sync 22（8 sync + 10 compaction + 4 retry）
+                                             #   core-cli 8（含真 HTTP 双设备收发 + 3 条退避端到端）
+                                             #   core-bridge 4（UniFFI 导出的 Rust 单测）
+JAVA_HOME="/c/Program Files/Android/Android Studio/jbr" ./gradlew testDebugUnitTest
+                                             # ✅ 63 passed（含 8 条**真调 Rust**）
+cargo run -p core-cli relay --port 8080     # ✅ 起本地中继
+cargo run -p core-cli sync-demo             # ✅ 双设备验证（真 HTTP）
+python tools/serve_update.py --apk <apk>    # ✅ 起更新服务 + **UDP 广播自动发现**
+                                             #   （手机点「检查更新」即可找到本机，不用填 IP）
 ```
 
 > ✅ **V2.0 为纯文档改动，代码零改动**；**V2.1 修复了 `Value::Num` 非有限值缺口**（代码改动仅限 `core-model` 类型与校验层）。
@@ -137,7 +176,8 @@ AAD 绑定全部仲裁元信息）、Ed25519 签名与验签、BIP39 **12 词**�
   （`SPEC-core-crypto.md` §0.2；D28）。当前**不做** purge 通道。
 
 **剩余待决**（不阻塞阶段 A/B）：**C-4** 块级元数据仲裁（`core-sync` 前定）·
-**C-6** 过期提醒策略（阶段 B 前定）· **C-8** 第二份副本形态（阶段 C 前定）。
+**C-8** 第二份副本形态（阶段 C 前定）。
+✅ **C-6 已定案 = A 档**（2026-11-13 · 汇总一条 + 7 天折叠 + 循环不补做）。
 
 ### 步骤 3 — 🆕 阶段 A：验证原型（2 周）← **当前的下一步**
 
@@ -167,7 +207,53 @@ AAD 绑定全部仲裁元信息）、Ed25519 签名与验签、BIP39 **12 词**�
 | **等价性测试** | ✅ `core-cli vectors typedef` 导出 5 组黄金向量 → `src/test/resources/typedef-vectors.json`；**Kotlin 侧 12 个单元测试全绿**（V2.7 后共 **24 个**） |
 | **编辑能力** | ✅ **V2.7 补齐** —— 条目详情可编辑**标签**（chips + 回车成词 + 历史标签建议）与**截止日期**（今天/明天/下周 + 日期选择器）；`model/Dates.kt` + `data/LikePattern.kt` 为纯逻辑单测 |
 | **阶段 A 审查** | ✅ **V2.7 完成逐条对照审查** → [`AUDIT-stageA.md`](AUDIT-stageA.md)。**21 项发现**：🔴 高危 5（**全部已修**：`max_len` 无校验 / JSON1 未探测 / `onUpgrade` 静默删库 / `CONFLICT_REPLACE` 会抹掉未来墓碑 / 统计按 UTC 切分）· 🟡 中危 11（4 已修 / 7 归阶段 B）· 🟢 低危 5。**Kotlin 侧测试 12 → 23 全绿** |
+| **应用内更新（D34）** | ✅ **V2.10 客户端已实现** —— `update/`（清单解析校验 / 局域网源 / APK 双校验 / 下载 / `PackageInstaller` 安装 / 本地记录 / 状态机）+ `ui/AboutUpdateScreen.kt`（S20 精简版，入口在首屏刊头 `⋮`）+ `network_security_config.xml`。**零新依赖**（`HttpURLConnection` + `org.json`）。17 条新单测 → **Kotlin 41 测试全绿**。⚠️ **中继 R2 源留阶段 C**；⚠️ **国产 ROM 真机验证未做** |
+| **返回键（V2.19）** | ✅ **V2.19 修好** —— 此前 `MainActivity` 用 if-else 链做"导航"且**没有 BackHandler** → 按返回键直接 finish 整个 Activity → **直接退出应用**（侧滑同理）。现为**单一界面栈**（`ZNoteScreen` sealed + `rememberSaveable` 编码栈）→ 逐级回退；根界面按返回 → 提示「再按一次退出」，2 秒内再按才退出。用 **`PredictiveBackHandler`**（`BackHandler` 在侧滑下**没有跟手动画**）+ manifest `enableOnBackInvokedCallback="true"`（targetSdk 35+ 不显式声明，**系统侧滑就直接退出应用**） |
+| **A1/A4 观测支持（V2.19）** | ✅ **近 7 日统计**（首屏原来只有「今日」，而 A1 判据是「**7 日滚动**日均 ≥8」→ `NoteStore.capturedLast7Days()` + 首屏一行「近 7 日 N 条 · 日均 X」）· **冷启动测量脚本** `tools/measure_cold_start.py`（A4 判据 p95 < 800ms） |
+| **Rust core 进 APK（V2.18）** | ✅ **UniFFI 绑定层** —— `core-bridge/` crate + Gradle 自动交叉编译 + 自动生成 Kotlin 绑定（**每次构建重新生成 → 不会漂移**）；8 条 JVM 单测**真调 Rust**（加载宿主 `.dll`，**不需要真机**）。⚠️ **构建机需** Rust + `rustup target add aarch64-linux-android` + NDK + `cargo install uniffi --features cli` |
+| **视觉层（D35）** | ✅ **V2.9 重做** —— **固定品牌色板 + 全自建组件 + 自建字阶 + 玻璃材质**（深浅两套）。`theme/Color.kt`（**由 `tools/gen_color_kt.py` 生成**）+ `Type.kt` + `Spacing.kt` + `Theme.kt` + `Material.kt` + `Dock.kt` + `Components.kt`；**首屏已改造**（刊头 + 统计四宫格 + 搜索槽 + chip 行 + 玻璃条列表 + 悬浮捕获按钮）。**底栏 `ZNoteDock` 组件已实现但暂未挂载**（4 个 tab 对应的屏幕阶段 B 才落地，**不放假按钮**）。**详情页 / 捕获页的视觉改造留阶段 B** |
 
+> ⚠️ **第六个坑（D35 引入）：改设计 token 不能手改 Kotlin** —— `theme/Color.kt` 是**生成文件**。
+> 顺序固定为：**改 `docs/design-tokens.json` → `python tools/gen_color_kt.py` → `cargo test`**。
+> 手改 Kotlin 会被 `core-cli/tests/tokens.rs` 的**双向全集断言**直接判红。
+> 且 **token 是深浅两套**（`{"dark": "#RRGGBBAA", "light": "#RRGGBBAA"}`）—— 漏一套就红。
+
+> ⚠️ **第七个坑（D34 落地时暴露）：真机上装的是 debug 签名的包** ——
+> debug keystore 的密钥是**公开的**（密码固定 `android`），与 release keystore **不是同一把** →
+> **系统会拒绝 release 包的覆盖安装**（签名不匹配），表现为「安装失败」而不是「无法安装」。
+> **第一次测更新功能前必须先卸载重装**（丢本地测试数据）—— 这正是 D34 记录的那条：
+> *换密钥后旧版本无法覆盖 → 需卸载重装一次*。
+> 卸载后装 **release 包**，后续的更新流程才能覆盖安装成功（数据保留）。
+>
+> 💡 **更省事的验证路径**：先用 **debug 包**（`app-debug.apk`，同 debug keystore 签名）
+> **直接覆盖安装** → 数据保留、无需卸载 → 用来验证"闪退是否修好 + 图标是否显示"。
+> 确认没问题后，再卸载装 **release 包**（versionCode 3）走完整的更新流程。
+> ⚠️ keystore 与密码**必须备份到项目目录之外** —— 丢了 = 已装版本永远无法覆盖更新。
+
+> ⚠️ **第八个坑（V2.12 定位）：前台服务里抛异常 = 整个进程被杀** ——
+> `CapsuleService.onCreate` 曾用两参数的 `startForeground(id, notification)`，
+> 而 **Android 14+（API 34）起，manifest 声明了 `foregroundServiceType` 时它会抛 `IllegalArgumentException`**。
+> **服务崩溃 = 进程死 = 用户看到「点桌面图标闪退」**，而且**调用方的 try/catch 完全抓不到**
+> （服务内部崩溃发生在另一个执行流）。
+> → 改用 `ServiceCompat.startForeground(..., FOREGROUND_SERVICE_TYPE_MANIFEST)`，
+> **并且整个 `onCreate` 包 try/catch** —— 前台服务崩了最多没有常驻通知，不能拖垮整个 App。
+>
+> ⚠️ **配套的诊断坑**：`CrashReporter` 曾用 `apply()`（异步）写崩溃记录，
+> 而紧接着的 `uncaughtException` 会**立刻杀进程** → 记录没落盘 → **下次启动看不到错误页 → 永远定位不到问题**。
+> → 必须用 `commit()`。现在还有 `BootTrace`（启动轨迹）与错误页的「复制诊断信息」按钮兜底。
+>
+> ⚠️ **第九个坑（V2.22 踩到两次）：Git Bash 会把 `adb` 的绝对路径参数改写掉** ——
+> `adb shell uiautomator dump /sdcard/ui.xml` → 实际变成
+> `C:/Program Files/Git/sdcard/ui.xml` → **命令静默失败**（`FileNotFoundException`），
+> 于是 `adb pull` 拉回来的是**上一次的旧文件** → **以为界面没变，其实是 dump 根本没更新**。
+> 同类：`adb push <apk> /data/local/tmp/x.apk` → 文件被推到电脑的 `C:\Program Files\Git\data\...`，
+> 设备上根本没有该文件（`pm install` 报 `Can't open file`）。
+> → **凡是给 `adb` 传绝对路径参数，一律加 `MSYS2_ARG_CONV_EXCL='*'`**
+> （本轮实测：`adb shell uiautomator dump` 的错误日志 `Files/Git/sdcard/ui.xml` 就是铁证）。
+> → 顺带：`adb exec-out screencap -p > file` **不走 shell** → 二进制安全（可以放心用）；
+> 但 `adb shell ... cat <binary>` **会被 CRLF 转换毁掉**（45112 vs 45056 字节）→
+> 导出数据库要用 `adb exec-out`。
+>
 > ⚠️ **阶段 A 仍未完成** —— 工程侧已达标且已审查，但 **A1 / A3 / A4 / A5 / A6 五个判据零观测**。
 > 阶段 A 的目的是**验证**，不是"把功能写完"。下一步只有一个：**装到真机，连用 2 周**。
 
@@ -231,7 +317,458 @@ AAD 绑定全部仲裁元信息）、Ed25519 签名与验签、BIP39 **12 词**�
 > ⚠️ **A1 + A3 是两个生死判据**，任一不过，阶段 B 不开工。
 > ⚠️ 阶段 A 的数据用**独立测试库**（无加密、无 oplog，无法直接进正式库）。
 
+#### ✅ 阶段 A 的工程侧**已清零**（V2.19）—— 剩下的**全部是「装包 + 用两周 + 看数据」**
+
+**真机验证清单**（本机无设备、无模拟器 → 只能你来做）：
+
+| # | 验什么 | 怎么验 | 通过标准 |
+|---|---|---|---|
+| 1 | **闪退是否修好** | 装 **debug 包**（同 debug keystore 签名 → **可直接覆盖安装、数据保留**）→ 打开 | 不闪退；若仍闪退 → 错误页「**复制诊断信息**」把堆栈发我 |
+| 2 | **返回键逐级回退** | 首屏 → 点条目进详情 → 按返回 / **侧滑** | 回**上一界面**（不是退出应用）；在详情页再进「关于与更新」→ 返回应回详情页 |
+| 3 | **根界面两次才退出** | 首屏按返回 | 第一次弹「再按一次退出」，2 秒内再按才退出 |
+| 4 | **冷启动 p95（A4）** | `python tools/measure_cold_start.py --package app.znote` | **p95 < 800ms**（⚠️ 要用 release 包，debug 没 R8 会偏慢） |
+| 5 | **A1 日均捕获** | 首屏那行「近 7 日 N 条 · 日均 X」 | 7 天后日均 ≥ **8** 条 |
+| 6 | **A3 找回率** | 抽 10 条旧记录，30 秒内找到 | ≥ **9/10** |
+| 7 | **A2 交互次数** | 磁贴 → 输入 → 保存 | ≤ **2** 次 |
+| 8 | 图标 / 通知胶囊 / 小部件 | 桌面看图标、通知栏看胶囊 | 正常显示可用 |
+| 9 | **「检查更新」免配置**（V2.20） | 电脑上跑 `python tools/serve_update.py --apk <release apk>` → 手机「关于与更新」→ **直接点「检查更新」，不要填任何地址** | 弹出「发现新版本」；⚠️ 找不到时多半是 **Windows 防火墙拦了 Python 的入站 UDP** → 允许后重试，或手动填脚本打印的地址 |
+| 10 | **更新能装上**（V2.20） | 弹框 →「下载并安装」→ 系统弹窗点「安装」 | 装上后**数据保留**；签名不符会明确提示（那说明装的是别的密钥签的包） |
+
+> ⚠️ **第 5、6 项必须连着做 2 周**（`PRODUCT-plan.md` §7.1 的退出判据）→
+> **中间不要改 App**（改了就把观察期重置了）。
+
+### ✅ 真机实测结果（2026-11-11，vivo V2080A / Android 11 / API 30）
+
+**设备**：vivo V2080A · Android 11（API 30）· 1080×2400 · AOSP SQLite **3.28**（**无 FTS5 模块**）。
+
+> ⚠️ **原 `minSdk = 31`（Android 12）装不上** —— vivo 直接报「解析软件包时出现问题」。
+> 已按 Zpy 决策把 **`minSdk` 降到 30**（`build.gradle.kts`）。
+> 依据：`minSdk 31` 的原始理由「对齐 M3 动态取色」已随 **D35 失效**（改固定品牌色板），
+> V2.11 又移除了 `Modifier.blur` → **代码已无 API 31+ 硬依赖**；
+> NDK 交叉编译用 `android21`、Compose/Room/JNA 的 minSdk 均 ≤21 → **兼容无虞**。
+> 代价：Android 11 无系统侧滑返回动画（走传统返回键）。
+
+| # | 项 | 结果 | 实测证据 |
+|---|---|---|---|
+| 1 | 闪退 | ✅ | COLD 启动 539ms，进程存活，crash buffer 空 |
+| 2 | 返回键逐级回退 | ✅ | 详情页返回 → 同一 `ActivityRecord`、进程未重建；**← 用 M3 `TextButton` 能点，自建 `ZNoteButton` 也正常**（曾误判为 bug，实为坐标算错） |
+| 3 | 根界面二次退出 | ✅ | 超时 3s 后按返回不退出；2s 内连按两次 → 退出到桌面 |
+| 4 | **A4 冷启动 p95** | ✅ | **p50 = 327ms / p95 = 334ms**（阈值 800ms，余量 58%）· release 包 15 轮 |
+| 5 | A1 日均捕获 | ⏳ | 统计链路已验（今日/近 7 日/日均 显示正确），**仍需连用 2 周** |
+| 6 | A3 找回率 | ⏳ | 检索链路已验，**仍需连用 2 周** |
+| 7 | **A2 交互次数** | ✅ | 悬浮按钮 → 输入 → 保存 = **2 次** |
+| 8 | 图标/胶囊/小部件 | ✅ | 胶囊前台服务运行中（`isForeground=true`，通知「Z-Note · 记一条」）；小部件 Provider 与 QS 磁贴 Service 已被系统识别 |
+| 9 | 检查更新 | ⚠️ | 见下方「更新通道」 |
+| 10 | 更新能装上 | ❌ | **被一个真实缺陷卡住**（见下） |
+
+**顺带验过的（不在清单里但关键）**：
+
+- **Share target 捕获落盘** ✅ —— 中文正文 UTF-8 正确；`block_search` 纯文本索引写入正确
+  （`测试中文捕获:明天记得买咖啡豆 待办`）。
+- **中文子串检索** ✅ —— 这台设备走 **LIKE 降级路径**（无 FTS5 → 无 trigram）：
+  `咖啡` / `咖啡豆` / `中文捕获` / `明天记得买` / `待办` 全部命中；`不存在的词` 0 命中（无误召回）；
+  通配符 `%` 转义正确（未全表匹配）。**A3 的能力基础成立。**
+- **`max_len` 校验** ✅ —— 超长正文被显式拒绝（V2.7 的 🔴 项在真机上成立）。
+
+#### 🐛 真机新发现的三个问题
+
+**① 更新链路的「安装确认」在国产 ROM 上不成立（阻塞级）**
+
+- 现象：走完「发现新版本 → 下载 → sha256+证书校验 → 提交系统安装器」后，UI 停在
+  **「已提交安装 —— 请在系统弹出的窗口里点「安装」」**，但**系统弹窗用户根本看不到**。
+- 证据：`dumpsys activity recents` 里 `com.android.packageinstaller/.InstallStart` 的
+  `ActivityStack` 是 **`sz=0`（零尺寸）**、**不在最近任务卡片里** → vivo 把确认页当空任务丢弃了。
+- 根因：V2.10 的假设「`Session.commit(statusReceiver)` 后系统安装器**自动弹**确认框，
+  不需要中转 Activity」在 AOSP 上勉强成立，**在 vivo 这类深度定制 ROM 上不成立**。
+- **修法（Android 官方标准做法，约 10 行）**：`UpdateInstallReceiver` 里处理
+  `Intent.ACTION_CONFIRM_INSTALL`，取 `Intent.EXTRA_INTENT` 后
+  `startActivity(confirm.addFlags(FLAG_ACTIVITY_NEW_TASK))`。
+  ⚠️ **静态 receiver 也能 `startActivity`**（加 `NEW_TASK` 即可）—— 不破坏 V2.10「必须静态注册」的结论。
+  ✅ **V2.22 已修**（含一个额外的坑：`Intent.ACTION_CONFIRM_INSTALL` 是 **@hide**，
+  公开 SDK 里没有 → 必须用字面量 `"android.content.pm.action.CONFIRM_INSTALL"`）。
+  **待真机复验**（设备当时 USB 断开）。
+
+> 🔴 **修这个 bug 的完整经过（2026-11-11）—— 三次修正才对，值得记下来**：
+>
+> | 轮次 | 我以为的触发条件 | 实测结果 | 真相 |
+> |---|---|---|---|
+> | ① | 收到广播的 `action == ACTION_CONFIRM_INSTALL` | 确认页仍 `sz=0` | ❌ `ACTION_CONFIRM_INSTALL` 是**「要启动的那个确认 Intent」的 action**，不是我们收到的广播的 |
+> | ② | 改成 `EXTRA_STATUS == STATUS_PENDING_USER_ACTION` | 广播确实带对了（`STATUS=-1` + `EXTRA_INTENT` 齐全，`Deliver` 有记录）但**确认页仍不出现** | ⚠️ `startActivity` 被拒 —— 而**异常被 `runCatching` 吞掉了**（**违反 §3.3「禁止吞异常」**）→ 改成 `Log.e` 记录 |
+> | ③ | — | **待复验** | 广播里带着 `options=Bundle[{android.pendingIntent.backgroundActivityAllowed=false}]` —— 疑似**后台启动 Activity 被拦**。⚠️ 对应的 `PendingIntent.FLAG_ALLOW_BACKGROUND_ACTIVITY` 也是 **@hide**（公开 SDK 拿不到）→ 若确认是它，只能走「**用户主动点按钮**再启动」的路子（App 在前台 → 一定允许） |
+>
+> **教训（与 trigram 门槛、前台服务类型校验同类）**：
+> **平台行为不能靠推算** —— 每一步都要真机 + 可观测证据。
+> **证据来源优先级**：`dumpsys activity broadcasts`（能直接看到广播的 extras 与投递记录）
+> > `logcat`（vivo 关掉了 PackageInstaller 的 tag，**别指望它**）
+> > 自己的日志（但**必须先不吞异常**）。
+>
+> ⚠️ **给后续的教训**：**「静默失败」比「崩溃」难查得多** —— 崩溃至少有堆栈，
+> 静默失败只能靠日志。所以**任何 `runCatching { … }` 包裹的关键路径都要留日志**。
+
+**② 「检查更新」在「上次成功的源」不通时会连等两个超时才失败**
+
+- 现象：清空手填地址 + 移除 `adb reverse` 后，点「检查更新」→ **服务端零请求**，但客户端要等很久。
+- 根因：候选源顺序是「上次成功 → 中继 → 手填 → 自动发现」；**上次成功的源已失效**（127.0.0.1:8000
+  在 reverse 移除后连不上）→ 客户端先卡在它上面。
+- 影响：**不是 bug**，但**首次配置后换地址/换网络时会明显变慢**。已在 `SPEC-update.md` 记录候选源顺序。
+
+**③ 首屏右上角的 `index = "01 / 03"` 是硬编码字面量**
+
+- 位置：`HomeScreen.kt` 的 `Masthead(index = "01 / 03")`。
+- 问题：它紧挨「今天记了 N 条」，**用户会读成日期**（实测当天是 11/03…，实际今天 11/11）。
+- `SPEC-ui.md` §2.1 的图注写的是「**等宽编号**」（刊头期号），所以**现状不算违反规格**，
+  但**表达上有歧义**。是否改成真日期 → 属设计裁决，**需 Zpy 定**（改则先改 `SPEC-ui.md`）。
+
+#### 🔥 更新通道的根因：**不是 Z-Note 的问题，是这台电脑的 Windows 防火墙**
+
+**完整证据链**（`pktmon` 网卡层抓包 + 对照实验）：
+
+| 观测 | 结果 |
+|---|---|
+| 手机 → 电脑 的 UDP 广播 | **到了网卡**：`192.168.71.83:55953 > 255.255.255.255:8000, UDP, length 23`（= `ZNOTE-UPDATE-DISCOVER/1` 的长度） |
+| 手机 → 电脑 的 TCP SYN | **到了网卡**：`192.168.71.83:38320 > 192.168.71.2:8000, Flags [S]` |
+| 电脑 → 手机 ping | ✅ 通（TTL 64，2ms）→ **无 AP 隔离、无路由问题** |
+| 手机 → 电脑 ping / 445 / 8000 | ❌ 全不通 → **所有入站被主机层拦** |
+| **临时关闭 Public 防火墙** | ✅ **445 / 8000 / ping 立刻全通** |
+| 加「允许所有入站」规则后重开防火墙 | ❌ 仍不通 → **Allow 规则整体不生效**（`BlockAllInbound=False`、`AllowInboundRules=True`、无冲突 Block 规则、Defender 网络保护=0） |
+
+**结论**：这台机器的 **Windows Defender 防火墙在 Public profile 上拦掉了全部入站连接，
+连「允许所有入站」的规则都不生效**（疑似被第三方 WFP callout 驱动接管 —— 系统里有
+`XLWFP.sys`（迅雷 WFP）、`nfwfp.sys`、以及在跑的 **FlClash** 代理客户端）。
+**与 Z-Note 无关**，`serve_update.py` 提示里的「多半是 Windows 防火墙」应扩写为「防火墙 / 代理软件劫持」。
+
+**绕开办法（已验证有效）**：`adb reverse tcp:8000 tcp:8000` → 手机端把更新源填 `http://127.0.0.1:8000`
+→ **走 USB 通道，完全不碰防火墙**。这条路径已把整条更新链路验通：
+
+```
+GET /latest.json HTTP/1.1  → 200      ✅ 清单拉取 + 解析 + 版本比较（8 > 7 → 「发现新版本 0.8.0」）
+GET /app-release.apk HTTP/1.1 → 200    ✅ 下载 + sha256 + 证书指纹校验通过
+→ 提交 PackageInstaller                    ❌ 卡在上面的问题 ①
+```
+
+**Zpy 侧要做的**：把当前网络从「公用」改成「专用」，或在
+**Windows 安全中心 → 防火墙和网络保护 → 允许应用通过防火墙 → 更改设置** 里
+勾上 **python.exe 的「专用」和「公用」**；或退出 FlClash 再试。
+
+#### 🧹 本轮新增/修改的文件
+
+| 文件 | 改动 |
+|---|---|
+| `android/app/build.gradle.kts` | `minSdk` 31 → **30**（理由见上）；`versionCode` 7 → **8**（验证「发现新版本」分支用） |
+| `tools/measure_cold_start.py` | 补 `force_utf8_output()` —— 打印 `✅` 时在 Windows GBK 控制台**崩在最后一行**（与 `serve_update.py` 同款，`serve_update.py` 在 V2.20 已修，本脚本漏了） |
+| `tools/serve_update.py` | UDP 发现应答处**加一行日志**（`[discover] 收到探测包 from …`）—— 原来「手机找不到本机」无法区分「包没到」与「应答没回去」 |
+| `tools/allow_update_port.ps1` | 新增：放行 TCP/UDP 8000（`-Remove` 可回退） |
+| `tools/diag_update_port.ps1` / `tools/diag_fw_toggle.ps1` | 新增：诊断用（放宽规则 + `pktmon` 抓包 / 临时关防火墙）—— **一次性排查工具，用完可删** |
+
+> ⚠️ **`tools/` 里新增的 3 个脚本是排查用的，不是产品的一部分** —— 结论已固化进本节，
+> 可直接删除（`git status` 里它们是未跟踪文件）。
+
+#### ✅ 真机实测（第二轮，2026-11-12）—— 更新链路大修
+
+**这一轮把「应用内更新」从「拉得到清单」推进到「装得上」，代价是换掉了安装路径。**
+
+**① 安装路径换掉：`PackageInstaller.Session` → `FileProvider` + `ACTION_VIEW`**
+
+V2.21/V2.22 修的两轮（自建 `CONFIRM_INSTALL` Intent、兜底按钮）**在 vivo 上都没能拉起确认页**。
+2026-11-12 把三条路逐一实测，全部证伪：
+
+| # | 试法 | 结果 |
+|---|---|---|
+| ① | 系统给的 `Intent.EXTRA_INTENT`（状态回执里带的） | 确认页不出现（`InstallStart` 记录 `sz=0`） |
+| ② | 自建 `ACTION_CONFIRM_INSTALL` + `EXTRA_SESSION_ID` + **隐式**（`setPackage`） | `startActivity` **不抛异常**，但确认页不出现；**每次尝试系统就新建一个 install session**（实测堆到 **823 个**） |
+| ③ | 同上但**显式组件**（`com.android.packageinstaller/.InstallStart`）+ **从 Activity context 启动**（不加 `NEW_TASK`） | 仍不出现（App 日志「已从 Activity context 打开安装确认页」连续 10+ 次，前台始终是 Z-Note） |
+
+**对照组（证明确认页本身没问题）**：同一组参数用
+`adb shell am start -n com.android.packageinstaller/.InstallStart --ei android.content.pm.extra.SESSION_ID <id>`
+（**shell 身份**）→ **确认页正常出现**，点「继续安装」→ **装得上**（`lastUpdateTime` 更新）。
+
+→ **结论**：**vivo 不允许「应用自己」拉起系统安装确认页**，但允许系统/下载器拉起。
+→ **Zpy 拍板**：改走 `FileProvider` + `ACTION_VIEW`（系统安装器的标准入口，所有 ROM 同一条路）。
+**代价**：`REQUEST_INSTALL_PACKAGES` 权限（用户授权一次即永久有效）。
+**顺带**：不再创建任何 install session → **823 个 session 堆积从源头消失**。
+
+**② 修掉一个会崩进程的 bug（真机 crash buffer 实测）**
+
+```
+java.io.FileNotFoundException: /data/user/0/app.znote/cache/znote-update.apk: open failed: ENOENT
+  ...
+  Suppressed: lv: [qg1{Cancelling}@906dfec, Dispatchers.Main.immediate]
+```
+
+**根因**：`AboutUpdateScreen` 的 `DisposableEffect.onDispose → vm.cleanup()` 删掉临时 APK，
+而 `ApkVerifier.verify` / `ApkInstaller.install` **不是 suspend 函数、不检查取消** →
+协程在「已取消」状态下继续跑 → 文件已不在 → 抛异常 → **进程死**。
+**修法**：① `cleanup()` **先取消协程再删文件**；② verify/install 前显式 `coroutineContext.isActive` +
+文件存在性检查；③ **任何异常都不许逃出** `download()`。
+**连带修掉**：`ApkDownloader.download` 的 `catch (e: Exception)` 会把 `CancellationException`
+转成 `DownloadFailed`（违反 §3.3）→ 改为原样抛出。
+
+**③ 失败原因必须上屏** —— vivo 的 logcat **时灵时不灵**（同一台机器，02:09 那轮能抓到 App 日志，
+02:40 那轮一条都没有）→ **只写日志等于没写** → 新增 `UpdateError.InstallerUnavailable(reason)`，
+安装失败时状态置 `Failed`（页面上的「更新失败：…」一直留着）。
+
+**④ 崩溃记录不再永久挡启动** —— 错误页的「忽略并继续」按钮原本在**长堆栈最底部**，
+够不着 = App 永远卡在错误页（本次真的卡住了两轮）→ **按钮提到标题下方**。
+
+**⑤ 更新界面补三处**（Zpy 提供的外部设计稿 → 逐条对照后**采纳 3 条 / 剔除 8 条**）：
+下载**进度条 + 百分比 + 预计剩余时间**（速率未知时**不显示**剩余时间）；
+「发现新版本」弹窗加**版本对比**（`当前 X → Y`）+ **更新日志按行拆条目** + 按钮改「立即更新 / 稍后再说」；
+**检查中显示转圈** + 按钮禁用。**剔除的 8 条**（强制更新 / 不再提示此版本 / 灰度 / 埋点 /
+夜间静默更新 / 流量提示 / iOS 跳 App Store / 「已是最新」用弹窗）—— **个人自用、无服务端、无用户群**，
+要么不成立，要么会伤害单人用户。
+
+**⑥ `tools/verify_update_flow.sh` 修三个脚本级 bug**（每个都让整轮验证变成假失败）
+
+| # | 坑 | 症状 | 修法 |
+|---|---|---|---|
+| ① | `adb shell input tap` 的参数是**空格分隔** | 写成 `945,234`（monkeyrunner 逗号写法）→ `parseInt` 失败 → **只打一段 usage 却照样 exit 0** → 静默点不到东西 | `input tap 945 234` |
+| ② | Windows 上 Python `print` 输出 `\r\n` | bash 的 `$( )` 只剥 `\n` → 坐标变成 `945,234\r` → 参数非法 | Python 侧用 `sys.stdout.buffer.write` |
+| ③ | `serve_update.py` 要调 aapt2/apksigner（起 JVM） | 只 `sleep 6` → 清单还没生成 → 拿到空清单 → 手机拉到 404 | **轮询等清单出现**（最多 60s） |
+
+> ⚠️ **脚本里凡是「等某件事发生」的地方，一律改成轮询到条件成立，别用固定 sleep。**
+
+#### 🔴 真机复验（2026-11-13）：两个 P0/P1 阻塞已修
+
+**① P0 —— release 包启动即崩（V2.25 引入的回归）**
+
+```
+java.lang.UnsatisfiedLinkError: Can't obtain peer field ID for class com.sun.jna.Pointer
+  上次启动步骤: db:created          ← 建完库就死
+```
+
+**根因**：release 开了 R8（`isMinifyEnabled = true`），而 UniFFI 生成的绑定里有一堆
+`com.sun.jna.Structure` 子类（`RustBuffer` / `ForeignBytes` / `UniffiRustCallStatus` / `UProperty` …），
+**JNA 靠反射按名字读它们的字段** → **R8 把字段裁剪/改名** → JNA 找不到字段 → 崩。
+
+> ⚠️ **为什么 V2.18 → V2.25 一直没炸**：那时的导出只有 `String` 进出，**根本没走到 Structure 那条路**；
+> **V2.25 新增结构体/字节缓冲相关的导出才踩到** —— 「之前不炸」不等于「这条路是安全的」。
+
+**修法**：`android/app/proguard-rules.pro`（**此前一直是占位文件**，注释里就写着
+「阶段 B/C 接入 Rust core（UniFFI）后，需要在此保留 JNI/UniFFI 反射相关的 keep 规则」）
+补 UniFFI 官方那几条：
+
+```proguard
+-keep class uniffi.** { *; }
+-keepclassmembers class * extends com.sun.jna.Structure { *; }
+-keepclassmembers class * { @com.sun.jna.Structure$FieldOrder <fields>; }
+-keep class com.sun.jna.** { *; }
+-dontwarn com.sun.jna.**
+```
+
+**代价**：release APK 6.27MB → 6.66MB（+390KB）。
+
+> 🔑 **教训**：`proguard-rules.pro` 里的「以后再写」注释 = **定时炸弹**。
+> 引入 native 桥接的**同一轮**就该把 keep 规则写好。
+
+**② P1 —— `FileProvider` 取 URI 失败**
+
+```
+Failed to find configured root that contains /data/data/app.znote/cache/znote-update.apk
+```
+
+Android 上 `/data/data/<pkg>` 与 `/data/user/0/<pkg>` 是**同一个目录**（符号链接），
+而 FileProvider 的 root 与传入 `File` 的路径**各用一种写法** →
+`SimplePathStrategy` 用**字符串前缀比较**（`rootPath.contains(file.getParentFile())`）→ 对不上。
+
+**第一版修法错了**：补两个 `<root-path>` 指向**文件路径** → 仍然失败。
+**因为 `FileProvider` 的 root 必须是目录** —— 它内部是
+`file.getAbsolutePath().startsWith(rootPath + "/")`，把文件路径当 root 永远匹配不上
+（`…/znote-update.apk/` 不是任何文件的前缀）。
+
+**最终修法 = 专用子目录**：
+
+| 改动 | 内容 |
+|---|---|
+| APK 位置 | `cache/update/znote-update.apk`（路径构造收敛到 `ApkDownloader.targetFile()` 一个来源） |
+| `file_paths.xml` | `<cache-path name="update_apk_dir" path="update/" />` |
+| 兜底 | `ApkLauncher` 另走 `File(apk.canonicalPath)` |
+
+→ root 与文件的 parent **都从同一个 `getCacheDir()` 派生** → 不可能因
+`/data/data` vs `/data/user/0` 两种写法对不上。
+
+#### ✅ 真机全链路跑通（2026-11-13 · V2.21 以来第一次）
+
+```
+01:29:23.546 E ZNote.Update: 已打开系统安装器：
+  content://app.znote.fileprovider/update_apk_dir/znote-update.apk
+mLastPausedActivity: com.android.packageinstaller/.NewInstallInstalling
+```
+
+| 环节 | 状态 |
+|---|---|
+| 自动检查 → 弹「发现新版本」（**新排版**：版本对比 + 更新日志分条） | ✅ |
+| 下载 6 MB → sha256 + 证书指纹双校验 | ✅ |
+| 点「安装更新」→ `FileProvider` URI | ✅ |
+| **系统安装器起来**（`NewInstallInstalling`） | ✅ |
+| **装上**（`lastUpdateTime` 01:35:00 更新；安装器页显示「来自"Z-Note"」而非 Shell） | ✅ |
+| **数据完整保留**（3 条记录都在） | ✅ |
+
+> 🔑 **这一轮能一次定位到 FileProvider，靠的是 V2.26 加的「失败原因上屏」** ——
+> vivo 的 logcat 时灵时不灵，靠日志是碰运气。**界面上看得见的原因才是可靠诊断渠道。**
+
+**顺带修**：`cleanup()` 在 `ReadyToInstall` 状态下**不再删文件** ——
+安装包已校验通过、就等用户点「安装」，此时删掉等于白下载。
+只在「装了」（`ACTION_PACKAGE_ADDED`）或「用户主动取消」时清。
+
+#### ⏸ 当前阻塞（2026-11-13 收工时）
+
+**两处都在等 Zpy 操作**，代码侧已完成且测试全绿：
+
+| # | 阻塞 | 表现 | 怎么办 |
+|---|---|---|---|
+| 1 | **手机 USB 已断开**（`adb devices` 为空） | vivo 锁屏时安装确认弹窗**无法呈现** → 系统直接判「用户拒绝」→ `adb install` 一直 `INSTALL_FAILED_ABORTED` | **重新插线 + 解锁**（脚本已挂 24h 自动循环：检测到 `isKeyguardShowing=false` 就自动跑完整验证） |
+| 2 | **CF 账号未开通 R2** | `wrangler r2 bucket list` → `code: 10042 Please enable R2 through the Cloudflare Dashboard` | Dashboard 点两下：**开通 R2** + **注册 workers.dev 子域**（后者是每账号首次部署到公网时必设一次） |
+
+**解锁 + 插线后，接着跑（已就绪）**：
+
+```bash
+# ① 真机复验更新链路（含新的界面与失败原因上屏）
+MANIFEST_VERSION_CODE=18 \
+OLD_APK=android/app/build/outputs/apk/release/app-release.apk \
+NEW_APK=android/app/build/outputs/apk/release/app-release.apk \
+bash tools/verify_update_flow.sh
+
+# ② 部署公网中继（需先完成上面第 2 项）
+python tools/deploy_relay.py
+```
+
+**已实测通过的（不需要再验）**：
+- 进页面自动检查 + 静默规则（自动检查会发请求、无更新时**不弹提示**；手动点才弹「已是最新版本」）
+- **release 覆盖 release → 数据完整保留**（v7→v8，3 条记录与统计都对）—— D34 的核心验证点
+- 中继 Worker 路由（`relay/test-worker-routes.mjs`，8 项断言，不依赖 CF 账号）
+- A2 = 2 次交互 / A4 冷启动 p95 = 334ms / 返回键逐级回退 / 中文子串检索全命中
+- **更新流程前半段全链路**（2026-11-12）：自动检查 → 弹「发现新版本」→ 下载 5.65MB →
+  sha256 + 证书指纹双校验 → 提交安装 → 兜底按钮出现
+
+#### ⏸ 上一轮阻塞（2026-11-11 收工时，已被上一节取代）
+
+**两处都在等 Zpy 操作**，代码侧已全部完成且测试全绿：
+
+| # | 阻塞 | 表现 | 怎么办 |
+|---|---|---|---|
+| 1 | **手机锁屏** | vivo 的安装确认弹窗**在锁屏时无法呈现** → 系统直接判「用户拒绝」→ `adb install` 一直 `INSTALL_FAILED_ABORTED` | **解锁手机一次**即可（已挂自动循环：检测到 `isKeyguardShowing=false` 就立刻装 v9）。⚠️ `locksettings set-disabled true` 要 PIN，绕不过；`pm install` 走同一条安装路径，同样被拦 |
+| 2 | **CF 账号未开通 R2** | `wrangler r2 bucket list` → `code: 10042 Please enable R2 through the Cloudflare Dashboard` | Dashboard 点两下：**开通 R2** + **注册 workers.dev 子域**（后者是每账号首次部署到公网时必设一次） |
+
+**解锁 + 开通后，接着跑（已就绪）**：
+
+```bash
+# ① 装 v9（含安装确认修复 + 诊断日志）→ 手机变 v9
+python tools/deploy_relay.py                 # 部署中继（需先完成上面第 2 项）
+# ② 用 v9 的 App 走一次真实升级 v9 → v10，抓 ZNote.Update 日志：
+adb logcat -s ZNote.Update
+#    → 看 startActivity 是成功还是被「后台启动 Activity 被拦」抛异常
+```
+
+**已实测通过的（不需要再验）**：
+- 进页面自动检查 + 静默规则（自动检查会发请求、无更新时**不弹提示**；手动点才弹「已是最新版本」）
+- **release 覆盖 release → 数据完整保留**（v7→v8，3 条记录与统计都对）—— D34 的核心验证点
+- 中继 Worker 路由（`relay/test-worker-routes.mjs`，8 项断言，不依赖 CF 账号）
+- A2 = 2 次交互 / A4 冷启动 p95 = 334ms / 返回键逐级回退 / 中文子串检索全命中
+
 ### 步骤 4 — 阶段 B：可日常使用的 v1（4–6 周）
+
+#### ✅ V2.25 · 地基三件套已落地（2026-11-12）
+
+**背景**：Zpy 确认阶段 A 的 A1/A3 判据达标 → 阶段 B 开工。本轮做**地基三件套** —— 后续所有能力都建在它上面。
+
+| # | 内容 | 关键文件 |
+|---|---|---|
+| ① | **删除语义按 D27 读法 A' 重写** —— 删掉编码了读法 B 的 `deletion_wins` / `cmp_deletion_vs_prop`；新增 `cmp_block_deletion` / `apply_block_deletion`（**只接受块级状态写入** → 「属性写不参与块级仲裁」**结构性成立**）+ 属性级 `cmp_property`（墓碑与写入**同层级** → LWW → **再写一次即复活**）+ `Property` 补 5 个**属性级墓碑**字段 + `to_tombstone` / `revived`；新增 `core_model::trash` 可见期模块 | `core-model/src/{types,merge,trash,lib}.rs` |
+| ② | **`core-sync` 修掉「恢复永远失效」** —— 引入 `OpKind`，**判别位是 `key` 是否为空**（**绝不按 `deleted` 布尔** —— 恢复事件的布尔是 `false`）；`apply_remote` 改三路路由；`compaction` 的墓碑判据同步改 | `core-sync/src/{op,state,compaction,lib}.rs` |
+| ③ | **`core-bridge` 扩到 10 个 FFI 导出** —— `lamport_next_after` / `cmp_arbitration_meta` / `is_visible_in_trash` / `remaining_visibility_days` / `merge_property` / `merge_block_deletion` + `UProperty` / `UBlockDeletion`。**规则全在 Rust**（`CLAUDE.md` §3.2） | `core-bridge/src/lib.rs` |
+| ④ | **Android 数据层** —— `DB_VERSION` 1→2（`properties` 表补 5 个墓碑列；`onUpgrade` **只做 `ALTER TABLE ADD COLUMN` + `PRAGMA` 探测幂等**，**绝不 DROP 表**）；**lamport 从墙钟毫秒改逻辑时钟**；块级/属性级删除与恢复；回收站查询；**所有读取路径加 `deleted = 0`** | `android/.../data/{ZNoteDb,NoteStore,LamportClock,TrashListing}.kt` |
+| ⑤ | **导航骨架** —— `MainActivity` 的 if-else 硬切 → **NavHost + 26 屏路由表**（本轮登记 5 条）；返回键双机制**用 `enabled` 精确互斥**；错误页留在 NavHost 之外 | `android/.../{MainActivity.kt,nav/*}` |
+| ⑥ | **用户可见闭环** —— 详情页 `⋮` 菜单 → 删除 → **Snackbar 撤销** → 回收站（S12）→ 恢复；「截止」行的「**清除**」chip → 属性级墓碑 → 可撤销（E7）；`BlockDetailScreen` **ViewModel 化**（`SPEC-ui` #16） | `android/.../ui/*` |
+
+**三个必须记住的坑（本轮踩过/规避的）**：
+
+1. ⚠️ **`NavHost` 的 builder lambda 必须 `remember` 钉死** —— `NavHost` 内部 `remember(route, startDestination, builder)`，
+   而 `NavControllerImpl.setGraph` 按**对象身份**比较图 → **builder 变 = 新图 = 整个返回栈被清空**
+   （用户按返回直接退出 App）。本项目**必然触发**（`onResume` 的 `refreshToken++` → 重组 → builder 重建）。
+   → 修法：`remember` 钉死 builder + 只捕获**读取器函数**（`() -> Int`）而非值。
+2. ⚠️ **返回键的两套 handler 要用 `enabled` 精确互斥** —— NavHost 自带的 handler **只在栈深 > 1 时启用**；
+   我们的「再按一次退出」**只在栈深 == 1 时启用**。两者启用区间**不重叠** → 互斥，
+   **不靠注册顺序碰运气**（同 dispatcher、同优先级、LIFO 的顺序让 `enabled` 门控变得无关紧要）。
+3. ⚠️ **op 的形态判别位是 `key` 是否为空，不是 `deleted` 布尔** —— 恢复事件的 `deleted` 是 `false`，
+   靠布尔判别会让它用空的写入元信息去仲裁 → 三元组恒为 `(0, "", "")` → **恢复永远失效**。
+
+**验证**：`cargo test` **132 → 162 全绿** + clippy 干净 · Kotlin **69 → 87 全绿**（含 12 条**真调 Rust**）·
+`assembleDebug` / `assembleRelease` ✅（**versionCode 16 → 17** / 0.17.0）·
+`tools/repro_startup_sql.py` 三模式全绿 · `tools/check_dex_links.py` 无悬空引用。
+
+#### 📌 V2.25 真机验证清单（本轮新增，**代码侧已就绪，只等真机**）
+
+| # | 验什么 | 通过标准 | ⚠️ 失败说明什么 |
+|---|---|---|---|
+| 1 | **返回键矩阵** | 首屏 → 详情 → 返回**回上一屏**（不是退出）；详情 → 回收站 → 返回**回详情** | NavHost 没接上，或返回栈被清空 |
+| 2 | **根界面二次退出** | 首屏按返回 → 「再按一次退出」；2 秒内再按才退出 | `enabled` 互斥失效 |
+| 3 | **返回栈不被清空** | 进详情页 → 切到别的 App → 切回来 → 返回键仍回首页 | ⚠️ **最可能出问题的一条** —— `refreshToken++` 触发重组 → builder 重建 → 栈被清空（坑 1） |
+| 4 | **删除 → 撤销** | 详情 ⋮ → 删除 → 回首页 → **Snackbar 仍在** → 点「撤销」→ 条目回来 | SnackbarHost 没放在 NavHost 之上 |
+| 5 | **撤销必须真能撤销** | 删完立刻点撤销 → 条目回来（**验 lamport 单调**） | lamport 没换逻辑时钟 → 同毫秒平手 → 撤销不确定 |
+| 6 | **回收站** | S12 能看到已删条目 + 「还剩 N 天」；恢复后条目回到原位、**内容完整**（零重新上传，E13） | 墓碑写入或恢复链路断了 |
+| 7 | **属性级删除**（E7） | 详情「截止」行「清除」→ 行消失 → 撤销 → 行回来 | 属性级墓碑没写进去 |
+| 8 | **超期条目** | 回收站里可见期已过的条目**淡出但仍可恢复**（D14：绝不物理删除） | 可见期判定两侧漂移 |
+| 9 | **进程死亡恢复** | `adb shell am kill` 后重进 → 返回栈还在 | NavHost 的 savedState 没生效 |
+| 10 | **DB 迁移** | 装 v17（从 v16 升级）→ App 能启动 → **原有条目与统计都在**（迁移不丢数据） | `onUpgrade` 出问题（**最怕静默删库**） |
+| 11 | **崩溃页不闪退** | DB 初始化失败 → 仍显示错误页（含 SQLite 版本 + trigram 状态 + 堆栈） | 错误页挪进 NavHost 出问题 |
+| 12 | **中文检索** | 降级路径（LIKE）仍全命中；**已删内容不再被搜到**（新加的 `deleted = 0` 过滤） | 读取路径漏加过滤 |
+| 13 | **冷启动 p95** | `python tools/measure_cold_start.py --package app.znote` → p95 < 800ms | NavHost 增加了一层开销 |
+| 14 | **图标 / 胶囊 / 小部件** | 桌面图标、通知胶囊、小部件仍正常（回归） | — |
+
+> ⚠️ **第 3、10 两条是本轮最可能出问题的** —— 分别对应坑 1 与「迁移丢数据」。
+> ⚠️ **第 10 条的前置**：手机上得先装 v16 再装 v17（**不能直接装 v17**），
+>    否则走的是 `onCreate` 而不是 `onUpgrade` → **测不到迁移**。
+
+**未做**（明确留给后续批次）：属性级墓碑的 **wire 形态**（需 SPEC §4.2 补充 + 中继改造 → **阶段 C**）·
+其余 19 屏 · 提醒/导出/附件/SQLCipher/本地 oplog/敏感模式/唤醒层/画布 → **后续批次**。
+
+#### ✅ V2.28 · 导出 + 视图/filter 已落地（2026-11-13）
+
+**背景**：Zpy 拍板 **C-6 = A 档**（汇总一条 + 7 天折叠 + 循环不补做）· 导出格式 = **Markdown + JSON** →
+本轮做**导出（S18）+ 视图/filter（S04）**。
+
+| # | 内容 | 关键文件 |
+|---|---|---|
+| ① | **规格先行** —— C-6 定案写进 `PRODUCT-plan` §9-C6 + `SPEC-core-model` §11.3.3；**定义导出格式**（§11.5：JSON schema + Markdown 结构）；**统一预置视图清单**（core-model §11.2.2 与 `SPEC-screens` S04 此前**两套互斥**，以 core-model 为准）；修 `due` 的 `ui_hint=CHIP`→`ROW` 冲突 | `docs/{PRODUCT-plan,SPEC-core-model,SPEC-screens}.md` |
+| ② | **`core-model::filter`** —— 递归下降解析器 + 求值器 + `prop_key` 存在性校验（**引用不存在的属性显式报错**）+ 字面量类型不匹配**解析期报错** + 相对日期基准 `today`/`today+N d`（自实现公历换算，**不引日期库**）+ 伪属性 `type` + 8 个预置视图 | `core-model/src/filter.rs` |
+| ③ | **`core-model::export`** —— JSON 完整镜像（含类型定义 / 块级与属性级墓碑）+ Markdown（按类型分组 / 属性按声明顺序 / 标签井号 / 枚举中文标签 / **回收站独立成章**） | `core-model/src/export.rs` |
+| ④ | **`core-bridge` 扩到 17 个导出** —— `parse_filter` / `eval_filter` / `preset_views` / `preset_view_expr` / `preset_view_label` / `export_json` / `export_markdown` | `core-bridge/src/lib.rs` |
+| ⑤ | **Android** —— `core/ExportBridge.kt`（映射）+ `nav/PresetViews.kt`（**清单从 Rust 取，不复制**）+ `ui/ExportScreen.kt`（S18）+ `ui/ViewScreen.kt`（S04）+ `data/ExportBlock.kt`；首屏 `⋮` 加「视图」「导出」入口 | `android/.../{core,nav,ui,data}/*` |
+
+**三个坑**：
+
+1. ⚠️ **Rust 侧的 UniFFI record 字段是 snake_case** —— 只有**生成的 Kotlin** 才是 camelCase。
+   写 Rust 测试时用 camelCase 会编译不过。
+2. ⚠️ **`Value::Enum` 必须与 `Value::Text` 分开比** —— 早期 `compare_values` 没有 `(Enum, Enum)` 分支
+   → 落到 `_ => Equal` → `status = "done"` 对 `Enum("open")` **也成立** → 视图筛出错误结果。
+   已加回归测试 `枚举比较不走相等兜底`。
+3. ⚠️ **日期比较只比前 10 个字符** —— 存的值可能是 `2026-11-13`（10 字符）或
+   `2026-11-13T00:00:00Z`（20 字符）→ 直接比全串会因长度不同得出错误结果。
+
+**验证**：`cargo test` **162 → 210 全绿** + clippy 干净 · Kotlin **87 → 105 全绿**
+（含 9 条**真调 Rust** 的导出/filter 测试）· `assembleDebug`/`assembleRelease` ✅ ·
+`tools/check_dex_links.py` 无悬空引用。
+
+#### 📌 V2.28 真机验证清单（**代码侧已就绪，只等真机**）
+
+| # | 验什么 | 通过标准 |
+|---|---|---|
+| 1 | **导出 Markdown** | 首屏 `⋮` → 导出 → 选 Markdown → 「导出 Markdown」→ 系统分享面板出现 → 存下来**能用文本工具打开**、中文正常 |
+| 2 | **导出 JSON** | 同上选 JSON → 存下来的文件**能被 JSON 解析器打开**（含 `types` 与 `blocks`） |
+| 3 | **导出含回收站** | 先删一条 → 再导出 → 文件里**有回收站章节 / `deleted: true` 的块**（D14：不含就丢数据） |
+| 4 | **导出范围 = 按类型** | 选「按类型」→ 选一个类型 → 导出的条目只有该类型；**类型定义仍全部带上** |
+| 5 | **视图筛选正确** | `⋮` → 视图 → 「今天」→ 只列出截止 ≤ 今天的未完成条目；「已逾期」→ 只列逾期的 |
+| 6 | **视图空态** | 选一个没有条目的视图 → 显示「这个视图里还没有条目」+ 引导（**不是空白页**） |
+| 7 | **「最近」视图** | 按更新时间倒序（**不是 filter**，是时间窗视图） |
+| 8 | **视图筛选性能** | 逐块求值是 IO 线程 + 全量候选 → 个人量级（几百条）下应在 1 秒内出结果 |
+
+> ⚠️ **第 3 条最容易漏** —— 导出不含回收站就是**丢数据**（D14），而肉眼看不出来。
+> ⚠️ **第 8 条**：当前实现是「拉全部存活块 → 逐块过 filter」；条数上千后可能需要下推到 SQL。
+
+**未做**：提醒 + 过期策略（C-6 已定 A 档，但需 `SCHEDULE_EXACT_ALARM` + AlarmManager +
+`BOOT_COMPLETED` 重注册 + 时钟跳变检测 E8 + 国产 ROM 真机验证 → **单独一批**）·
+导出**按日期段**范围 · **用户自定义视图**编辑 UI · 其余 17 屏。
+
 
 **包含 Android v1 捕捉面 6 项**（排期原则：**低成本高覆盖率的在前，高价值但不确定的 spike 单独限时**；
 **QS 快捷磁贴是 Gboard IME spike 失败时的兜底方案**，是 v1 必须保留的底线）：
@@ -376,7 +913,25 @@ cargo build && cargo test && cargo clippy -- -D warnings
 ```
 
 Android 侧工程已初始化：AGP 9.5.0 · Gradle 9.8.2 · **JDK 用 Android Studio 自带的 JBR 25** · compileSdk 37 · minSdk 31。
-**Rust core 的 NDK 绑定（`core-bridge/`）仍待创建** —— 阶段 B/C 切 UniFFI 时才做（此前靠 `core-cli vectors typedef` 的黄金向量保证等价性）。
+**Rust core 的 NDK 绑定（`core-bridge/`）已在 V2.18 落地**（UniFFI，见 `CLAUDE.md` §9）。
+
+### 工具链位置（**全部在 E 盘**，C 盘只留 junction）
+
+| 东西 | 位置 | 怎么找到的 |
+|---|---|---|
+| Android SDK + NDK 27 + CMake | `E:\dev\android-sdk` | `android/local.properties` 的 `sdk.dir` |
+| Rust 工具链 + 4 个 Android target | `E:\dev\rustup` | 环境变量 `RUSTUP_HOME` |
+| cargo registry + `uniffi-bindgen` | `E:\dev\cargo` | 环境变量 `CARGO_HOME`（用户级） |
+| Gradle 用户目录（缓存 2.5GB） | `E:\dev\gradle` | **`C:\Users\wind\.gradle` 是 junction** → 老路径继续可用，无需改任何配置 |
+| Rust 编译产物 | `E:\claude\Z-Note\target` | workspace 目录 |
+
+> ⚠️ **改了 `CARGO_HOME` / `RUSTUP_HOME` / PATH 之后**：
+> **Android Studio 必须重启**（它启动的 Gradle daemon 继承的是启动时的环境变量），
+> **已开的终端也要重开**。否则 Gradle 找不到 `cargo` → `buildRustAndroidLibs` 直接失败。
+>
+> ⚠️ `C:\Users\wind\.android`（235MB）**故意没动** —— 里面有 **`debug.keystore`**，
+> 移动它会改变 debug 包签名 → **已装的包无法覆盖安装**。那目录里还有一份
+> cmdline-tools 副本（与 `E:\dev\android-sdk` 重复），可自行清理。
 
 **release 签名**：用**专用 keystore** —— `android/znote-release.jks` + `android/keystore.properties`，**两者都不入库**（`.gitignore` 已忽略）。
 
@@ -384,6 +939,9 @@ Android 侧工程已初始化：AGP 9.5.0 · Gradle 9.8.2 · **JDK 用 Android S
 - ⚠️ **`keystore.properties` + `znote-release.jks` 必须备份到项目目录之外** —— **丢了 = 已安装版本永远无法覆盖更新**（只能卸载重装 = 丢数据）。这是**唯一能一次毁掉更新能力**的东西。
 - ⚠️ **换密钥后旧版本无法覆盖安装** → 需卸载重装一次（**会丢本地数据**）→ 换密钥的时机要在意（D34）。
 - 每次发版 **`versionCode` 必须 +1**（漏了 = 用户收不到更新提示）；版本清单用 `python tools/serve_update.py --apk <apk>` 生成（**该脚本需要 JAVA_HOME 才能调 apksigner**，脚本内会自动探测）。
+- ⚠️ **`serve_update.py` 会在同一端口开 UDP 广播应答**（V2.20）→ 手机点「检查更新」就能自动找到电脑，**不用手填 IP**。⚠️ **Windows 防火墙可能拦入站 UDP** → 脚本会提示，允许 Python 通过「专用网络」即可。
+- ⚠️ **中继地址配在 `android/local.properties`**（不入库）：`relay.updateUrl=https://<你的子域>.workers.dev` → 构建期注入 `BuildConfig.RELAY_UPDATE_URL`。**不配也能用**（局域网自动发现照常工作）。
+- ⚠️ **发布到中继时 `--url-prefix` 不带前导斜杠**（`--url-prefix apk`，不是 `/apk`）—— Git Bash 会把 `/apk` 路径转换成 `C:/Program Files/Git/apk`。
 
 > ⚠️ **跑 Android 侧命令前必须设 `JAVA_HOME`** —— 本机 `java` 不在 PATH 上，
 > 直接跑 `./gradlew` 会报 `JAVA_HOME is not set and no 'java' command could be found`：

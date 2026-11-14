@@ -41,7 +41,10 @@ object CaptureShortcut {
         val info = ShortcutInfoCompat.Builder(context, ID_CAPTURE)
             .setShortLabel(context.getString(R.string.shortcut_capture_short))
             .setLongLabel(context.getString(R.string.shortcut_capture_long))
-            .setIcon(IconCompat.createWithResource(context, R.drawable.ic_shortcut_capture))
+            // ⚠️ 用 **App 自己的 launcher 图标**（adaptive icon），不用单独的单色图标：
+            // 桌面快捷方式图标按惯例就该是 App 标识，而不是一个看不出属于哪个 App 的通用符号。
+            // adaptive icon 由 launcher 自己套遮罩 → 不会出现「容器套容器」的双层圆角。
+            .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
             // FLAG_ACTIVITY_NEW_TASK —— 从桌面启动需要独立任务栈；
             // **不加 CLEAR_TASK**：那会把已有的 Z-Note 任务栈一起清掉。
             .setIntent(
@@ -50,6 +53,14 @@ object CaptureShortcut {
             )
             .build()
 
-        ShortcutManagerCompat.requestPinShortcut(context, info, null)
+        // ⚠️ **必须包 try/catch** —— `requestPinShortcut` 会启动系统的确认 Activity，
+        //    而各家 ROM 对它的实现差异很大（有的直接抛 `ActivityNotFoundException` /
+        //    `IllegalStateException`）。它在**启动路径**上，崩了就是"点图标闪退"。
+        //    快捷方式是**锦上添花**的功能，失败只该跳过，不能拖垮启动。
+        try {
+            ShortcutManagerCompat.requestPinShortcut(context, info, null)
+        } catch (e: Exception) {
+            android.util.Log.w("ZNote", "请求固定快捷方式失败：${e.javaClass.simpleName}")
+        }
     }
 }

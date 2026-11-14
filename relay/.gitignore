@@ -1,0 +1,6 @@
+node_modules/
+.wrangler/
+dist/
+*.log
+# `npm test` 的 esbuild 产物（路由单测的输入）
+.tmp-worker.mjs

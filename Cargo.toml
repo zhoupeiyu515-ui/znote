@@ -5,6 +5,7 @@ members = [
     "core-crypto",
     "core-sync",
     "core-cli",
+    "core-bridge",
 ]
 
 [workspace.package]

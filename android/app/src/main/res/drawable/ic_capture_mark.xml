@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  捕获符号（**仅桌面小部件**用）。
+
+  Z 体系：与 launcher 图标同一个 Z 形（`ic_launcher_foreground.xml`），按 24dp viewport 重排。
+
+  ⚠️ **桌面快捷方式不用这个文件** —— 快捷方式直接用 App 的 launcher 图标
+  （`R.mipmap.ic_launcher`，见 `CaptureShortcut.kt`），adaptive icon 由 launcher 自己套遮罩，
+  不会出现「容器套容器」的双层圆角。
+
+  **为什么小部件要单独一份单色图标**：
+  - 小部件里只有 32dp（预览图 48dp），放完整的「深底 + 白 Z + 两行」会糊成一团；
+  - 小部件底色是自己画的白色圆角矩形（`widget_capture_background`）→ 浅底 → 必须深色填充。
+
+  **不设 `android:tint`** —— 与磁贴用的 `ic_tile_capture` 不同：
+  磁贴图标由系统渲染在深色底上，必须是白色。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FF1F2933"
+        android:pathData="M3.5,2 L20.5,2 L20.5,5 L7.5,19 L20.5,19 L20.5,22 L3.5,22 L3.5,19 L16.5,5 L3.5,5 Z" />
+</vector>

@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#1F2933</color>
+    <!--
+      launcher 背景层：深色底 + 浅色 Z（前景见 drawable/ic_launcher_foreground.xml）。
+      固定深色而非跟随系统主题 → 浅色/深色系统主题下图标观感一致，不需要 drawable-night 变体。
+      Android 13+ 的「主题图标」走 monochrome 层，由系统按壁纸主色着色，与本背景无关。
+    -->
+    <color name="ic_launcher_background">#1C1B1F</color>
 
     <!--
       桌面小部件配色 —— 固定色，不用 ?attr/。

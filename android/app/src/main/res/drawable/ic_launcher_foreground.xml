@@ -1,17 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Z-Note launcher 前景：Z + 两行内容线。
+
+  几何说明（108dp viewport，Android adaptive icon 标准）：
+  - Z 字形占 31–77（46 宽）× 28–78（50 高），笔画 10 单位，斜边 45°。
+  - **尺寸是被圆形遮罩逼出来的，不是随手定的**：
+    adaptive icon 渲染时前景层被放大 108/72 = 1.5 倍（launcher 只显示 viewport 中央 72×72），
+    而圆形遮罩是这个可见区的内切圆（半径 36dp，画布坐标 54±36）。
+    反推到 viewport 坐标：**内容必须落在中心 48×48 内**（54±24）才不会被裁。
+    Z 的端点 (31,28) 距中心 34.7 → 放大后 52 > 36 → 会超出遮罩被削角；
+    所以缩到 31–77 / 28–78，留出约 1.3dp 余量（不同 launcher 的遮罩尺寸有差异）。
+  - 两行内容线平行于 Z 的斜边（45°），所以不会被斜线切断。
+    ⚠️ 水平线放不进右下空隙：斜边是斜的，水平线的一端必然越界 → 只能平行斜放。
+  - 前景用浅色、背景用深色（@color/ic_launcher_background）→ 浅色/深色系统主题下
+    观感一致，不需要 drawable-night 变体。
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- 简化的"笔记 + 勾"标记 -->
+    <!-- Z 主形 -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M36,30h28l10,10v38a4,4 0 0,1 -4,4H36a4,4 0 0,1 -4,-4V34a4,4 0 0,1 4,-4z" />
+        android:pathData="M31,28 L77,28 L77,38 L45,67 L77,67 L77,78 L31,78 L31,67 L60,38 L31,38 Z" />
+    <!-- 两行内容线 -->
     <path
-        android:fillColor="#1F2933"
-        android:pathData="M64,30l10,10h-10z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M72,44 L60,56 L63,60 L75,49 Z" />
     <path
-        android:fillColor="#4A90D9"
-        android:pathData="M41,54l6,6l12,-13l3.5,3.5L47,66.5l-9.5,-9.5z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M72,56 L65,63 L68,67 L75,60 Z" />
 </vector>

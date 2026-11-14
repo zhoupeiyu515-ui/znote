@@ -14,13 +14,30 @@
 //!    不用发版；渲染与交互逻辑是代码，需要发版。
 //! 3. **一切写入都是「对某属性的一个值」，带版本**。
 
+pub mod export;
+pub mod filter;
 pub mod merge;
+pub mod trash;
 pub mod types;
 pub mod typedef;
 
+pub use export::{
+    iso_utc, local_time_text, to_json as export_to_json, to_markdown as export_to_markdown,
+    ExportBlock, ExportOptions, ExportType, PropertyTombstone, EXPORT_FORMAT_VERSION,
+};
+pub use filter::{
+    add_days, eval as eval_filter, parse as parse_filter, parse_checked, preset_view,
+    CompareOp, FilterContext, FilterError, FilterExpr, Literal, LiteralKind, PresetView,
+    PSEUDO_PROP_TYPE, PRESET_VIEWS,
+};
 pub use merge::{
-    cmp_arbitration, cmp_deletion_vs_prop, deletion_wins, merge_maps, resolve, resolve_all,
+    apply_block_deletion, block_deletion_meta, cmp_arbitration, cmp_arbitration_meta,
+    cmp_block_deletion, cmp_property, merge_maps, property_event_meta, resolve, resolve_all,
     LamportClock,
+};
+pub use trash::{
+    is_visible_in_trash, remaining_visibility_days, DEFAULT_VISIBLE_DAYS, MAX_VISIBLE_DAYS,
+    MIN_VISIBLE_DAYS,
 };
 pub use types::{
     block_id_for_type, is_valid_identifier, type_id_from_block_id, Block, BlockId, DefinitionError,

@@ -5,6 +5,10 @@
   ⚠️ **必须是无色剪影**（白色 + 透明背景）—— Android 会把通知小图标渲染成
   纯白剪影并按渠道着色。带颜色或带背景的图标会被系统丢弃成方块。
   （与 `ic_shortcut_capture` 的深色填充是两回事，那个是给桌面图标用的。）
+
+  Z 体系：与 launcher 图标同一个 Z 形。**笔画比磁贴/快捷方式版更粗（4 vs 3）** ——
+  状态栏的 smallIcon 是整套图标体系里最小的一档（实际渲染约 24dp，且斜带是斜的），
+  笔画 3 在状态栏会发虚，4 才立得住。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
@@ -13,5 +17,5 @@
     android:viewportHeight="24">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39-1.02,-0.39-1.41,0l-1.83,1.83l3.75,3.75L20.71,7.04z" />
+        android:pathData="M3.5,2 L20.5,2 L20.5,6 L9,18 L20.5,18 L20.5,22 L3.5,22 L3.5,18 L15,6 L3.5,6 Z" />
 </vector>

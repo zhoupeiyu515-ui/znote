@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Z-Note launcher monochrome 层（Android 13+ 主题图标）。
+
+  系统只取本 drawable 的 **alpha 通道**作为形状 mask，再按用户壁纸主色着色，
+  所以这里的 fillColor 实际不被显示 —— 关键在于「哪里不透明」。
+  因此必须是**单色、无渐变、无半透明**的：
+  - 渐变 → 主题图标里丢失层次
+  - 多色 → 各色 alpha 相同，塌成一块，形状识别度归零
+  - 半透明 → 系统按 alpha 采样，边缘会糊
+
+  与前景层内容相同（Z + 两行），这样主题图标与非主题图标语义一致。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#000000"
+        android:pathData="M31,28 L77,28 L77,38 L45,67 L77,67 L77,78 L31,78 L31,67 L60,38 L31,38 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M72,44 L60,56 L63,60 L75,49 Z" />
+    <path
+        android:fillColor="#000000"
+        android:pathData="M72,56 L65,63 L68,67 L75,60 Z" />
+</vector>
