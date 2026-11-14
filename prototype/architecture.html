@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Z-Note · 页面架构与形态设计稿</title>
+<title>Z-Note · 页面架构与形态设计稿（v2 · 方案 A 定案）</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 
@@ -440,9 +440,9 @@ html[data-theme=light] .hl4{color:#A63A22}
     <div class="layer">
       <div class="tag l1"><b>一级 · 底栏</b><span>常驻，4 tab + 中央捕获键</span></div>
       <div class="items">
-        <span class="node"><i></i>今日 <small class="catsub">队列 / 捕获窗 / 数据片</small></span>
-        <span class="node"><i></i>时间线 <small class="catsub">日期条 / 天分组 / 竖轨</small></span>
-        <span class="node"><i></i>类型 <small class="catsub">类型定义 / 画布入口</small></span>
+        <span class="node"><i></i>今日 <small class="catsub">执行队列 / 计划 / 复盘</small></span>
+        <span class="node"><i></i>待整理 <small class="catsub">捕获落点 / 一键归类</small></span>
+        <span class="node"><i></i>全部 <small class="catsub">搜索 / 时间线·按类型·筛选</small></span>
         <span class="node"><i></i>我的 <small class="catsub">入口 / 数据 / 设置</small></span>
         <span class="node a"><i></i>中央键 · 捕获</span>
       </div>
@@ -506,7 +506,7 @@ html[data-theme=light] .hl4{color:#A63A22}
         <td>底栏常驻页</td>
         <td><span class="glyph">不需要</span></td>
         <td>一级页面，靠底栏切换。没有"关闭"这个概念 —— 它本来就一直在。</td>
-        <td>今日 / 时间线 / 类型 / 我的</td>
+        <td>今日 / 待整理 / 全部 / 我的</td>
       </tr>
       <tr>
         <td>全屏页</td>
@@ -559,7 +559,7 @@ html[data-theme=light] .hl4{color:#A63A22}
                 <div style="flex:1">
                   <div class="k">Z-NOTE / TODAY <b>01 / 04</b></div>
                   <h1>今日</h1>
-                  <div class="s">2 项今天到期 · 3 条在收集箱</div>
+                  <div class="s">2 项今天到期 · 12 条待整理</div>
                 </div>
                 <div class="bell">
                   <svg viewBox="0 0 24 24"><path d="M18 15.5V11a6 6 0 1 0-12 0v4.5L4.5 18h15L18 15.5z"/><path d="M9.8 21h4.4"/></svg>
@@ -569,48 +569,45 @@ html[data-theme=light] .hl4{color:#A63A22}
             </div>
             <div class="rule"></div>
 
-            <div class="searchrow">
-              <div class="searchbar">
-                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.4 16.4 21 21"/></svg>
-                <span class="ph">搜索正文 / 标题 / 标签 / 类型名</span>
-                <span class="n">3</span>
+            <div style="display:flex;gap:6px;margin:2px 0 4px">
+              <span style="flex:1;text-align:center;padding:7px 0;border-radius:9px;background:var(--text);color:var(--bg);font-size:12.5px;font-weight:600">计划</span>
+              <span style="flex:1;text-align:center;padding:7px 0;border-radius:9px;border:1px solid var(--hair);color:var(--text-2);font-size:12.5px">队列</span>
+            </div>
+
+            <div class="sect"><h2><i>01</i>队列</h2><span>系统生成</span></div>
+            <div class="strips">
+              <div class="strip glass">
+                <div class="st"><b>待办</b><em>到期</em></div>
+                <div class="sh">交付方案初稿</div>
+                <div class="sf"><span class="tag due">DUE 17:00</span><span class="tm">今天</span></div>
+              </div>
+              <div class="strip glass">
+                <div class="st"><b>复习</b><em>间隔重复</em></div>
+                <div class="sh">间隔重复的三种实现</div>
+                <div class="sf"><span class="tag">REVIEW</span><span class="tm">第 2 次</span></div>
               </div>
             </div>
 
-            <div class="win glass">
-              <div class="wk">QUICK CAPTURE</div>
-              <div class="wt">今天要完成什么</div>
-              <div class="wr">
-                <span class="spark">✦</span>
-                <span class="ipt">写一句就存，类型与标签自动归位</span>
-              </div>
-              <div class="wa">
-                <span class="wh">零决策：不选类型、不选标签</span>
-                <button class="wbtn">保存</button>
-              </div>
-            </div>
-
-            <div class="stats">
-              <div class="stat glass hot"><div class="sk">DUE</div><div class="sn">2</div><div class="su">项到期</div></div>
-              <div class="stat glass"><div class="sk">REVIEW</div><div class="sn">1</div><div class="su">项复习</div></div>
-              <div class="stat glass"><div class="sk">RECAP</div><div class="sn">0</div><div class="su">项回顾</div></div>
-              <div class="stat glass"><div class="sk">INBOX</div><div class="sn">3</div><div class="su">条待整理</div></div>
-            </div>
-
-            <div class="sect"><h2><i>02</i>唤醒队列</h2><span>查看全部 6 项</span></div>
+            <div class="sect"><h2><i>02</i>今日</h2><span>2 条</span></div>
             <div class="strips">
               <div class="strip glass">
                 <div class="st"><b>待办</b><em>收集箱</em></div>
-                <div class="sh">Meeting with Team at 3pm</div>
-                <div class="sf"><span class="tag due">DUE 11-13</span><span class="tm">23 小时前</span></div>
+                <div class="sh">给团队回邮件确认时区</div>
+                <div class="sf"><span class="tm">09:20</span></div>
               </div>
               <div class="strip glass">
-                <div class="st"><b>待办</b><em>收集箱</em></div>
-                <div class="sh">Buy Espresso beans tomorrow at 8am</div>
-                <div class="sf"><span class="tm">2 天前</span></div>
+                <div class="st"><b>笔记</b><em>阅读</em></div>
+                <div class="sh">读《卡片笔记写作法》第 4 章</div>
+                <div class="sf"><span class="tm">08:02</span></div>
               </div>
+
             </div>
-          </div>
+
+            <div class="sect"><h2><i>03</i>复盘</h2><span>计划页签底部</span></div>
+            <div class="tile glass">
+              <div class="h">本周复盘<span>完成 6/9 · 延期 2</span></div>
+              <p>生成一条复盘笔记，把本周的完成与延期收口。</p>
+            </div>
 
           <div class="dockfade"></div>
           <div class="dockwrap">
@@ -620,9 +617,9 @@ html[data-theme=light] .hl4{color:#A63A22}
             </svg>
             <div class="docktabs">
               <a class="on"><svg viewBox="0 0 24 24"><path d="M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>今日</a>
-              <a><svg viewBox="0 0 24 24"><path d="M6 4h12l-1.4 16.4a2 2 0 0 1-2 1.9H9.4a2 2 0 0 1-2-1.9z"/><path d="M10 10h4M10 14h4"/></svg>时间线</a>
+              <a><svg viewBox="0 0 24 24"><path d="M4 5h16v10l-3 4H7l-3-4z"/><path d="M4 15h4l1 2h6l1-2h4"/></svg>待整理</a>
               <span class="dockgap"></span>
-              <a><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>类型</a>
+              <a><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>全部</a>
               <a><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.5c.6-4 3.5-6.4 7.2-6.4s6.6 2.4 7.2 6.4"/></svg>我的</a>
             </div>
             <div class="dockfab" data-open="capture">
@@ -633,13 +630,13 @@ html[data-theme=light] .hl4{color:#A63A22}
         <div class="navbar"><i></i></div>
       </div></div>
       <div class="notes">
-        <em>骨架照 dir-16：</em>刊头（铃铛 → 提醒半屏）+ 搜索 + <b>玻璃捕获窗</b> + 四块数据片（可点，筛今日队列来源）+ 唤醒队列。底部是凹槽底栏。
+        <em>执行队列（D38 方案 A）：</em>刊头（铃铛 → 提醒半屏）+ 计划/队列双页签 + 队列（到期 / 复习）+ 今日条目 + 复盘卡。<b>搜索与视图切换已移到「全部」，首屏不再放捕获输入框</b> —— 捕获只走中央键，避免两个入口抢首屏。
       </div>
     </section>
 
     <!-- ============ 2 时间线 ============ -->
     <section class="col">
-      <div class="cap"><b>② 时间线</b><span>tab</span></div>
+      <div class="cap"><b>② 待整理</b><span>tab · 整理</span></div>
       <div class="device-wrap"><div class="device">
         <div class="statusbar"><span>02:16</span><span>5G ▲ 100</span></div>
         <div class="screen">
@@ -648,42 +645,62 @@ html[data-theme=light] .hl4{color:#A63A22}
             <div class="mast">
               <div class="head">
                 <div style="flex:1">
-                  <div class="k">Z-NOTE / TIMELINE <b>02 / 04</b></div>
-                  <h1>时间线</h1>
-                  <div class="s">全部内容按捕获时间倒序 · 6 条</div>
+                  <div class="k">Z-NOTE / INBOX <b>02 / 04</b></div>
+                  <h1>待整理</h1>
+                  <div class="s">12 条未分类 · 最早的 3 天前</div>
                 </div>
               </div>
             </div>
             <div class="rule"></div>
 
-            <div class="calbar">
-              <div class="days">
-                <div class="d"><div class="w">六</div><div class="n">07</div><div class="p"></div></div>
-                <div class="d"><div class="w">日</div><div class="n">08</div></div>
-                <div class="d"><div class="w">一</div><div class="n">09</div><div class="p"></div></div>
-                <div class="d on"><div class="w">二</div><div class="n">10</div><div class="p"></div></div>
-                <div class="d"><div class="w">三</div><div class="n">11</div><div class="p"></div></div>
-                <div class="d"><div class="w">四</div><div class="n">12</div></div>
-                <div class="d"><div class="w">五</div><div class="n">13</div><div class="p"></div></div>
-              </div>
+            <div style="display:flex;gap:7px;margin:2px 0 8px">
+              <span style="padding:5px 11px;border-radius:20px;background:var(--action);color:var(--action-ink);font-size:12px;font-weight:600">全部 12</span>
+              <span style="padding:5px 11px;border-radius:20px;border:1px solid var(--hair);color:var(--text-2);font-size:12px">超过 3 天 · 2</span>
             </div>
 
-            <div class="daygrp">
-              <div class="h"><b>11 月 12 日 · 星期四</b><span>2 条</span></div>
-            </div>
+            <div class="sect"><h2><i>01</i>待处理</h2><span>一键归类</span></div>
             <div class="strips">
               <div class="strip glass">
-                <div class="st"><b>笔记</b><em>手记</em></div>
-                <div class="sh">Nanite 的 Virtualized Geometry 原理</div>
-                <div class="sf"><span class="tag">#渲染</span><span class="tm">昨天</span></div>
+                <div class="st"><b>未分类</b><em>语音捕获</em></div>
+                <div class="sh">周五前把报价单发给老王</div>
+                <div class="sf"><span class="tm">2 分钟前</span></div>
+                <div style="display:flex;gap:6px;margin-top:9px">
+                  <span style="font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--accent);color:var(--accent)">→ 待办</span>
+                  <span style="font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--hair);color:var(--text-2)">笔记</span>
+                  <span style="font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--hair);color:var(--text-2)">丢弃</span>
+                </div>
               </div>
               <div class="strip glass">
-                <div class="st"><b>待办</b><em>收集箱</em></div>
-                <div class="sh">下周一 14:00 交渲染测试报告</div>
-                <div class="sf"><span class="tag due">DUE 11-17</span><span class="tm">昨天</span></div>
+                <div class="st"><b>未分类</b><em>分享菜单</em></div>
+                <div class="sh">搜到的那个 PDF 转 Markdown 工具叫什么来着</div>
+                <div class="sf"><span class="tm">1 小时前</span></div>
+                <div style="display:flex;gap:6px;margin-top:9px">
+                  <span style="font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--accent);color:var(--accent)">→ 待办</span>
+                  <span style="font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--hair);color:var(--text-2)">笔记</span>
+                  <span style="font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--hair);color:var(--text-2)">丢弃</span>
+                </div>
+              </div>
+              <div class="strip glass">
+                <div class="st"><b>未分类</b><em>小部件</em></div>
+                <div class="sh">下周三团建，带泳衣</div>
+                <div class="sf"><span class="tm">昨天</span></div>
+                <div style="display:flex;gap:6px;margin-top:9px">
+                  <span style="font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--accent);color:var(--accent)">→ 待办</span>
+                  <span style="font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--hair);color:var(--text-2)">笔记</span>
+                  <span style="font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--hair);color:var(--text-2)">丢弃</span>
+                </div>
+              </div>
+              <div class="strip glass">
+                <div class="st"><b>未分类</b><em>通知胶囊</em></div>
+                <div class="sh">背单词 20 个（连续第 9 天）</div>
+                <div class="sf"><span class="tm">2 天前</span></div>
+                <div style="display:flex;gap:6px;margin-top:9px">
+                  <span style="font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--accent);color:var(--accent)">→ 待办</span>
+                  <span style="font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--hair);color:var(--text-2)">笔记</span>
+                  <span style="font-size:11.5px;padding:4px 10px;border-radius:7px;border:1px solid var(--hair);color:var(--text-2)">丢弃</span>
+                </div>
               </div>
             </div>
-          </div>
 
           <div class="dockfade"></div>
           <div class="dockwrap">
@@ -693,9 +710,9 @@ html[data-theme=light] .hl4{color:#A63A22}
             </svg>
             <div class="docktabs">
               <a><svg viewBox="0 0 24 24"><path d="M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>今日</a>
-              <a class="on"><svg viewBox="0 0 24 24"><path d="M6 4h12l-1.4 16.4a2 2 0 0 1-2 1.9H9.4a2 2 0 0 1-2-1.9z"/><path d="M10 10h4M10 14h4"/></svg>时间线</a>
+              <a class="on"><svg viewBox="0 0 24 24"><path d="M4 5h16v10l-3 4H7l-3-4z"/><path d="M4 15h4l1 2h6l1-2h4"/></svg>待整理</a>
               <span class="dockgap"></span>
-              <a><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>类型</a>
+              <a><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>全部</a>
               <a><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.5c.6-4 3.5-6.4 7.2-6.4s6.6 2.4 7.2 6.4"/></svg>我的</a>
             </div>
             <div class="dockfab" data-open="capture">
@@ -706,13 +723,13 @@ html[data-theme=light] .hl4{color:#A63A22}
         <div class="navbar"><i></i></div>
       </div></div>
       <div class="notes">
-        <em>这是 dir-16 设计了但 Android 完全没做的页：</em>横向日期条（有内容的日子打点）+ 按天分组 + 左侧竖轨。点日期 → 筛选。
+        <em>捕获的固定落点（INV-N1）：</em>所有外部入口记下的东西先到这里。每条给三个快捷动作（→待办 / 笔记 / 丢弃），单次写入 + 可撤销，不弹确认框；超过 3 天未整理的单独计数。
       </div>
     </section>
 
     <!-- ============ 3 类型 ============ -->
     <section class="col">
-      <div class="cap"><b>③ 类型</b><span>tab</span></div>
+      <div class="cap"><b>③ 全部</b><span>tab · 查找</span></div>
       <div class="device-wrap"><div class="device">
         <div class="statusbar"><span>02:16</span><span>5G ▲ 100</span></div>
         <div class="screen">
@@ -721,39 +738,55 @@ html[data-theme=light] .hl4{color:#A63A22}
             <div class="mast">
               <div class="head">
                 <div style="flex:1">
-                  <div class="k">Z-NOTE / TYPES <b>03 / 04</b></div>
-                  <h1>类型</h1>
-                  <div class="s">类型即数据 · 可增删改排序 · 零发版</div>
+                  <div class="k">Z-NOTE / ALL <b>03 / 04</b></div>
+                  <h1>全部</h1>
+                  <div class="s">86 条 · 最近更新 2 分钟前</div>
                 </div>
               </div>
             </div>
             <div class="rule"></div>
 
-            <div class="sect" style="padding-top:16px"><h2>类型分布</h2><span>6 条</span></div>
-
-            <div class="trow glass">
-              <div class="h"><i style="background:#E8B87A"></i><b>待办</b><span>3 条 · 50%</span></div>
-              <div class="bar"><u style="width:50%;background:#E8B87A"></u></div>
-            </div>
-            <div class="trow glass">
-              <div class="h"><i style="background:#7FD7E8"></i><b>笔记</b><span>2 条 · 33%</span></div>
-              <div class="bar"><u style="width:33%;background:#7FD7E8"></u></div>
-            </div>
-            <div class="trow glass">
-              <div class="h"><i style="background:#9CD5AE"></i><b>素材</b><span>1 条 · 17%</span></div>
-              <div class="bar"><u style="width:17%;background:#9CD5AE"></u></div>
+            <div class="searchrow">
+              <div class="searchbar">
+                <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M16.4 16.4 21 21"/></svg>
+                <span class="ph">搜索正文 / 标题 / 标签 / 类型名</span>
+                <span class="n">86</span>
+              </div>
             </div>
 
-            <div class="sect"><h2><i>04</i>操作</h2></div>
-            <div class="tile glass">
-              <div class="h">空间画布<span>阶段 B</span></div>
-              <p>把某个类型的条目按位置摆开。画布失败自动回落，列表永远可达。</p>
+            <div style="display:flex;gap:7px;margin:2px 0 8px">
+              <span style="padding:5px 11px;border-radius:20px;background:var(--text);color:var(--bg);font-size:12px;font-weight:600">时间线</span>
+              <span style="padding:5px 11px;border-radius:20px;border:1px solid var(--hair);color:var(--text-2);font-size:12px">按类型</span>
+              <span style="padding:5px 11px;border-radius:20px;border:1px solid var(--hair);color:var(--text-2);font-size:12px">筛选 ▾</span>
             </div>
-            <div class="tile glass">
-              <div class="h">新增类型<span>零发版</span></div>
-              <p>类型定义存 <span style="font-family:var(--font-mono)">type_def</span> 表，加一个类型不用改代码。</p>
+
+            <div class="sect"><h2><i>01</i>今天</h2><span>4 条</span></div>
+            <div class="strips">
+              <div class="strip glass">
+                <div class="st"><b>待办</b><em>收集箱</em></div>
+                <div class="sh">给团队回邮件确认时区</div>
+                <div class="sf"><span class="tm">09:20</span></div>
+              </div>
+              <div class="strip glass">
+                <div class="st"><b>笔记</b><em>阅读</em></div>
+                <div class="sh">读《卡片笔记写作法》第 4 章</div>
+                <div class="sf"><span class="tm">08:02</span></div>
+              </div>
             </div>
-          </div>
+
+            <div class="sect"><h2><i>02</i>昨天</h2><span>6 条</span></div>
+            <div class="strips">
+              <div class="strip glass">
+                <div class="st"><b>灵感</b><em>产品</em></div>
+                <div class="sh">把「间隔重复」做进标签系统</div>
+                <div class="sf"><span class="tm">21:40</span></div>
+              </div>
+              <div class="strip glass">
+                <div class="st"><b>待办</b><em>收集箱</em></div>
+                <div class="sh">预约体检</div>
+                <div class="sf"><span class="tm">15:12</span></div>
+              </div>
+            </div>
 
           <div class="dockfade"></div>
           <div class="dockwrap">
@@ -763,9 +796,9 @@ html[data-theme=light] .hl4{color:#A63A22}
             </svg>
             <div class="docktabs">
               <a><svg viewBox="0 0 24 24"><path d="M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>今日</a>
-              <a><svg viewBox="0 0 24 24"><path d="M6 4h12l-1.4 16.4a2 2 0 0 1-2 1.9H9.4a2 2 0 0 1-2-1.9z"/><path d="M10 10h4M10 14h4"/></svg>时间线</a>
+              <a><svg viewBox="0 0 24 24"><path d="M4 5h16v10l-3 4H7l-3-4z"/><path d="M4 15h4l1 2h6l1-2h4"/></svg>待整理</a>
               <span class="dockgap"></span>
-              <a class="on"><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>类型</a>
+              <a class="on"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>全部</a>
               <a><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.5c.6-4 3.5-6.4 7.2-6.4s6.6 2.4 7.2 6.4"/></svg>我的</a>
             </div>
             <div class="dockfab" data-open="capture">
@@ -776,7 +809,7 @@ html[data-theme=light] .hl4{color:#A63A22}
         <div class="navbar"><i></i></div>
       </div></div>
       <div class="notes">
-        类型分布 + 画布入口 + 新增类型。类型顺序可在本页拖拽调整（阶段 B 后续批次）。
+        <em>查找的统一入口（INV-N2）：</em>搜索 + 三个视图切换（时间线 / 按类型 / 筛选）。时间线与类型不再是独立一级页 —— 它们是同一批块的投影，收进切换条。
       </div>
     </section>
 
@@ -834,9 +867,9 @@ html[data-theme=light] .hl4{color:#A63A22}
             </svg>
             <div class="docktabs">
               <a><svg viewBox="0 0 24 24"><path d="M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>今日</a>
-              <a><svg viewBox="0 0 24 24"><path d="M6 4h12l-1.4 16.4a2 2 0 0 1-2 1.9H9.4a2 2 0 0 1-2-1.9z"/><path d="M10 10h4M10 14h4"/></svg>时间线</a>
+              <a><svg viewBox="0 0 24 24"><path d="M4 5h16v10l-3 4H7l-3-4z"/><path d="M4 15h4l1 2h6l1-2h4"/></svg>待整理</a>
               <span class="dockgap"></span>
-              <a><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>类型</a>
+              <a><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>全部</a>
               <a class="on"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.5c.6-4 3.5-6.4 7.2-6.4s6.6 2.4 7.2 6.4"/></svg>我的</a>
             </div>
             <div class="dockfab" data-open="capture">
@@ -995,9 +1028,9 @@ html[data-theme=light] .hl4{color:#A63A22}
             </svg>
             <div class="docktabs">
               <a class="on"><svg viewBox="0 0 24 24"><path d="M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>今日</a>
-              <a><svg viewBox="0 0 24 24"><path d="M6 4h12l-1.4 16.4a2 2 0 0 1-2 1.9H9.4a2 2 0 0 1-2-1.9z"/><path d="M10 10h4M10 14h4"/></svg>时间线</a>
+              <a><svg viewBox="0 0 24 24"><path d="M4 5h16v10l-3 4H7l-3-4z"/><path d="M4 15h4l1 2h6l1-2h4"/></svg>待整理</a>
               <span class="dockgap"></span>
-              <a><svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>类型</a>
+              <a><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>全部</a>
               <a><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20.5c.6-4 3.5-6.4 7.2-6.4s6.6 2.4 7.2 6.4"/></svg>我的</a>
             </div>
             <div class="dockfab" data-open="capture">
