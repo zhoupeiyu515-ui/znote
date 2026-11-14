@@ -546,6 +546,23 @@ class NoteStore(private val db: ZNoteDb) {
         arrayOf("%\"v\":\"$status\"%", limit.toString()),
     )
 
+    /**
+     * 待整理（S29）—— `status = inbox` 的块，**按捕获时间倒序**。
+     *
+     * ⚠️ 与 [listByStatus] 的唯一区别是**排序键**：待整理按 `created_at`（捕获时间）
+     *    而不是 `updated_at`。规格 `SPEC-screens.md` S29 关键规则 ① 要求
+     *    「按捕获时间倒序」—— 因为「刚记的」比「刚改过的」更符合「待处理」的直觉。
+     */
+    fun listInbox(limit: Int = 200): List<BlockSummary> = queryBlocks(
+        """
+        SELECT b.id FROM $TABLE_BLOCKS b
+        JOIN $TABLE_PROPERTIES p ON p.block_id = b.id AND p.key = 'status' AND p.deleted = 0
+        WHERE b.deleted = 0 AND p.value LIKE ?
+        ORDER BY b.created_at DESC LIMIT ?
+        """.trimIndent(),
+        arrayOf("%\"v\":\"inbox\"%", limit.toString()),
+    )
+
     fun listByType(typeId: String, limit: Int = 100): List<BlockSummary> = queryBlocks(
         "SELECT id FROM $TABLE_BLOCKS WHERE type_id = ? AND deleted = 0 ORDER BY updated_at DESC LIMIT ?",
         arrayOf(typeId, limit.toString()),

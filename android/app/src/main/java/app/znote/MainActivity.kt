@@ -57,7 +57,7 @@ import app.znote.ui.ErrorScreen
 import app.znote.ui.SnackbarController
 
 /** 底栏的四个一级入口 —— 顺序必须与 `Routes.TABS` 一致。 */
-private val DOCK_TABS = listOf(DockTab.Today, DockTab.Timeline, DockTab.Types, DockTab.Me)
+private val DOCK_TABS = listOf(DockTab.Today, DockTab.Inbox, DockTab.Timeline, DockTab.Me)
 
 /** 根界面按返回的**二次确认窗口**（毫秒）。 */
 private const val EXIT_CONFIRM_WINDOW_MS = 2_000L

@@ -15,6 +15,7 @@ import app.znote.data.NoteStore
 import app.znote.ui.AboutUpdateScreen
 import app.znote.ui.BlockDetailScreen
 import app.znote.ui.HomeScreen
+import app.znote.ui.InboxScreen
 import app.znote.ui.MeScreen
 import app.znote.ui.SearchScreen
 import app.znote.ui.TimelineScreen
@@ -111,6 +112,21 @@ private fun navGraphBuilder(
             onOpenAbout = { navController.navigate(Routes.SETTINGS_ABOUT) },
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
+        )
+    }
+
+    // ------------------------------------- S29 待整理（底栏一级页 · v1.3）
+    composable(
+        route = Routes.INBOX,
+        enterTransition = { Motion.crossFadeUp() },
+        exitTransition = { Motion.crossFadeOut() },
+        popEnterTransition = { Motion.crossFadeUp() },
+        popExitTransition = { Motion.crossFadeOut() },
+    ) {
+        InboxScreen(
+            store = store,
+            refreshToken = refreshToken(),
+            snackbar = snackbar(),
         )
     }
 

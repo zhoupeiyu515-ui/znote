@@ -45,16 +45,23 @@ object Routes {
     /** 类型清单（底栏一级页）。 */
     const val TYPES = "types"
 
+    /** 待整理（底栏一级页 · S29 · v1.3）。 */
+    const val INBOX = "inbox"
+
     /** 我的（底栏一级页）。 */
     const val ME = "me"
 
     /**
-     * 底栏四个一级页 —— **顺序即 tab 顺序**（今日 / 时间线 / 类型 / 我的）。
+     * 底栏四个一级页 —— **顺序即 tab 顺序**（今日 / 待整理 / 时间线 / 我的）。
      *
      * ⚠️ 底栏只在**这些路由**上显示；其余（详情 / 搜索 / 回收站 / 导出 / 关于）
      *    是全屏页，不挂底栏。
+     *
+     * ⚠️ v1.3（D38）目标态是 今日 / 待整理 / 全部 / 我的 —— 「全部」与时间线视图
+     *    的合并属 P4（`view/{viewId}` → `all?view=`），本轮先把「类型」换成「待整理」，
+     *    保证四格**每一格都有已落地的屏**（登记空屏 = 死路）。
      */
-    val TABS = listOf(HOME, TIMELINE, TYPES, ME)
+    val TABS = listOf(HOME, INBOX, TIMELINE, ME)
 
     /**
      * 构造 [SEARCH] 的实际路由。

@@ -164,8 +164,8 @@ enum class DockTab(val label: String) {
     /** 时间线 —— 竖向时间线轨。 */
     Timeline("时间线"),
 
-    /** 类型 —— 按类型分组。 */
-    Types("类型"),
+    /** 待整理 —— 捕获落点（S29 · v1.3）。 */
+    Inbox("待整理"),
 
     /** 我的 —— 设置 / 回收站 / 类型管理。 */
     Me("我的"),
@@ -266,7 +266,7 @@ private fun DockIcon(
         when (tab) {
             DockTab.Today -> drawStrokeIcon(TODAY_ICON, tint, strokeWidth)
             DockTab.Timeline -> drawStrokeIcon(TIMELINE_ICON, tint, strokeWidth)
-            DockTab.Types -> drawTypesIcon(tint, strokeWidth)
+            DockTab.Inbox -> drawInboxIcon(tint, strokeWidth)
             DockTab.Me -> drawMeIcon(tint, strokeWidth)
             DockTab.Capture -> drawCaptureIcon(tint)
         }
@@ -292,24 +292,32 @@ private fun DrawScope.drawStrokeIcon(d: String, tint: Color, strokeWidth: androi
     }
 }
 
-/** 「类型」图标 —— 四个圆角方块。 */
-private fun DrawScope.drawTypesIcon(tint: Color, strokeWidth: androidx.compose.ui.unit.Dp?) {
-    val r = CornerRadius(2.dp.toPx(), 2.dp.toPx())
-    val path = Path().apply {
-        addRoundRect(RoundRect(Rect(3.5f, 3.5f, 10.5f, 10.5f), r))
-        addRoundRect(RoundRect(Rect(13.5f, 3.5f, 20.5f, 10.5f), r))
-        addRoundRect(RoundRect(Rect(3.5f, 13.5f, 10.5f, 20.5f), r))
-        addRoundRect(RoundRect(Rect(13.5f, 13.5f, 20.5f, 20.5f), r))
+/** 「待整理」图标 —— 收件箱（梯形箱体 + 内凹托盘）。 */
+private fun DrawScope.drawInboxIcon(tint: Color, strokeWidth: androidx.compose.ui.unit.Dp?) {
+    val style = if (strokeWidth == null) {
+        Fill
+    } else {
+        Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
     }
-    drawPath(
-        path = path,
-        color = tint,
-        style = if (strokeWidth == null) {
-            Fill
-        } else {
-            Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-        },
-    )
+    val box = Path().apply {
+        moveTo(3.5f, 4.5f)
+        lineTo(20.5f, 4.5f)
+        lineTo(20.5f, 14.5f)
+        lineTo(16.5f, 19.5f)
+        lineTo(7.5f, 19.5f)
+        lineTo(3.5f, 14.5f)
+        close()
+    }
+    val tray = Path().apply {
+        moveTo(3.5f, 13.5f)
+        lineTo(9f, 13.5f)
+        lineTo(10.5f, 16f)
+        lineTo(13.5f, 16f)
+        lineTo(15f, 13.5f)
+        lineTo(20.5f, 13.5f)
+    }
+    drawPath(path = box, color = tint, style = style)
+    drawPath(path = tray, color = tint, style = style)
 }
 
 /** 「我的」图标 —— 头 + 肩。 */
