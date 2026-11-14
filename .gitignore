@@ -42,5 +42,8 @@ core-bridge/.cargo/
 /.tmp/
 /.tmp_*
 
-# design-demos 的渲染截图（70.9 MB，可由 design-demos/*.html 重新截图生成，不入库）
-design-demos/screenshots/
+# 设计探索的渲染截图（70.9 MB，可由 archive/design-2026-11/*.html 重新截图生成，不入库）
+archive/design-2026-11/screenshots/
+
+# Nuphus 应用数据（记忆 / 会话，不入库）
+.nuphus/

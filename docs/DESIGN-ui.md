@@ -7,7 +7,7 @@
 > **决策依据**：[`DESIGN-decisions.md`](DESIGN-decisions.md) **D35**（取代 D30 的**视觉层**；D30 的交互层仍有效）
 > **落地位置**：`android/app/src/main/java/app/znote/theme/`
 > **跨端数据源**：[`design-tokens.json`](design-tokens.json)
-> **原型**：`design-demos/dir-16.html`（深色）· `design-demos/dir-17.html`（浅色）
+> **原型**：`archive/design-2026-11/dir-16.html`（深色）· `archive/design-2026-11/dir-17.html`（浅色）
 
 ---
 

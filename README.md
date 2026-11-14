@@ -2,7 +2,9 @@
 
 > 本地优先、端到端加密的个人捕获工作台。让「随手记一件事」的成本低到接近零，并且自动变成结构化的待办与笔记。
 
-**状态**：架构决策（D1–D25）与产品层规划已完成，`core-model` / `core-crypto` 实现中。尚未可运行。
+**状态**：阶段 A（验证原型）已达标 → **阶段 B 进行中，已可装机日常使用**。
+规格 26 屏，已落地 10 条路由；导出 / filter 引擎 / 删除-撤销-回收站闭环已通。
+同步中继尚未实现（见下方「当前边界」）。
 
 ---
 
@@ -14,24 +16,34 @@
 2. **记下来找不到** → 内容躺在一个时间序列里，几百条之后再也翻不到某条信息。
 3. **待办和笔记是两个世界** → 同一个念头，拆两遍。
 
-Z-Note 的回答：**一切都记成同一种块**，分类和待办状态由数据定义的「视图」给出；捕捉靠系统级入口（分享菜单 / 输入法工具栏 / 桌面小部件）而不是 App 界面；电脑↔手机是同一份数据的两个端。
+Z-Note 的回答：**一切都记成同一种块**，分类和待办状态由数据定义的「视图」给出；捕捉靠系统级入口（分享菜单 / QS 磁贴 / 桌面小部件 / 通知胶囊）而不是 App 界面；电脑↔手机是同一份数据的两个端。
 
 ---
 
-## 架构一览
+## 架构
 
 ```
 Android App (Kotlin + Compose)
-  ├─ 捕获层：Share target · Gboard IME 工具栏 · 桌面小部件 · 快捷方式
-  ├─ 本地库：SQLite (Room + SQLCipher, 页级加密)
-  └─ 整理层：打开 App 时批量整理 + 分类建议（写前可撤销）
-        ↕  端到端加密的 oplog
-Cloudflare 中继
-  ├─ Worker + Durable Object：per-field LWW 仲裁（只见密文）
-  └─ R2：附件
-Rust 核心（core-model / core-crypto / core-sync / core-cli）
-  └─ 跨端复用：Android NDK 绑定 · CLI 测试驱动器 · 未来 iOS
+  ├─ 一级导航：四格底栏（今日 / 时间线 / 类型 / 我的）+ 中央捕获键
+  ├─ 二级：NavHost 路由（10 条已落地 / 规格 26 屏）
+  ├─ 捕获层：Share target · QS 磁贴 · 桌面快捷方式 · 小部件 · 通知胶囊
+  ├─ 本地库：手写 SQLite + FTS5 trigram（运行期探测 + LIKE 降级）
+  └─ 视觉体系：固定色板 + 全自建组件 + 玻璃材质（D35，深浅两套）
+        ↕ JNA ← UniFFI 自动生成绑定（每次构建重新生成，不可能漂移）
+core-bridge（17 个 FFI 导出：typedef / 仲裁合并 / 回收站 / filter / export）
+  ├─ core-model    类型 · 合并 · 删除语义 · filter 引擎 · 导出（JSON / Markdown）
+  ├─ core-crypto   密钥派生 · AEAD · Ed25519 · 12 词恢复码
+  ├─ core-sync     9 步状态机 · 两个链头锚点 · 客户端验签验链 · oplog 折叠与背压
+  └─ core-cli      双设备验证器 · 本地中继 · 同步演示
+        ↕ 端到端加密的 oplog（中继只见密文，只见元数据）
+Cloudflare
+  ├─ Worker · 更新分发（已写：/latest.json + APK + /v1/health）
+  └─ Worker + Durable Object · 同步中继（**未写**，阶段 C：per-field LWW 仲裁）
 ```
+
+**验证级别**：Rust `cargo test` 210 全绿 + clippy 干净；Kotlin 105 测试全绿（含真调 Rust）；
+真机实测三轮（vivo / Android 11），冷启动 p95 = 334ms。
+`core-sync` 客户端**无真实对端**，其验证级别只能记为集成(mock)。
 
 ---
 
@@ -45,46 +57,78 @@ Rust 核心（core-model / core-crypto / core-sync / core-cli）
 | 冲突 | 写入者分区 + per-field LWW | 人写的和 AI 写的物理隔离，冲突从根上避免 |
 | 数据模型 | 类型定义是**数据**不是代码 | 加一种新用法 = 插一行数据，自动同步全设备，无需发版 |
 | 平台 | Android 优先 | 捕捉入口的价值高于桌面端能力 |
-| 找回 | **全文检索优先于分类** | 分类只解决"按维度找"，检索才解决"按内容找"——**检索必须与捕获同期上线** |
-| 验证 | **先做 2 周原型，再写同步内核** | 架构严谨 ≠ 会被使用；先证伪再投入 |
+| 找回 | **全文检索优先于分类** | 分类只解决「按维度找」，检索才解决「按内容找」 |
+| 视觉 | 固定色板 + 自建组件（D35） | 动态取色与玻璃材质原理互斥：界面被染成壁纸色后，玻璃背后没有可折射的内容 |
+| 导航 | 四格底栏 + 中央捕获键 | 按用户意图分区，不按数据形态分区（**第三格仍待定案**） |
+| 验证 | 先做 2 周原型，再写同步内核 | 架构严谨 ≠ 会被使用；先证伪再投入 |
 
-完整决策史见 [`docs/DESIGN-decisions.md`](docs/DESIGN-decisions.md)。
+---
+
+## 当前边界（不要误读）
+
+- **同步不可用**：`relay/` 只有更新分发，DO + oplog + 仲裁 = 0 行。任何「同步已就绪」的表述都是错的。
+- **导航未定案**：四格底栏已实现，但 `docs/SPEC-screens.md` 尚未收录底栏结构；第三格方案 A–E 待拍板。
+- **16 屏未实现**：canvas / capture / attachment / types 编辑 / settings 群 / onboarding / transfer / history / storage 等。
+- **未加密**：SQLCipher 与本地 oplog 在阶段 C/D，当前数据库明文。
 
 ---
 
 ## 目录
 
 ```
-core-model/    纯逻辑：类型、合并算法、schema 迁移（无 IO）
-core-crypto/   HKDF 派生、ChaCha20-Poly1305、签名
-core-sync/     oplog 客户端与中继协议
-core-cli/      核心的命令行封装 = 同步验证器 + 桌面入口
-android/       Kotlin + Compose 应用
-relay/         Cloudflare Worker + Durable Object
-docs/          规格、决策史、竞品调研、交接说明
+android/         Android App（Kotlin + Compose）
+core-model/      数据模型 · 合并 · filter · 导出
+core-crypto/     端到端加密
+core-sync/       同步状态机与客户端
+core-cli/        命令行验证器（双设备）
+core-bridge/     UniFFI 绑定层（Rust → JNI）
+relay/           Cloudflare Worker（当前仅更新分发）
+docs/            规格体系（见下）
+prototype/       当前导航基线：architecture.html · nav-dock.html
+prototype/legacy/ 已被取代的原型（26 屏旧体系）
+archive/         归档：design-2026-11（D35 定案前的 17 个方向稿）
+tools/           构建 · 真机验证 · 更新分发脚本
 ```
 
 ---
-
-## 开发
-
-```bash
-cargo build
-cargo test
-cargo clippy -- -D warnings
-```
 
 ## 文档
 
 | 文档 | 内容 |
 |---|---|
-| [`CLAUDE.md`](CLAUDE.md) | 项目级规范与硬性约束（AI 接手必读） |
-| [`docs/PRODUCT-plan.md`](docs/PRODUCT-plan.md) | **产品层规划**：定位 / 原则 / 成功标准 / MVP / 路线图 |
+| [`CLAUDE.md`](CLAUDE.md) | 项目级规范与硬性约束（AI 接手必读，自动加载） |
+| [`docs/PRODUCT-plan.md`](docs/PRODUCT-plan.md) | 产品层规划：定位 / 原则 / 成功标准 / MVP / 路线图 |
+| [`docs/DESIGN-decisions.md`](docs/DESIGN-decisions.md) | 决策史与理由（D1–D37） |
+| [`docs/DESIGN-ui.md`](docs/DESIGN-ui.md) | 设计系统（D35：固定色板 / 自建组件 / 字阶 / 玻璃） |
+| [`docs/SPEC-screens.md`](docs/SPEC-screens.md) | 屏幕清单与导航拓扑（26 屏） |
+| [`docs/SPEC-ui.md`](docs/SPEC-ui.md) | 布局骨架 / 转场 / 动效 token |
+| [`docs/SPEC-editor.md`](docs/SPEC-editor.md) | 属性行渲染与七种输入器 |
 | [`docs/SPEC-core-model.md`](docs/SPEC-core-model.md) | core-model 权威规格 |
-| [`docs/SPEC-core-crypto.md`](docs/SPEC-core-crypto.md) | core-crypto 权威规格（密钥派生 / AEAD / 签名 / 换机） |
-| [`docs/DESIGN-decisions.md`](docs/DESIGN-decisions.md) | 决策史与理由 |
-| [`docs/RESEARCH-competitors.md`](docs/RESEARCH-competitors.md) | 竞品借鉴清单 |
-| [`docs/HANDOFF.md`](docs/HANDOFF.md) | 交接说明 |
+| [`docs/SPEC-core-crypto.md`](docs/SPEC-core-crypto.md) | core-crypto 权威规格 |
+| [`docs/SPEC-core-sync.md`](docs/SPEC-core-sync.md) | 同步与传输层规格 |
+| [`docs/SPEC-update.md`](docs/SPEC-update.md) | 更新链路规格 |
+| [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | 版本更新记录（V1.0–V2.28） |
+| [`docs/HANDOFF.md`](docs/HANDOFF.md) | 交接说明 + 真机实测证据链 |
+| [`docs/design-tokens.json`](docs/design-tokens.json) | 跨端 token 唯一数据源 |
+
+---
+
+## 构建与测试
+
+要求：Rust（stable）、Android SDK + NDK、JDK 17。
+`core-bridge` 的本地 cargo 配置（NDK 路径）由 Gradle 生成，`android/local.properties` 不入库。
+
+```bash
+cargo test
+cargo clippy --all-targets -- -D warnings
+
+cd android && ./gradlew testDebugUnitTest
+cd android && ./gradlew assembleRelease
+```
+
+真机验证脚本在 `tools/`（冷启动测量 / 更新链路 / 中继部署）。
+契约检查：`cargo test -p core-cli --test tokens` 断言 `docs/design-tokens.json` 与 Kotlin 常量全集一致
+—— **改 token 的顺序固定**：改 JSON → `python tools/gen_color_kt.py` → `cargo test`，禁止手改 Kotlin。
 
 ---
 
