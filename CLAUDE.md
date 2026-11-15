@@ -330,8 +330,8 @@ Z-Note/
 > **阶段 A 已达标**（2026-11-11 真机实测：冷启动 p95 = 334ms、A2 = 2 次交互；A1/A3 由 Zpy 确认）。当前在**阶段 B**。
 > 阶段 B 的核心不是继续铺屏，是**先把导航定案写进规格**。
 
-1. ~~导航定案并回写规格~~ ✅ **已完成（V2.29 · D38）** —— 方案 A：**今日 / 待整理 / 全部 / 我的 + 中央记录**，已写入 `docs/SPEC-screens.md` v1.3（新增 S29、S01 收窄、S03 并入、§3 拓扑重画为四层）。**下一步是落成代码**：新写 S29 待整理屏；S01 收窄为执行队列；`view/{viewId}` → `all?view=` 路由迁移（保留别名一个版本）；`TimelineScreen` 降为 `all` 内视图。
-2. **阶段 B 剩余屏幕** —— 27 屏规格已落地 **10 条路由**（home / search / block / trash / view / settings-export / settings-about / timeline / types / me）；其余按批次补。**timeline / types / me 三屏在 `SPEC-screens` 中无登记**，属待补登记项。
+1. ~~导航定案并回写规格~~ ✅ **已完成（V2.29 · D38）** —— 方案 A：**今日 / 待整理 / 全部 / 我的 + 中央记录**，已写入 `docs/SPEC-screens.md` v1.3（新增 S29、S01 收窄、S03 并入、§3 拓扑重画为四层）。**代码落地进度**：① S29 待整理屏 ✅ 已建（`fa69e44`：`Routes.INBOX` + `InboxScreen` + `NoteStore.listInbox` + 底栏第 2 格）；② 底栏四格 + 中央记录键 ✅ 已渲染（真机确认）；③ **仍待做**：S01 收窄为执行队列 · `view/{viewId}` → `all?view=` 路由迁移（保留别名一个版本）· `TimelineScreen` 降为 `all` 内视图（底栏第 3 格现在仍是「时间线」，规格目标态是「全部」）。
+2. **阶段 B 剩余屏幕** —— 27 屏规格已落地 **11 条路由**（home / inbox / timeline / types / me / search / block / trash / view / settings-export / settings-about）；其余按批次补。**timeline / types / me 三屏在 `SPEC-screens` 中无登记**，属待补登记项（其中 timeline / types 按 D38 最终要降为 `all?view=` 与设置子页，登记时一并处理）。
 3. **阶段 B 剩余能力** —— 提醒与过期策略（C-6 已定 A 档）/ 附件 / 属性级墓碑的 wire 形态（阶段 C）。
 4. **阶段 C · 同步与加密收敛** —— `relay/` 目前只有更新分发（`/latest.json` + APK + health），**DO + oplog + per-field LWW 仲裁仍是 0 行**；`core-sync` 客户端已写但**无真实对端** → 验证级别只能记为「集成(mock)」，**不得在任何交付里写「同步已就绪」**。
 5. **阶段 E · 桌面端与多端** —— 桌面捕获入口（浏览器扩展 / 全局快捷键）优先于灵动岛；README 承诺的「电脑↔手机两个端」目前只有 CLI 驱动器。
