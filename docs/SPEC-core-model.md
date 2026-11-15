@@ -1089,9 +1089,30 @@ core-cli     （驱动器 + 测试夹具）
 | 标题 | `ui_hint = Title` 的 `Text` 属性 |
 | 标签 | `Tags` 属性的**元素**（不是整个数组） |
 | 类型名 | 该块所属 `TypeDef.label` |
+| **枚举的显示名** | `Enum` 属性取 `ValueOption.label`（**v1.8 新增**） |
 
-> **不索引**：`Enum` / `Num` / `Bool` / `Date` / `Ref` 的值 —— 它们由**视图 filter**（§11.2）表达，
+> **不索引**：`Num` / `Bool` / `Date` / `Ref` 的值 —— 它们由**视图 filter**（§11.2）表达，
 > 不需要全文索引。**索引里出现的都是用户写出来的自然语言。**
+>
+> ### 为什么 `Enum` 要索引「显示名」而不是「存储值」（v1.8 · 2026-11-15）
+>
+> 枚举的**存储值是 literal**（`open` / `inbox` / `done`），而**界面上显示的是 label**
+> （「进行中」/「收集箱」/「已完成」）。只索引 literal 时，用户照着界面上的词
+> 搜「进行中」→ **一条都搜不到**。而状态是**每一条待办都有**的属性 →
+> 这不是边缘情况，是主力检索路径上的洞。
+>
+> **实现口径**：`reindex` 对 `Value.Enum` 先查所属 `PropDef.values` 里
+> `value == literal` 的 `ValueOption`，取 `label` 入索引；**literal 同时保留**
+> （兼容「知道内部值直接搜英文」）。`Num`/`Bool`/`Date`/`Ref` **仍然不索引**
+> —— 它们没有「用户看得见却在索引里没有」的问题。
+>
+> ⚠️ **改了索引内容 = 必须 bump 索引版本号**（Android 侧
+> `ZNoteDb.SEARCH_INDEX_VERSION`）→ 否则老库「索引行数没变」不会重建，
+> 新规则对老用户不生效。版本表见 `ZNoteDb.CREATE_SEARCH_META`。
+>
+> **仍然不索引「派生状态」**：「已逾期」不是一个存储值，而是
+> `due < today AND status != done` 的**派生条件** → 用**预置视图**（§11.2.2 的
+> `overdue`）表达，**不要**指望全文检索命中它。
 
 **实现约束**：
 

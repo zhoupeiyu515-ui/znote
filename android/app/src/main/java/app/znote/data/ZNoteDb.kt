@@ -109,6 +109,8 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         //    不触发 onUpgrade（更不会碰用户数据）。
         //    代价：每开一次库多一条 DDL —— 个人量级可忽略。
         db.execSQL(CREATE_SEARCH)
+        // ⚠️ 索引版本表同理由：**只加新表、不改已有表结构** → 走 onOpen 而非 onUpgrade。
+        db.execSQL(CREATE_SEARCH_META)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
@@ -212,6 +214,9 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
          */
         const val TABLE_SEARCH = "block_search"
 
+        /** 检索索引的版本元信息表 —— 见 [CREATE_SEARCH_META]。 */
+        const val TABLE_SEARCH_META = "search_meta"
+
         /**
          * 内容块 —— 与 core-model 的 `Block` 逐字段对应。
          * `deleted*` 系列是**块级墓碑**（D14：墓碑永不清理）。
@@ -301,6 +306,43 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
               text      TEXT NOT NULL
             )
         """.trimIndent()
+
+        /**
+         * 检索索引的元信息 —— **只有一行**（`key='index_version'`）。
+         *
+         * ## 为什么需要它
+         *
+         * 索引内容会随**规则变更**而变（例如 2026-11-15 起把枚举的中文 label
+         * 也放进索引 —— 用户界面上显示「进行中」，存的是 `open`，不索引 label
+         * 就搜不到界面上看到的词）。
+         *
+         * 而 `ensureSearchIndex` 原来的判据是「索引行数 < 块数才重建」——
+         * **规则变了但行数没变** → 老库永远不会重建 → 新规则对老用户不生效。
+         *
+         * 所以用**版本号**判定：版本不匹配 → 强制全量重建。
+         *
+         * ## 为什么不 bump `DB_VERSION`
+         *
+         * 加这张表**不改任何已有表的结构** → 用 `CREATE TABLE IF NOT EXISTS`
+         * 在 `onOpen` 里确保存在即可（与 [TABLE_SEARCH] 同一个模式），
+         * 不必触发 `onUpgrade`（那会多一次全库 schema 迁移的机会，没必要）。
+         */
+        private val CREATE_SEARCH_META = """
+            CREATE TABLE IF NOT EXISTS $TABLE_SEARCH_META (
+              key    TEXT PRIMARY KEY NOT NULL,
+              value  TEXT NOT NULL
+            )
+        """.trimIndent()
+
+        /**
+         * **当前索引规则版本** —— 改变索引内容的规则时**必须 +1**。
+         *
+         * | 版本 | 变更 |
+         * |---|---|
+         * | 1 | 初版：`ui_hint ∈ {Title, Body}` 或 `value_type = Tags` |
+         * | 2 | 枚举的**中文 label** 也进索引（2026-11-15） |
+         */
+        const val SEARCH_INDEX_VERSION = 2
 
         /**
          * 本地统计 —— **只记计数与元数据，绝不记正文**（PRODUCT-plan.md §3.4）。

@@ -732,13 +732,31 @@ class NoteStore(private val db: ZNoteDb) {
                 val value = runCatching { ValueCodec.decode(c.getString(1)) }.getOrNull() ?: continue
                 val prop = def?.prop(key) ?: continue
                 // 索引范围：`ui_hint ∈ {Title, Body}` 或 `value_type = Tags`
-                // （SPEC-core-model.md §11.1.2；Enum/Num/Bool/Date/Ref 不进索引）
+                // （SPEC-core-model.md §11.1.2）
                 val searchable = prop.uiHint.isSearchable || prop.valueType == ValueType.TAGS
-                if (!searchable) continue
+                // ⚠️ **枚举另外走一条判据**（2026-11-15 起，索引版本 2）。
+                //
+                // 为什么：枚举的**存储值是 literal**（`open` / `inbox` / `done`），
+                // 而用户界面显示的是 **label**（「进行中」/「收集箱」/「已完成」）。
+                // 只索引 literal 时，用户照着界面上的词搜「进行中」→ **一条都搜不到**。
+                // 这不是边缘情况：状态是每一条待办都有的属性。
+                //
+                // ⚠️ 仍然**不索引** Num / Bool / Date / Ref ——
+                //    它们没有「用户看得见却在索引里没有」的问题
+                //    （日期由视图 filter 表达，见 §11.2）。
+                val searchableEnum = value is Value.Enum
+                if (!searchable && !searchableEnum) continue
                 when (value) {
                     // ⚠️ **空值不入索引**（SPEC-editor.md §3.5）→ 清空过的条目不会被空串命中
                     is Value.Text -> if (value.v.isNotEmpty()) parts += value.v
                     is Value.Tags -> parts += value.v
+                    is Value.Enum -> {
+                        // label 排在前面（用户更可能搜中文显示名）
+                        val label = prop.values.firstOrNull { it.value == value.v }?.label
+                        if (!label.isNullOrEmpty()) parts += label
+                        // literal 也保留 —— 兼容「知道内部值、直接搜英文」的用法
+                        if (value.v.isNotEmpty()) parts += value.v
+                    }
                     else -> Unit
                 }
             }
@@ -817,23 +835,60 @@ class NoteStore(private val db: ZNoteDb) {
         val indexed = writable.rawQuery(
             "SELECT COUNT(*) FROM $TABLE_SEARCH", null,
         ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
-        if (indexed >= blocks) return
+
+        // ⚠️ **两个条件都要看**（2026-11-15）：
+        //   - 行数不足 → 老库从没建过索引
+        //   - **版本不符 → 索引规则变了**（例如把枚举 label 加进索引）
+        //
+        //   ⚠️ 只看行数会漏第二种：规则变了但行数没变 → **老库永远不重建**
+        //      → 新规则对老用户不生效（这正是本次修「搜不到进行中」时必须过的坎）。
+        val versionOk = readSearchIndexVersion() == ZNoteDb.SEARCH_INDEX_VERSION
+        if (indexed >= blocks && versionOk) return
 
         // ⚠️ **不要在主线程重建** —— 见上方说明。全量重建放 IO 线程。
         scope.launch(Dispatchers.IO) {
             runCatching {
+                // ⚠️ **版本变更时必须先清空旧索引** —— 逐块 reindex 只覆盖「还存在的块」，
+                //    已删除的块的索引行会残留；且旧规则写入的内容与新规则不一致。
+                //    清空后若重建中途失败：索引为空 + 版本仍是旧的 →
+                //    **下次启动会再次重建**（`indexed = 0 < blocks` 命中上方判据）→ 自愈。
+                if (!versionOk) {
+                    writable.delete(ZNoteDb.TABLE_SEARCH, null, null)
+                    if (db.trigramAvailable) writable.delete(ZNoteDb.TABLE_FTS, null, null)
+                }
                 writable.rawQuery(
                     "SELECT id FROM $TABLE_BLOCKS WHERE deleted = 0 AND type_id != ?",
                     arrayOf(TYPE_DEF_TYPE_ID),
                 ).use { c ->
                     while (c.moveToNext()) reindex(c.getString(0))
                 }
+                // ⚠️ **重建成功后才写版本** —— 先写会让失败的重建被误认为已完成。
+                writeSearchIndexVersion(ZNoteDb.SEARCH_INDEX_VERSION)
             }.onFailure { e ->
                 // ⚠️ **重建失败不许让 App 崩** —— 索引缺失只是「搜不到」，
                 //    不该升级成启动失败。下次启动会再试（索引条数仍少于块数）。
                 android.util.Log.w("NoteStore", "检索索引重建失败", e)
             }
         }
+    }
+
+    /** 读取索引规则版本（无记录 = 0，即「未知版本」→ 会触发重建）。 */
+    private fun readSearchIndexVersion(): Int = writable.rawQuery(
+        "SELECT value FROM ${ZNoteDb.TABLE_SEARCH_META} WHERE key = 'index_version'",
+        null,
+    ).use { c -> if (c.moveToFirst()) c.getString(0).toIntOrNull() ?: 0 else 0 }
+
+    /** 写入索引规则版本（重建成功后调用）。 */
+    private fun writeSearchIndexVersion(version: Int) {
+        writable.insertWithOnConflict(
+            ZNoteDb.TABLE_SEARCH_META,
+            null,
+            ContentValues().apply {
+                put("key", "index_version")
+                put("value", version.toString())
+            },
+            android.database.sqlite.SQLiteDatabase.CONFLICT_REPLACE,
+        )
     }
 
     /**
