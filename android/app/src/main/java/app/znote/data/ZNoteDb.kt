@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
+import android.util.Log
 
 /**
  * 本地库 —— 阶段 A 用**手写 SQLite** 而非 Room。
@@ -84,7 +85,26 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         //
         // ⚠️ **不手工 begin/commit 事务** —— 交给 SQLiteOpenHelper 与 SQLite 自己管；
         //    手工管理反而容易漏 commit → 写丢失。
-        db.execSQL("PRAGMA journal_mode=WAL")
+        //
+        // ⚠️ **必须用 `rawQuery`，不能用 `execSQL`** ——
+        //    `PRAGMA journal_mode=WAL` **有返回值**（返回切换后的模式名，一行一列），
+        //    而 `SQLiteDatabase.execSQL` 只接受无返回值的语句，会抛：
+        //    `SQLiteException: Queries can be performed using SQLiteDatabase query
+        //     or rawQuery methods only.`
+        //
+        //    🔴 **这个缺陷是真机验证抓到的（2026-11-15）** —— 编译、单元测试、
+        //    以及复刻 SQL 的 Python 脚本**全都测不出来**：该检查在 Android 的
+        //    Java 层（`execSQL` 的语句分类），不在 SQLite 引擎里。装上新版后
+        //    App 直接停在「无法打开本地数据库」崩溃页。
+        db.rawQuery("PRAGMA journal_mode=WAL", null).use { cursor ->
+            if (cursor.moveToFirst()) {
+                val mode = cursor.getString(0)
+                if (!mode.equals("wal", ignoreCase = true)) {
+                    // 不影响正确性（只是并发性能），但必须留痕 —— 静默失败比崩溃难查。
+                    Log.w(TAG, "WAL 未生效：journal_mode=$mode")
+                }
+            }
+        }
     }
 
     override fun onCreate(db: SQLiteDatabase) {
@@ -181,6 +201,9 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         }
 
     companion object {
+        /** 日志 tag —— 诊断「WAL 未生效」这类静默降级用。 */
+        private const val TAG = "ZNoteDb"
+
         const val DB_NAME = "znote.db"
 
         /**
