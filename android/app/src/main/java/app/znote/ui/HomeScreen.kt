@@ -119,10 +119,13 @@ fun HomeScreen(
         //    （周末记 2 条 ≠ 日均不达标）。首屏要能**回看趋势**。
         captured7Days = withContext(Dispatchers.IO) { store.capturedLast7Days() }
         counts = withContext(Dispatchers.IO) {
+            // ⚠️ **必须用 countByStatus，不能用 listByStatus(...).size** —— 后者会把
+            //    三个完整列表拉进内存（且列表查询是 N+1，每行 5 次 SQL）只为取三个整数，
+            //    而且它有 LIMIT 上限 → 超过上限后数字是**错的**。
             Triple(
-                store.listByStatus("inbox").size,
-                store.listByStatus("open").size,
-                store.listByStatus("done").size,
+                store.countByStatus("inbox"),
+                store.countByStatus("open"),
+                store.countByStatus("done"),
             )
         }
         loaded = true

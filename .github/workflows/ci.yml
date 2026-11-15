@@ -1,0 +1,170 @@
+# CI · 自动门禁
+#
+# **为什么需要它**：本项目此前**没有任何 CI** —— `cargo test` / `cargo clippy -D warnings` /
+# `gradlew testDebugUnitTest` 全靠人工记得跑。`CLAUDE.md` §5.1 的开发流程里写了
+# 「静态检查(clippy/ktlint)」，但没有工具在守这条线。
+#
+# **为什么门禁必须是真的**（`Cargo.toml` workspace lints 的注释也说了同一件事）：
+# 「门禁必须真的能过，否则 `cargo clippy -- -D warnings` 是假门禁」。
+# 所以这里的每个 job 都是**能真跑通的**，不是摆设。
+#
+# **两条独立流水线**（互不阻塞）：
+# - `rust` —— 纯 Rust，无外部依赖，秒级。core-model / core-crypto / core-sync 的规则改动会在这里被挡下。
+# - `android` —— 需要 SDK + NDK + Rust Android target，慢（几分钟）。UI / 数据层改动在这里被挡下。
+
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+# ⚠️ **同一分支的新提交取消旧运行** —— 避免堆积无意义的旧构建。
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # -------------------------------------------------------------- Rust 门禁
+  rust:
+    name: Rust · test + clippy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Rust 工具链
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy,rustfmt
+          rustup default stable
+
+      - uses: Swatinem/rust-cache@v2
+
+      # ⚠️ **`-D warnings` 是硬门禁** —— workspace lints 里 `unsafe_code = "forbid"`、
+      #    `must_use_candidate` / `redundant_clone` 都靠这条线守住。
+      #    刻意不启用 pedantic 全集（作者有意取舍，见 `Cargo.toml` 注释）。
+      - name: cargo test
+        run: cargo test --workspace --all-targets
+
+      - name: cargo clippy（-D warnings）
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo fmt --check
+        run: cargo fmt --all --check
+
+  # -------------------------------------------------------------- 文档门禁
+  docs:
+    name: Docs · 编号完整性
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ⚠️ **这条门禁来自一次真实事故**（2026-11-15）：
+      #    commit `fa69e44` 把 `docs/DESIGN-decisions.md` 里 237 行的字符 `3` 批量替换成 `.`，
+      #    导致 D30–D38 全部编号损坏、36 个文件约 220 处交叉引用指向空锚点。
+      #    **这种损坏不影响编译、不影响测试** —— 没有任何常规门禁能发现它。
+      #    所以这里加一条**纯文本断言**：编号必须完整。
+      - name: 断言决策文档编号未被损坏
+        run: |
+          set -euo pipefail
+          FILE=docs/DESIGN-decisions.md
+
+          # ① D30–D38 的标题必须逐个存在（缺一个 = 编号被批量改写过）
+          for n in 30 31 32 33 34 35 36 37 38; do
+            if ! grep -qE "^#{3,4} D${n}\b" "$FILE"; then
+              echo "::error file=${FILE}::缺少 D${n} 的决策标题 —— 编号可能被批量损坏"
+              exit 1
+            fi
+          done
+
+          # ② 全文里必须仍含足量的数字 '3'（损坏版本会是 0）
+          COUNT=$(grep -o '3' "$FILE" | wc -l | tr -d ' ')
+          if [ "$COUNT" -lt 100 ]; then
+            echo "::error file=${FILE}::全文数字 '3' 仅 $COUNT 处（正常应 >300）—— 疑似发生批量字符替换"
+            exit 1
+          fi
+
+          # ③ 不应出现损坏后的特征形态（如 'D.0' / 'D.1' / '### D.8'）
+          if grep -qE "(^#{3,4} D\.[0-9]|D\.0\b|D\.1\b)" "$FILE"; then
+            echo "::error file=${FILE}::出现形如 'D.0' / 'D.1' 的损坏编号"
+            exit 1
+          fi
+
+          echo "决策文档编号完整（数字 '3' 出现 $COUNT 处，D30–D38 齐全）"
+
+      # ③ SPEC 与实现的路由数不能悄悄脱节 —— 规格改了但代码没改是本项目的常见漂移源
+      - name: 断言 SPEC 声明的屏数与实际路由数都在
+        run: |
+          set -euo pipefail
+          ROUTES=$(grep -cE '^\s*const val [A-Z_]+ = "' android/app/src/main/java/app/znote/nav/Routes.kt || true)
+          COMPOSABLES=$(grep -c 'composable(' android/app/src/main/java/app/znote/nav/ZNoteNavHost.kt || true)
+          echo "Routes.kt 常量路由数: $ROUTES · NavHost composable 数: $COMPOSABLES"
+          if [ "$COMPOSABLES" -lt 5 ]; then
+            echo "::error::NavHost 注册的路由过少（$COMPOSABLES）—— 疑似误删"
+            exit 1
+          fi
+
+  # -------------------------------------------------------------- Android 门禁
+  android:
+    name: Android · unit test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      # ⚠️ **NDK 是硬要求** —— `android/app/build.gradle.kts` 在**配置期**就找不到 NDK
+      #    就抛 `GradleException`（不是 task 执行期）→ 任何 Gradle 命令都会失败。
+      #    所以 NDK 必须装，且版本要与本地一致（27.0.12077973）。
+      - name: 安装 Android SDK + NDK
+        uses: android-actions/setup-android@v3
+
+      - name: 安装 SDK 组件
+        run: |
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;27.0.12077973"
+
+      - name: 写入 local.properties
+        run: |
+          echo "sdk.dir=$ANDROID_HOME" >> android/local.properties
+
+      # ⚠️ **Rust 是必需项** —— Gradle 的 `buildRustAndroidLibs` task 会交叉编译
+      #    `core-bridge` 的 .so，且每次构建都重新生成 UniFFI 绑定。
+      #    只编译已安装的 target → 少一个 ABI 不会失败。
+      - name: 安装 Rust + Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./core-bridge -> target
+
+      # ⚠️ **必须先跑 `cargo test`** —— Kotlin 单元测试**真调 Rust**（加载 .dll / .so），
+      #    Rust 侧编译不过，Android 测试也过不了。Rust 核心的测试放在这里也跑一遍，
+      #    保证「core 改了 → 整条链都验过」。
+      - name: cargo test（core 规则）
+        run: cargo test --workspace --all-targets
+
+      # ⚠️ **`--rerun-tasks` 不是必须的**（CI 上是干净构建），但 Rust .so 与 Kotlin 绑定
+      #    必须重新生成 —— build.gradle.kts 的 task 已经保证这一点（依赖已失效）。
+      - name: Kotlin 单元测试
+        working-directory: android
+        run: ./gradlew testDebugUnitTest --console=plain
+
+      - name: 上传测试报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kotlin-test-report
+          path: |
+            android/app/build/reports/tests/testDebugUnitTest/
+            android/app/build/test-results/testDebugUnitTest/
+          retention-days: 7

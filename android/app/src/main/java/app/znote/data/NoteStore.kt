@@ -10,6 +10,10 @@ import app.znote.model.TypeDefCodec
 import app.znote.model.Value
 import app.znote.model.ValueCodec
 import app.znote.model.ValueType
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import uniffi.znote_core_bridge.remainingVisibilityDays
 
 /** 条目的摘要 —— 列表视图用。 */
@@ -70,6 +74,15 @@ sealed interface CaptureResult {
 class NoteStore(private val db: ZNoteDb) {
 
     private val writable = db.writableDatabase
+
+    /**
+     * 后台任务作用域 —— **应用级**（跟着 [db] 的生命周期，不绑定任何界面）。
+     *
+     * ⚠️ **为什么不绑界面生命周期**：后台索引重建不该因为用户切走界面就被取消
+     *    （重建到一半取消 → 索引永远不完整 → 下次启动还要重来）。
+     *    `SupervisorJob` 保证单个子任务失败**不会**连带取消其它任务。
+     */
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
      * 本地 lamport 时钟 —— **规则在 Rust**（[LamportClock]）。
@@ -526,7 +539,9 @@ class NoteStore(private val db: ZNoteDb) {
         ).use { c -> if (c.moveToFirst()) c.getString(0) else null }
 
     fun listRecent(limit: Int = 50): List<BlockSummary> = queryBlocks(
-        "SELECT b.id FROM $TABLE_BLOCKS b WHERE b.deleted = 0 ORDER BY b.updated_at DESC LIMIT ?",
+        // ⚠️ **必须 SELECT 三列**（id / type_id / updated_at）—— `queryBlocks` 靠它们装配摘要。
+        "SELECT b.id, b.type_id, b.updated_at FROM $TABLE_BLOCKS b " +
+            "WHERE b.deleted = 0 ORDER BY b.updated_at DESC LIMIT ?",
         arrayOf(limit.toString()),
     )
 
@@ -537,8 +552,9 @@ class NoteStore(private val db: ZNoteDb) {
         //    `SQLiteException: no such function: json_extract` → **「收集箱」视图直接崩溃**。
         //    改用对 JSON 编码的**精确 LIKE 匹配**：`{"t":"Enum","v":"inbox"}` 命中 '%"v":"inbox"%'。
         //    枚举字面量受 `[A-Za-z0-9_-]+` 约束（`SPEC-core-model.md` §1.2.1）→ 不含引号/通配符 → 匹配精确。
+        // ⚠️ **必须 SELECT 三列**（id / type_id / updated_at）—— `queryBlocks` 靠它们装配摘要。
         """
-        SELECT b.id FROM $TABLE_BLOCKS b
+        SELECT b.id, b.type_id, b.updated_at FROM $TABLE_BLOCKS b
         JOIN $TABLE_PROPERTIES p ON p.block_id = b.id AND p.key = 'status' AND p.deleted = 0
         WHERE b.deleted = 0 AND p.value LIKE ?
         ORDER BY b.updated_at DESC LIMIT ?
@@ -555,7 +571,7 @@ class NoteStore(private val db: ZNoteDb) {
      */
     fun listInbox(limit: Int = 200): List<BlockSummary> = queryBlocks(
         """
-        SELECT b.id FROM $TABLE_BLOCKS b
+        SELECT b.id, b.type_id, b.updated_at FROM $TABLE_BLOCKS b
         JOIN $TABLE_PROPERTIES p ON p.block_id = b.id AND p.key = 'status' AND p.deleted = 0
         WHERE b.deleted = 0 AND p.value LIKE ?
         ORDER BY b.created_at DESC LIMIT ?
@@ -564,7 +580,8 @@ class NoteStore(private val db: ZNoteDb) {
     )
 
     fun listByType(typeId: String, limit: Int = 100): List<BlockSummary> = queryBlocks(
-        "SELECT id FROM $TABLE_BLOCKS WHERE type_id = ? AND deleted = 0 ORDER BY updated_at DESC LIMIT ?",
+        "SELECT id, type_id, updated_at FROM $TABLE_BLOCKS " +
+            "WHERE type_id = ? AND deleted = 0 ORDER BY updated_at DESC LIMIT ?",
         arrayOf(typeId, limit.toString()),
     )
 
@@ -607,6 +624,33 @@ class NoteStore(private val db: ZNoteDb) {
         arrayOf(typeId),
     ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
 
+    /**
+     * 某状态下的条目数（排除墓碑）。
+     *
+     * ## 为什么单独存在
+     *
+     * 计数**不能**用 `listByStatus(...).size`：那条查询有 `LIMIT`（默认 50），
+     * 超过上限后计数就停在 LIMIT 上，是**错的数字**；而且它会把整个列表
+     * 拉进内存只为取一个整数（列表查询是 N+1，见 [queryBlocks]）。
+     *
+     * ## 匹配语义必须与 [listByStatus] 完全一致
+     *
+     * 两条查询用**同一套 LIKE 匹配**（`%"v":"<status>"%`），而不是 JSON1 的
+     * `json_extract` —— 理由见 [listByStatus]：AOSP 的 SQLite 是否带 JSON1
+     * 不能靠推算，不可用时 `json_extract` 会直接抛异常。
+     *
+     * ⚠️ **匹配条件必须逐字对齐 [listByStatus]**：块级墓碑 + 属性级墓碑都要排除，
+     *    否则这里数出来的比列表里看到的多 → 角标数字与列表对不上。
+     */
+    fun countByStatus(status: String): Int = writable.rawQuery(
+        """
+        SELECT COUNT(*) FROM $TABLE_BLOCKS b
+        JOIN $TABLE_PROPERTIES p ON p.block_id = b.id AND p.key = 'status' AND p.deleted = 0
+        WHERE b.deleted = 0 AND p.value LIKE ?
+        """.trimIndent(),
+        arrayOf("%\"v\":\"$status\"%"),
+    ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
+
     // ---------------------------------------------------------------- 检索
 
     /**
@@ -629,7 +673,15 @@ class NoteStore(private val db: ZNoteDb) {
         return if (db.trigramAvailable && q.length >= 3) {
             val match = "\"" + q.replace("\"", "\"\"") + "\""
             queryBlocks(
-                "SELECT block_id FROM $TABLE_FTS WHERE $TABLE_FTS MATCH ? ORDER BY rank LIMIT ?",
+                // ⚠️ **必须 JOIN blocks 表** —— `queryBlocks` 需要 `type_id` 与 `updated_at`。
+                //    且必须 `b.deleted = 0`：原实现经 `detail(id)` 过滤了已删除的块，
+                //    现在不 JOIN 过滤就会把回收站里的条目搜出来。
+                """
+                SELECT b.id, b.type_id, b.updated_at FROM $TABLE_FTS f
+                JOIN $TABLE_BLOCKS b ON b.id = f.block_id
+                WHERE $TABLE_FTS MATCH ? AND b.deleted = 0
+                ORDER BY rank LIMIT ?
+                """.trimIndent(),
                 arrayOf(match, limit.toString()),
             )
         } else {
@@ -638,10 +690,13 @@ class NoteStore(private val db: ZNoteDb) {
             //    LIKE 的通配符必须转义，否则用户搜 "%" 会变成全表匹配。
             val pattern = LikePattern.contains(q)
             queryBlocks(
+                // ⚠️ 同上：JOIN blocks 表拿 `type_id`/`updated_at`，并排除已删除的块。
+                // ⚠️ **保留三引号写法** —— `ESCAPE '\'` 在三引号里是合法的（与改动前一致）。
                 """
-                SELECT block_id FROM $TABLE_SEARCH
-                WHERE text LIKE ? ESCAPE '\'
-                ORDER BY block_id LIMIT ?
+                SELECT b.id, b.type_id, b.updated_at FROM $TABLE_SEARCH s
+                JOIN $TABLE_BLOCKS b ON b.id = s.block_id
+                WHERE s.text LIKE ? ESCAPE '\' AND b.deleted = 0
+                ORDER BY s.block_id LIMIT ?
                 """.trimIndent(),
                 arrayOf(pattern, limit.toString()),
             )
@@ -729,6 +784,28 @@ class NoteStore(private val db: ZNoteDb) {
      *
      * 老库（加 `block_search` 之前建的）没有索引行 → 检索会搜不到东西。
      * 这里在**索引条数少于块数**时全量重建；之后每次写入都会同步维护，不会重复触发。
+     *
+     * ## ⚠️ 全量重建在**后台**执行（2026-11-15 改）
+     *
+     * 原本整个重建（扫全表 + 逐块 reindex）在**主线程**跑。而这条调用在
+     * `ZNoteApp.onCreate` 里 —— 也就是**冷启动首帧的关键路径**上。
+     *
+     * 数据量小的时候没问题（几百块 = 毫秒级）；但按 `PRODUCT-plan.md` §1.2 的
+     * 个人量级估算（1 万块 / 10 万属性），一次全量重建是**上万次 SQL**，
+     * 足以顶破 `CLAUDE.md` §3.4 的「冷启动首帧 < 800ms」硬指标。
+     *
+     * 所以拆成两步：
+     * - **主线程**：只跑两条 `COUNT(*)` 判断是否需要重建（走索引，微秒级）。
+     * - **后台**：真正的全量重建（IO 线程，不阻塞首帧）。
+     *
+     * ## 为什么重建期间检索结果可能暂时不全
+     *
+     * 重建期间索引是**逐块补齐**的 → 此刻搜索可能只命中一部分块。
+     * 这是**可接受的**：重建只在「老库首次升级」时发生一次（之后每次写入都增量维护），
+     * 且此时用户刚打开 App、还没开始搜索。**重建完成后索引即完整。**
+     *
+     * ⚠️ **不要改成「重建完再放开搜索」** —— 那需要引入就绪状态机 + 等待队列，
+     *    复杂度远大于收益（个人自用工具，索引重建窗口是毫秒级到秒级）。
      */
     fun ensureSearchIndex() {
         val blocks = writable.rawQuery(
@@ -742,11 +819,20 @@ class NoteStore(private val db: ZNoteDb) {
         ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
         if (indexed >= blocks) return
 
-        writable.rawQuery(
-            "SELECT id FROM $TABLE_BLOCKS WHERE deleted = 0 AND type_id != ?",
-            arrayOf(TYPE_DEF_TYPE_ID),
-        ).use { c ->
-            while (c.moveToNext()) reindex(c.getString(0))
+        // ⚠️ **不要在主线程重建** —— 见上方说明。全量重建放 IO 线程。
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                writable.rawQuery(
+                    "SELECT id FROM $TABLE_BLOCKS WHERE deleted = 0 AND type_id != ?",
+                    arrayOf(TYPE_DEF_TYPE_ID),
+                ).use { c ->
+                    while (c.moveToNext()) reindex(c.getString(0))
+                }
+            }.onFailure { e ->
+                // ⚠️ **重建失败不许让 App 崩** —— 索引缺失只是「搜不到」，
+                //    不该升级成启动失败。下次启动会再试（索引条数仍少于块数）。
+                android.util.Log.w("NoteStore", "检索索引重建失败", e)
+            }
         }
     }
 
@@ -975,22 +1061,99 @@ class NoteStore(private val db: ZNoteDb) {
 
     // ---------------------------------------------------------------- 工具
 
+    /**
+     * 执行「块列表」查询并装配 [BlockSummary]。
+     *
+     * ## ⚠️ 这里曾经是 **N+1 查询**（2026-11-15 改）
+     *
+     * 原实现是：
+     *
+     * ```kotlin
+     * while (c.moveToNext()) {
+     *     val d = detail(c.getString(0)) ?: continue   // ← 每行一次 detail()
+     *     ...
+     * ```
+     *
+     * 而 [detail] 每次执行 **1 条块查询 + 4 条属性查询**（`body` / `status` /
+     * `tags` / `due`）→ **每行 5 次 SQL**。`listInbox` 的默认上限是 200
+     * → 一次列表刷新 = **1000+ 次 SQL 往返**。
+     *
+     * 现在改成 **2 次 SQL**：
+     * 1. 外层查询取回块元信息（`id` / `type_id` / `updated_at`）。
+     * 2. **一次 `IN` 查询**取回这些块的 `body` 与 `status` 属性，内存拼装。
+     *
+     * ## 为什么不用 LEFT JOIN 一次拉平
+     *
+     * `blocks × properties` 的 JOIN 会产生**笛卡尔行**（每块 4 个属性 → 4 行），
+     * 需要再用 `GROUP BY` + `MAX(CASE WHEN ...)` 折叠 —— SQL 更绕，
+     * 且 `body` / `status` 的解码仍要在 Kotlin 侧做（value 存的是 JSON）。
+     * 「先取 id，再批量取属性，内存拼装」更直白，也更好测。
+     *
+     * ## 为什么列表**不查** `tags` / `due`
+     *
+     * [BlockSummary] 只有 5 个字段，**没有** `tags` / `due` —— 列表项不显示它们。
+     * 原实现经 `detail()` 顺带把这两个属性也查了 → 每个块白查 2 条 SQL。
+     * 现在列表只取真正用到的 `body` 与 `status`。
+     *
+     * ## 语义不变的部分（⚠️ 改这里必须逐条对齐）
+     *
+     * - **排除属性级墓碑**：`deleted = 0`（同 `propertyText`）。
+     * - **解码失败跳过该属性**：同 `propertyText` 的 `runCatching{}.getOrNull()`。
+     * - **`body` 缺失时为空串**（`orEmpty()`），**`status` 缺失时为 null**（同 `detail`）。
+     *
+     * @param sql 取块 id 的查询（**必须**同时提供 `type_id` 与 `updated_at`，
+     *   见各调用点；列顺序为 `id, type_id, updated_at`）。
+     * @param args 外层查询的参数。
+     */
     private fun queryBlocks(sql: String, args: Array<String>): List<BlockSummary> {
-        val out = mutableListOf<BlockSummary>()
+        // ---- 第一步：块元信息（id / type_id / updated_at）
+        val meta = mutableListOf<Triple<String, String, Long>>()
         writable.rawQuery(sql, args).use { c ->
             while (c.moveToNext()) {
-                val id = c.getString(0)
-                val d = detail(id) ?: continue
-                out += BlockSummary(
-                    id = d.id,
-                    typeId = d.typeId,
-                    body = d.body,
-                    status = d.status,
-                    updatedAt = d.updatedAt,
-                )
+                meta += Triple(c.getString(0), c.getString(1), c.getLong(2))
             }
         }
-        return out
+        if (meta.isEmpty()) return emptyList()
+
+        // ---- 第二步：一次拿回全部 body / status
+        val ids = meta.map { it.first }
+        // ⚠️ **用「blockId → (key → 文本)」两层结构**，不要把 body/status 挤进同一个
+        //    Pair —— 两者缺失时的 fallback 会互相串味（body 缺失时可能被填成 status 的值）。
+        val props = HashMap<String, HashMap<String, String>>(ids.size)
+        // ⚠️ **IN 的参数个数有上限（SQLITE_MAX_VARIABLE_NUMBER）** —— 超了要分批。
+        //    老版本 SQLite 的上限是 999，这里按 500 分批留足余量。
+        ids.chunked(500).forEach { chunk ->
+            val placeholders = chunk.joinToString(",") { "?" }
+            writable.rawQuery(
+                """
+                SELECT block_id, key, value FROM $TABLE_PROPERTIES
+                WHERE block_id IN ($placeholders) AND key IN ('body','status') AND deleted = 0
+                """.trimIndent(),
+                chunk.toTypedArray(),
+            ).use { c ->
+                while (c.moveToNext()) {
+                    val blockId = c.getString(0)
+                    val key = c.getString(1)
+                    val v = runCatching { ValueCodec.decode(c.getString(2)) }.getOrNull() ?: continue
+                    val text = ValueCodec.asText(v) ?: continue
+                    props.getOrPut(blockId) { HashMap(2) }[key] = text
+                }
+            }
+        }
+
+        // ---- 装配
+        return meta.map { (id, typeId, updatedAt) ->
+            val p = props[id]
+            BlockSummary(
+                id = id,
+                typeId = typeId,
+                // ⚠️ **body 缺失 → 空串**（同 `detail` 的 `propertyText(...).orEmpty()`）
+                body = p?.get("body").orEmpty(),
+                // ⚠️ **status 缺失 → null**（同 `detail` 的 `propertyText(...)`）
+                status = p?.get("status"),
+                updatedAt = updatedAt,
+            )
+        }
     }
 
     private fun propertyText(blockId: String, key: String): String? {

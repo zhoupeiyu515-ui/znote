@@ -48,8 +48,11 @@ class ZNoteApp : Application() {
             BootTrace.mark(this, STAGE_TYPES_LOADED)
             // 检索索引自愈 —— 老库没有 `block_search` 行时全量重建一次。
             // ⚠️ 必须在 loadTypes 之后（算类型名需要类型注册表）。
+            // ⚠️ **这一步只做「是否需要重建」的判断**（两条 COUNT，微秒级）；
+            //    真正的全量重建已在 `ensureSearchIndex` 内部转 IO 线程
+            //    （2026-11-15 改）—— 不再阻塞冷启动首帧。
             s.ensureSearchIndex()
-            BootTrace.mark(this, STAGE_INDEX_OK)
+            BootTrace.mark(this, STAGE_INDEX_CHECKED)
             store = s
             BootTrace.mark(this, STAGE_READY)
         } catch (e: Throwable) {
@@ -74,6 +77,14 @@ class ZNoteApp : Application() {
         const val STAGE_DB_CREATED = "db:created"
         const val STAGE_DEFAULT_TYPE = "store:defaultType"
         const val STAGE_TYPES_LOADED = "store:typesLoaded"
-        const val STAGE_INDEX_OK = "store:indexEnsured"
+
+        /**
+         * 索引**已检查**（不代表已建好）。
+         *
+         * ⚠️ 2026-11-15 起语义变了：全量重建在后台进行，这个标记只表示
+         * 「已判断是否需要重建」。原名 `STAGE_INDEX_OK`（"indexEnsured"）
+         * 会误导成「索引已就绪」—— 改名为 `STAGE_INDEX_CHECKED`。
+         */
+        const val STAGE_INDEX_CHECKED = "store:indexChecked"
     }
 }

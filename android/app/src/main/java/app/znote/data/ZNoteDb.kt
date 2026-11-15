@@ -60,6 +60,31 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         super.onConfigure(db)
         // 外键约束（阶段 A 未用到关系，但开着更安全）
         db.setForeignKeyConstraintsEnabled(true)
+
+        // ⚠️ **WAL 模式** —— 读写不互相阻塞。
+        //
+        // ## 为什么必须开
+        //
+        // 默认的 `journal_mode = DELETE`（回滚日志）下，**写事务持有全库写锁**
+        // 直到提交；而 Z-Note 的写入是**高频小事务**（每次捕获、每次改一个属性），
+        // 读是**列表全量扫描**（`queryBlocks` 是 N+1，见 `NoteStore`）。
+        // 两者撞上时：写等读、读等写 → 捕获操作会被列表刷新卡住。
+        //
+        // WAL 下读写并发：读者不阻塞写者，写者不阻塞读者（同一时刻只有一个写者，
+        // 但那个写者不会被读者挡住）。
+        //
+        // ## 为什么写在 onConfigure 而不是 onOpen
+        //
+        // `onConfigure` 在**任何事务开始之前**被调用 —— 此时 SQLite 才允许切换
+        // `journal_mode`（切换本身需要一次隐式事务，在 onOpen 里做会报
+        // "cannot change into wal mode from within a transaction"）。
+        //
+        // ⚠️ **journal_mode 是持久化属性** —— 切一次就写进库文件头，之后每次打开
+        //    依然是 WAL，不需要重复设置（这里重复执行是无害的幂等操作）。
+        //
+        // ⚠️ **不手工 begin/commit 事务** —— 交给 SQLiteOpenHelper 与 SQLite 自己管；
+        //    手工管理反而容易漏 commit → 写丢失。
+        db.execSQL("PRAGMA journal_mode=WAL")
     }
 
     override fun onCreate(db: SQLiteDatabase) {
