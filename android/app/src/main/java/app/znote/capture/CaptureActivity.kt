@@ -77,6 +77,23 @@ class CaptureActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_TEXT = "app.znote.extra.TEXT"
+
+        /**
+         * 「打开捕获」的动作 —— **桌面快捷方式强制要求，不能省**。
+         *
+         * `ShortcutInfo` 在构建时会校验 `intent's action must be set`。而
+         * `Intent(context, CaptureActivity::class.java)` 构造出来的是**显式 Intent，
+         * action 为 null** → 构建时直接抛 NPE（真机实测报错原文：
+         * `NullPointerException: intent's action must be set`）。
+         *
+         * 后果很隐蔽：`setDynamicShortcuts` 在**到达系统 binder 之前**就失败，
+         * 于是系统侧一条记录都没有（`dumpsys shortcut` 里 Shortcuts 为空、无任何
+         * ShortcutService 日志），看起来像「被 ROM 限制了」。
+         *
+         * 其它捕获入口（磁贴 / 小部件 / 通知胶囊）走 `startActivity` / `PendingIntent`，
+         * **不受这条校验约束**，所以只有快捷方式需要显式设置 action。
+         */
+        const val ACTION_CAPTURE = "app.znote.action.CAPTURE"
     }
 }
 

@@ -58,15 +58,39 @@ object CaptureShortcut {
      *
      * 注册成动态快捷方式后，长按图标**必然**能看到，不依赖 launcher 的 pin 能力。
      */
-    fun ensureDynamicShortcuts(context: Context) {
-        try {
+    fun ensureDynamicShortcuts(context: Context): Boolean {
+        // ⚠️ **必须看返回值**（真机定位出来的坑）：`ShortcutManagerCompat`
+        //    在到达系统 binder 之前就可能失败，而它是**返回 false 而不是抛异常** ——
+        //    只包 try/catch 的话，这种情况一点痕迹都不留。
+        //    实测现场：系统内 0 条快捷方式、logcat 里 ShortcutService 一条记录都没有、
+        //    App 侧也无异常 → 正是「还没到 binder 就返回了」。
+        val ok = try {
             ShortcutManagerCompat.setDynamicShortcuts(context, listOf(buildShortcut(context)))
         } catch (e: Exception) {
             // ⚠️ **不吞异常**（真机的教训）：这里若静默失败，表现为
             //    「S14 显示待开启 → 点按钮没反应 → 长按图标也没有」，
             //    三处现象都指不到原因。留一行日志，至少能查。
             android.util.Log.w("ZNote", "注册动态快捷方式失败：${e.javaClass.simpleName} ${e.message}")
+            false
         }
+
+        // 回读系统里的真实结果 —— 区分「注册成功」与「系统收下又丢弃」。
+        // 三态一次看全：ok=false（没到系统）/ ok=true 但 dynamic=0（系统丢弃）/ dynamic=1（正常）。
+        val live = runCatching {
+            ShortcutManagerCompat.getShortcuts(context, ShortcutManagerCompat.FLAG_MATCH_DYNAMIC).size
+        }.getOrNull()
+        if (ok) {
+            // ⚠️ **本机（vivo）实测：INFO 级日志不落盘** —— `logcat -c` 后重启 App，
+            //    整个缓冲区只剩 2 行，连 `am start` 的记录都没有，App 进程却活着。
+            //    同一台机器上失败分支的 `Log.w` 却能抓到。
+            //    ⇒ 「看不到这行」**不能推出「没执行」**；成功与否一律以
+            //      `adb shell dumpsys shortcut` 里有没有 `id=capture` 为准。
+            //    （排查时优先用 W/E 级：只有这两级在这类 ROM 上稳定可见。）
+            android.util.Log.i("ZNote", "动态快捷方式注册返回 true，系统内 dynamic=$live 条")
+        } else {
+            android.util.Log.w("ZNote", "动态快捷方式注册返回 false，系统内 dynamic=$live 条")
+        }
+        return ok
     }
 
     /**
@@ -102,8 +126,13 @@ object CaptureShortcut {
             .setIcon(IconCompat.createWithResource(context, R.mipmap.ic_launcher))
             // FLAG_ACTIVITY_NEW_TASK —— 从桌面启动需要独立任务栈；
             // **不加 CLEAR_TASK**：那会把已有的 Z-Note 任务栈一起清掉。
+            //
+            // ⚠️ `setAction` **不能省**：ShortcutInfo 校验 `intent's action must be set`，
+            //    显式 Intent 的 action 默认是 null → 构建时抛 NPE，注册永远失败
+            //    （详见 CaptureActivity.ACTION_CAPTURE 的注释）。
             .setIntent(
                 Intent(context, CaptureActivity::class.java)
+                    .setAction(CaptureActivity.ACTION_CAPTURE)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
             .build()
