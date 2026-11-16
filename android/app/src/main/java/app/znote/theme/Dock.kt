@@ -120,6 +120,10 @@ fun ZNoteDock(
                         text = tab.label,
                         style = ZNoteType.Label,
                         color = tint,
+                        // ⚠️ 强制单行 —— 「待整理」3 个字在窄格里曾折成两行，
+                        //    把该列顶高，Row 的 CenterVertically 让四个图标高低不齐。
+                        maxLines = 1,
+                        softWrap = false,
                     )
                     Spacer(Modifier.height(3.dp))
                     // 选中圆点 —— 始终占位（不选时全透明），避免切换 tab 时文字上下跳
@@ -267,7 +271,7 @@ private fun DockIcon(
     tint: Color,
     strokeWidth: androidx.compose.ui.unit.Dp?,
 ) {
-    Canvas(modifier = Modifier.size(22.dp)) {
+    Canvas(modifier = Modifier.size(24.dp)) {
         when (tab) {
             DockTab.Today -> drawStrokeIcon(TODAY_ICON, tint, strokeWidth)
             DockTab.All -> drawStrokeIcon(TIMELINE_ICON, tint, strokeWidth)

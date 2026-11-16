@@ -334,7 +334,7 @@
     "Dock.fabLift": 26,
     "Dock.notchHalfWidth": 42,
     "Dock.notchDepth": 32,
-    "Dock.sideMargin": 35,
-    "Dock.bottomMargin": 16
+    "Dock.sideMargin": 16,
+    "Dock.bottomMargin": 8
   }
 }

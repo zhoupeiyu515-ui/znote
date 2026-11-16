@@ -83,9 +83,15 @@ object Dock {
     /** 32dp —— 凹口深度。 */
     val notchDepth = 32.dp
 
-    /** 35dp —— 药丸左右各留的边距。 */
-    val sideMargin = 35.dp
+    /**
+     * 16dp —— 药丸左右各留的边距。
+     *
+     * ⚠️ 曾是 35dp：四格中「待整理」是 3 个字（12sp + 0.18em 字距 ≈ 42.5dp），
+     *    35dp 边距下每格只有 ~42.5dp → **正好溢出折行**，把图标顶得高低不齐（真机实测确认）。
+     *    收到 16dp 后每格 ~52dp，三字能单行放下。
+     */
+    val sideMargin = 16.dp
 
-    /** 16dp —— 药丸离屏幕底部的距离。 */
-    val bottomMargin = 16.dp
+    /** 8dp —— 药丸离屏幕底部的距离（原 16dp，真机上显得离底边过远）。 */
+    val bottomMargin = 8.dp
 }
