@@ -14,8 +14,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import app.znote.BuildConfig
+import app.znote.capture.CaptureEntries
 import app.znote.theme.Dock
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
@@ -27,8 +31,8 @@ import app.znote.theme.ThemeMode
 /**
  * 我的 —— 底栏一级页，设置与数据的**唯一收口**。
  *
- * 分三组（评审确认为真问题：「我的」入口发散、需要分组）：
- * **数据**（回收站 / 导出）· **偏好**（外观）· **关于**（版本 / 更新）。
+ * 分四组（评审确认为真问题：「我的」入口发散、需要分组）：
+ * **捕获**（6 个入口的状态）· **数据**（回收站 / 导出）· **偏好**（外观）· **关于**（版本 / 更新）。
  */
 @Composable
 fun MeScreen(
@@ -37,9 +41,18 @@ fun MeScreen(
     onOpenTrash: () -> Unit,
     onOpenExport: () -> Unit,
     onOpenAbout: () -> Unit,
+    onOpenCapture: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showAppearance by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    // 状态摘要需要真实检测（不猜）—— 用 LifecycleEventEffect 在返回本屏时刷新
+    var captureReady by remember {
+        mutableStateOf(CaptureEntries.readyCount(CaptureEntries.detect(context)))
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        captureReady = CaptureEntries.readyCount(CaptureEntries.detect(context))
+    }
 
     GlassBackdrop(modifier = modifier.fillMaxSize()) {
         Column(
@@ -55,6 +68,16 @@ fun MeScreen(
             Masthead(title = "我的", subtitle = "设置与数据", index = "04 / 04")
 
             Spacer(Modifier.height(Space.lg))
+
+            SectionLabel(text = "捕获", modifier = Modifier.padding(bottom = Space.xs))
+            GlassStrip(
+                title = "捕获入口",
+                // 摘要用真实检测结果（UNKNOWN 不计入，不虚报）
+                meta = "6 个入口 · 已就绪 $captureReady 个",
+                onClick = onOpenCapture,
+            )
+
+            Spacer(Modifier.height(Space.xl))
 
             SectionLabel(text = "数据", modifier = Modifier.padding(bottom = Space.xs))
             GlassStrip(

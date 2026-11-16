@@ -33,6 +33,9 @@ object Routes {
     /** S04 视图页（预置视图 = 预置 filter）。 */
     const val VIEW = "view/{viewId}"
 
+    /** S14 捕获入口设置。 */
+    const val SETTINGS_CAPTURE = "settings/capture"
+
     /** S18 导出。 */
     const val SETTINGS_EXPORT = "settings/export"
 

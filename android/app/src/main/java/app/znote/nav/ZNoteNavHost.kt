@@ -15,6 +15,7 @@ import app.znote.data.NoteStore
 import app.znote.ui.AboutUpdateScreen
 import app.znote.ui.AllScreen
 import app.znote.ui.BlockDetailScreen
+import app.znote.ui.CaptureSettingsScreen
 import app.znote.ui.HomeScreen
 import app.znote.ui.InboxScreen
 import app.znote.ui.MeScreen
@@ -208,6 +209,7 @@ private fun navGraphBuilder(
             onOpenTrash = { navController.navigate(Routes.TRASH) },
             onOpenExport = { navController.navigate(Routes.SETTINGS_EXPORT) },
             onOpenAbout = { navController.navigate(Routes.SETTINGS_ABOUT) },
+            onOpenCapture = { navController.navigate(Routes.SETTINGS_CAPTURE) },
         )
     }
 
@@ -290,6 +292,17 @@ private fun navGraphBuilder(
                 }
             },
         )
+    }
+
+    // ------------------------------------------------------- S14 捕获入口设置
+    composable(
+        route = Routes.SETTINGS_CAPTURE,
+        enterTransition = { Motion.crossFadeUp() },
+        exitTransition = { Motion.crossFadeOut() },
+        popEnterTransition = { Motion.crossFadeUp() },
+        popExitTransition = { Motion.crossFadeOut() },
+    ) {
+        CaptureSettingsScreen(onBack = { navController.popBackStack() })
     }
 
     // ------------------------------------------------------------- S18 导出

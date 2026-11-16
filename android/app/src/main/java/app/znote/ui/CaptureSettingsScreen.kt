@@ -1,0 +1,185 @@
+package app.znote.ui
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.znote.capture.CaptureEntries
+import app.znote.capture.CaptureShortcut
+import app.znote.capture.CaptureWidgetProvider
+import app.znote.theme.Dock
+import app.znote.theme.GlassBackdrop
+import app.znote.theme.GlassStrip
+import app.znote.theme.LocalZNotePalette
+import app.znote.theme.Space
+import app.znote.theme.StatusDot
+import app.znote.theme.ZNoteButton
+import app.znote.theme.ZNoteTopBar
+import app.znote.theme.ZNoteType
+
+/**
+ * S14 · 捕获入口设置（`settings/capture`）。
+ *
+ * ## 为什么是「状态 + 快速开启」，不是「开关」
+ *
+ * 6 个入口是**系统级注册**（Share target / QS 磁贴 / 小部件 / 快捷方式），
+ * 应用侧的「禁用」只能靠 `setComponentEnabledSetting`，副作用是**已添加的
+ * 小部件与快捷方式会一起失效**。规格要的是「让用户发现并开启」，
+ * 而不是提供一条把功能弄坏的路 —— 所以本屏不做开关。
+ *
+ * ## 状态从哪来
+ *
+ * 全部来自 [CaptureEntries.detect]（官方 API；ROM 不暴露的项如实报「未知」）。
+ * 从系统设置返回时会重新检测 —— 否则用户开完权限回来看到还是「待开启」，
+ * 会以为没生效。
+ */
+@Composable
+fun CaptureSettingsScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    var entries by remember { mutableStateOf(CaptureEntries.detect(context)) }
+    val palette = LocalZNotePalette.current
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        entries = CaptureEntries.detect(context)
+    }
+
+    GlassBackdrop(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Space.lg),
+        ) {
+            Spacer(Modifier.height(Space.md))
+
+            ZNoteTopBar(title = "捕获入口", onBack = onBack)
+
+            Spacer(Modifier.height(Space.sm))
+
+            Text(
+                text = "6 个入口都能在 2 次交互内记一条",
+                style = ZNoteType.Body,
+                color = palette.textPrimary,
+            )
+            Text(
+                text = "这里只显示状态与快速开启，不做开关 —— 关闭入口会让已添加的小部件 / 快捷方式一起失效。",
+                style = ZNoteType.Body,
+                color = palette.textSecondary,
+                modifier = Modifier.padding(top = Space.xs),
+            )
+
+            Spacer(Modifier.height(Space.lg))
+
+            entries.forEach { entry ->
+                GlassStrip(
+                    title = entry.title,
+                    meta = entry.detail,
+                    trailing = {
+                        StatusDot(
+                            label = stateLabel(entry.state),
+                            color = stateColor(entry.state),
+                        )
+                    },
+                )
+                if (entry.fix != CaptureEntries.Fix.NONE) {
+                    Spacer(Modifier.height(Space.xs))
+                    ZNoteButton(
+                        text = fixLabel(entry.fix),
+                        primary = false,
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { runFix(context, entry.fix) },
+                    )
+                }
+                Spacer(Modifier.height(Space.md))
+            }
+
+            // 底栏是浮层 —— 内容让出它的高度，末条不被压住
+            Spacer(Modifier.height(Dock.height + Dock.bottomMargin + Space.xxl))
+        }
+    }
+}
+
+/** 状态文案 —— 颜色 + 文字双通道（无障碍）。 */
+private fun stateLabel(state: CaptureEntries.State): String = when (state) {
+    CaptureEntries.State.READY -> "已就绪"
+    CaptureEntries.State.NEED_ACTION -> "待开启"
+    CaptureEntries.State.UNKNOWN -> "未知"
+}
+
+@Composable
+private fun stateColor(state: CaptureEntries.State): Color {
+    val p = LocalZNotePalette.current
+    return when (state) {
+        CaptureEntries.State.READY -> p.brandCyan
+        CaptureEntries.State.NEED_ACTION -> p.brandAmber
+        CaptureEntries.State.UNKNOWN -> p.textTertiary
+    }
+}
+
+private fun fixLabel(fix: CaptureEntries.Fix): String = when (fix) {
+    CaptureEntries.Fix.PIN_WIDGET -> "添加到桌面"
+    CaptureEntries.Fix.PIN_SHORTCUT -> "固定到桌面"
+    CaptureEntries.Fix.NOTIFICATION_SETTINGS -> "去开通知权限"
+    CaptureEntries.Fix.NONE -> ""
+}
+
+/**
+ * 执行「一键修复」。
+ *
+ * ⚠️ 每一次系统调用都包 `runCatching`：这些跳转会跨出本进程，
+ *    各家 ROM 的实现差异很大（`ActivityNotFoundException` / `SecurityException`），
+ *    而入口设置页**不能因为「跳转失败」就崩**。
+ */
+private fun runFix(context: Context, fix: CaptureEntries.Fix) {
+    when (fix) {
+        CaptureEntries.Fix.PIN_WIDGET -> {
+            val manager = AppWidgetManager.getInstance(context)
+            if (manager.isRequestPinAppWidgetSupported) {
+                runCatching {
+                    manager.requestPinAppWidget(
+                        ComponentName(context, CaptureWidgetProvider::class.java),
+                        null,
+                        null,
+                    )
+                }
+            }
+        }
+
+        CaptureEntries.Fix.PIN_SHORTCUT -> CaptureShortcut.requestPin(context)
+
+        CaptureEntries.Fix.NOTIFICATION_SETTINGS -> {
+            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(intent) }
+        }
+
+        CaptureEntries.Fix.NONE -> Unit
+    }
+}
