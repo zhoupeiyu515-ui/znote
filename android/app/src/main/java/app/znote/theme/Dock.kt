@@ -37,7 +37,47 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
+
+// ---------------------------------------------------------------- 自适应缩放
+
+/**
+ * 定案画布的逻辑宽度 —— 对应 `prototype/architecture.html` 的 `--dev-w: 412px`。
+ * 定案里所有尺寸（药丸 80 / 按键 70 / 凹口 42×32 / 图标 19·26）都是在这个宽度下量的。
+ */
+private const val DOCK_BASE_WIDTH_DP = 412f
+
+/** 底栏 tab 图标尺寸 —— **不随屏宽缩放**（低于 24dp 就认不清，是可读性下限）。 */
+private val DockTabIconSize = 28.dp
+
+/** 中央键图标尺寸 —— 同上，不随屏宽缩放。 */
+private val DockFabIconSize = 26.dp
+
+/**
+ * 底栏几何缩放 —— 按**当前屏幕宽度**相对定案画布（412dp）等比缩放。
+ *
+ * ## 为什么需要
+ *
+ * 定案是在 412dp 宽的手机画布上做的，而主流安卓机的逻辑宽度跨度很大：
+ * 360dp（1080@480 —— 本机实测就是这个）/ 393dp / 411dp / 412dp，折叠屏更宽。
+ * 把 412dp 下的绝对 dp 直接铺到 360dp 屏上，中央键会占到 **70/360 ≈ 19% 屏宽**，
+ * 观感「又黑又大」，两侧 tab 反而被衬托得更小 —— 真机反馈的失衡就是这么来的。
+ *
+ * ## 为什么只缩几何、不缩图标
+ *
+ * 几何（药丸高 / 按键直径 / 凹口）是**结构性**的，跟随屏宽才协调；
+ * 图标低于 24dp 就辨不清，属于**可读性下限**，不能跟着一起缩。
+ *
+ * ## 为什么有上下限
+ *
+ * `0.86` 保底（再小药丸都要被压扁），`1.12` 封顶（平板/折叠屏上无限放大很怪）。
+ */
+@Composable
+private fun dockScale(): Float =
+    (LocalConfiguration.current.screenWidthDp / DOCK_BASE_WIDTH_DP).coerceIn(0.86f, 1.12f)
 
 /**
  * 底部悬浮栏（Dock）—— **D35**，几何照参考图。
@@ -68,6 +108,13 @@ fun ZNoteDock(
     onCapture: () -> Unit,
 ) {
     val p = LocalZNotePalette.current
+    // 几何按屏宽自适应（图标不缩）—— 理由见 dockScale 的注释
+    val scale = dockScale()
+    val fabSize = Dock.fabDiameter * scale
+    val fabLift = Dock.fabLift * scale
+    val notchHalf = Dock.notchHalfWidth * scale
+    val notchDepth = Dock.notchDepth * scale
+
     Box(modifier = modifier.fillMaxWidth()) {
         // ---- 药丸（不透明 + 1px 描边）----
         Canvas(
@@ -78,8 +125,8 @@ fun ZNoteDock(
             val path = dockPath(
                 width = size.width,
                 height = size.height,
-                notchHalf = Dock.notchHalfWidth.toPx(),
-                notchDepth = Dock.notchDepth.toPx(),
+                notchHalf = notchHalf.toPx(),
+                notchDepth = notchDepth.toPx(),
             )
             drawPath(path = path, color = p.dockPill)
             drawPath(
@@ -100,7 +147,7 @@ fun ZNoteDock(
             tabs.forEachIndexed { index, tab ->
                 if (index == tabs.size / 2) {
                     // 中间缺口 —— 与凹口同宽，tab 标签不会压到按钮上
-                    Spacer(Modifier.width(Dock.notchHalfWidth * 2))
+                    Spacer(Modifier.width(notchHalf * 2))
                 }
                 val active = index == selectedIndex
                 val tint = if (active) p.brandCyan else p.textSecondary
@@ -113,12 +160,20 @@ fun ZNoteDock(
                     DockIcon(
                         tab = tab,
                         tint = tint,
-                        strokeWidth = if (active) 2.1.dp else 1.7.dp,
+                        // 线宽跟着图标尺寸走：28dp 图标配 2.0 / 选中 2.4，
+                        // 与定案（19px 视口 + stroke 1.7/2.2 ≈ 9%）的线条占比对齐 ——
+                        // 细线在小图标上会显得「没重量」，这是真机反馈「图标太小」的一部分原因。
+                        strokeWidth = if (active) 2.4.dp else 2.0.dp,
+                        size = DockTabIconSize,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
                         text = tab.label,
-                        style = ZNoteType.Label,
+                        // ⚠️ 字号必须压下来：`ZNoteType.Label` 是 12sp + 0.18em 字距，
+                        //    在 68dp 高的药丸里文字比图标还抢眼 → 图标显得小（真机反馈）。
+                        //    定案 `.docktabs a{font-size:10.5px}`；这里取 11sp + 0.10em，
+                        //    让图标重新成为视觉主体。
+                        style = ZNoteType.Label.copy(fontSize = 11.sp, letterSpacing = 0.10.em),
                         color = tint,
                         // ⚠️ 强制单行 —— 「待整理」3 个字在窄格里曾折成两行，
                         //    把该列顶高，Row 的 CenterVertically 让四个图标高低不齐。
@@ -141,8 +196,11 @@ fun ZNoteDock(
         Box(
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .offset(y = -Dock.fabLift)
-                .size(Dock.fabDiameter)
+                .offset(y = -fabLift)
+                .size(fabSize)
+                // 定案 `box-shadow: 0 6px 16px rgba(24,28,36,.26)` ——
+                // 少了阴影，深色圆和白色药丸直接贴在一起，观感就是「一块黑饼」。
+                .shadow(elevation = 9.dp, shape = CircleShape, clip = false)
                 .clip(CircleShape)
                 .background(
                     Brush.verticalGradient(listOf(p.dockFabTop, p.dockFabBottom)),
@@ -151,10 +209,24 @@ fun ZNoteDock(
                 .clickable(onClick = onCapture),
             contentAlignment = Alignment.Center,
         ) {
+            // 顶部内高光 —— 定案 `inset 0 1px 0 rgba(255,255,255,.16)` 的等价画法。
+            // 纯两端渐变是线性的，缺这道高光就没有「凸起」的体积感。
+            Canvas(Modifier.matchParentSize()) {
+                drawCircle(
+                    brush = Brush.verticalGradient(
+                        0f to Color.White.copy(alpha = 0.18f),
+                        0.18f to Color.Transparent,
+                        1f to Color.Transparent,
+                    ),
+                )
+            }
             DockIcon(
                 tab = DockTab.Capture,
                 tint = p.dockFabInk,
-                strokeWidth = null,
+                // 定案 `.dockfab svg{fill:none;stroke-width:2.2}` —— **描边，不是实心填充**。
+                // 24dp 实心剪贴板在真机上会糊成一团（用户反馈「看不清是什么」）。
+                strokeWidth = 2.2.dp,
+                size = DockFabIconSize,
             )
         }
     }
@@ -168,8 +240,8 @@ enum class DockTab(val label: String) {
     /**
      * 全部 —— S04 视图页（底栏第 3 格 · v1.3）。
      *
-     * ⚠️ 图标暂沿用时间线轨（`TIMELINE_ICON`）：语义最接近（列表/轨迹），
-     *    不自造图形；「全部」的专用图标待设计侧给出后替换。
+     * 图标用定案的**三条横线**（`ALL_ICON`，`architecture.html:622`）—— 列表语义。
+     * 曾误用时间线轨图标，与定案不符，已纠正。
      */
     All("全部"),
 
@@ -183,39 +255,9 @@ enum class DockTab(val label: String) {
     Capture(""),
 }
 
-/**
- * 悬浮捕获按钮 —— **App 内的捕获入口（P0）**。
- *
- * 视觉与 Dock 的中央按钮**完全一致**（实心圆 + 琥珀渐变 + 剪贴板图标），
- * 但独立悬浮 —— 因为 Dock 的 4 个 tab 对应的屏幕阶段 B 才落地，
- * 而**"App 内能记一条"是 P0 功能，不能等**。
- */
-@Composable
-fun CaptureFab(
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    val p = LocalZNotePalette.current
-    Box(
-        modifier = modifier
-            .size(56.dp)
-            .shadow(
-                elevation = 12.dp,
-                shape = CircleShape,
-                ambientColor = p.shadowLevel3,
-                spotColor = p.shadowLevel4,
-            )
-            .clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(p.dockFabTop, p.dockFabBottom)))
-            .border(1.dp, p.dockFabLine, CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Canvas(modifier = Modifier.size(24.dp)) {
-            drawCaptureIcon(p.dockFabInk)
-        }
-    }
-}
+// （原 `CaptureFab` 已删除：Dock 落地后它再无调用点，且是第二套 FAB 实现
+//   （56dp + 剪贴板实心图标），与 Dock 中央键数值/图形都不同 —— 留着只会让
+//   下一次改样式的人改错地方。）
 
 /**
  * 药丸轮廓 —— 药丸 + 马鞍凹口，一次画完整形状。
@@ -263,21 +305,26 @@ private fun dockPath(
 /**
  * 底栏图标 —— 描边风格（原型 dir-16 的 24×24 stroke 图标）。
  *
- * `strokeWidth = null` 表示**实心**（中央按钮的剪贴板图标 —— 描边小图标在 24px 下辨识度不够）。
+ * `strokeWidth = null` 表示**实心**（仅个别场景需要；底栏与中央键一律走描边）。
  */
 @Composable
 private fun DockIcon(
     tab: DockTab,
     tint: Color,
     strokeWidth: androidx.compose.ui.unit.Dp?,
+    size: androidx.compose.ui.unit.Dp = DockTabIconSize,
 ) {
-    Canvas(modifier = Modifier.size(24.dp)) {
+    Canvas(modifier = Modifier.size(size)) {
         when (tab) {
             DockTab.Today -> drawStrokeIcon(TODAY_ICON, tint, strokeWidth)
-            DockTab.All -> drawStrokeIcon(TIMELINE_ICON, tint, strokeWidth)
+            // ⚠️ 定案「全部」是**三条横线**（列表语义），不是时间线轨 ——
+            //    之前误用了 TIMELINE_ICON，与 `prototype/architecture.html:622` 不符。
+            DockTab.All -> drawStrokeIcon(ALL_ICON, tint, strokeWidth)
             DockTab.Inbox -> drawInboxIcon(tint, strokeWidth)
             DockTab.Me -> drawMeIcon(tint, strokeWidth)
-            DockTab.Capture -> drawCaptureIcon(tint)
+            // ⚠️ 定案中央键是**加号**（`architecture.html:626` 的 `M12 5v14M5 12h14`），
+            //    之前画成了剪贴板 → 真机上「看不出是什么」。
+            DockTab.Capture -> drawStrokeIcon(PLUS_ICON, tint, strokeWidth)
         }
     }
 }
@@ -342,12 +389,8 @@ private fun DrawScope.drawMeIcon(tint: Color, strokeWidth: androidx.compose.ui.u
     drawPath(path = shoulders, color = tint, style = style)
 }
 
-/** 捕获按钮图标 —— 实心剪贴板（内部横线用 evenodd 挖出）。 */
-private fun DrawScope.drawCaptureIcon(tint: Color) {
-    val path = svgPath(CAPTURE_ICON)
-    path.fillType = PathFillType.EvenOdd
-    drawPath(path = path, color = tint, style = Fill)
-}
+// （原 `drawCaptureIcon` 已删除：中央键回归定案的**加号描边**图标，
+//   走通用的 drawStrokeIcon 即可，不再需要单独的实心绘制函数。）
 
 @OptIn(ExperimentalGraphicsApi::class)
 private fun svgPath(d: String): Path = PathParser().parsePathString(d).toPath()
@@ -357,11 +400,9 @@ private const val TODAY_ICON =
     "M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z " +
         "M4 10.5h16M8.5 3.5v4M15.5 3.5v4"
 
-private const val TIMELINE_ICON =
-    "M6 4h12l-1.4 16.4a2 2 0 0 1-2 1.9H9.4a2 2 0 0 1-2-1.9z " +
-        "M10 10h4M10 14h4"
 
-private const val CAPTURE_ICON =
-    "M9 4.5V3.75A1.25 1.25 0 0 1 10.25 2.5h3.5A1.25 1.25 0 0 1 15 3.75V4.5h1.25" +
-        "A1.75 1.75 0 0 1 18 6.25v12.5A1.75 1.75 0 0 1 16.25 20.5H7.75A1.75 1.75 0 0 1 6 18.75" +
-        "V6.25A1.75 1.75 0 0 1 7.75 4.5H9zM8.25 9.5h7.5v1.8h-7.5zM8.25 13.4h5v1.8h-5z"
+/** 捕获键图标 —— **加号**（定案 `architecture.html:626`：`M12 5v14M5 12h14`）。 */
+private const val PLUS_ICON = "M12 5v14M5 12h14"
+
+/** 「全部」图标 —— **三条横线**（定案 `architecture.html:622`，列表语义）。 */
+private const val ALL_ICON = "M4 6h16M4 12h16M4 18h10"

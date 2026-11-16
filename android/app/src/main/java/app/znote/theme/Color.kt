@@ -244,12 +244,18 @@ object ZNoteColor {
     val DockPillSocketLight = Color(0xFFEDEBE6)
     /** Dock.FabTop · 深色形态。 */
     val DockFabTop = Color(0xFFF0C78E)
-    /** Dock.FabTop · 浅色形态。 */
-    val DockFabTopLight = Color(0xFF1C1C1E)
+    /**
+     * Dock.FabTop · 浅色形态。
+     *
+     * ⚠️ **不是纯黑**：定案是 `2A2F39 → 15191F` 的**深板岩灰渐变**（见
+     * `prototype/architecture.html:265`）。曾误写成 `1C1C1E`，且上下两端同值 →
+     * 渐变退化成一块死黑，真观感「又黑又大又平」（用户实测反馈）。
+     */
+    val DockFabTopLight = Color(0xFF2A2F39)
     /** Dock.FabBottom · 深色形态。 */
     val DockFabBottom = Color(0xFFE0A765)
-    /** Dock.FabBottom · 浅色形态。 */
-    val DockFabBottomLight = Color(0xFF1C1C1E)
+    /** Dock.FabBottom · 浅色形态（定案渐变的下端，必须与 Top 不同值才有层次）。 */
+    val DockFabBottomLight = Color(0xFF15191F)
     /** Dock.FabLine · 深色形态。 */
     val DockFabLine = Color(0x4C785014)
     /** Dock.FabLine · 浅色形态。 */
