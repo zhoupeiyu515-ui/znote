@@ -13,17 +13,16 @@ import androidx.navigation.compose.composable
 import androidx.navigation.navArgument
 import app.znote.data.NoteStore
 import app.znote.ui.AboutUpdateScreen
+import app.znote.ui.AllScreen
 import app.znote.ui.BlockDetailScreen
 import app.znote.ui.HomeScreen
 import app.znote.ui.InboxScreen
 import app.znote.ui.MeScreen
 import app.znote.ui.SearchScreen
-import app.znote.ui.TimelineScreen
 import app.znote.ui.TypesScreen
 import app.znote.ui.SnackbarController
 import app.znote.ui.ExportScreen
 import app.znote.ui.TrashScreen
-import app.znote.ui.ViewScreen
 import app.znote.theme.ThemeMode
 
 /**
@@ -130,7 +129,41 @@ private fun navGraphBuilder(
         )
     }
 
-    // ------------------------------------------------- 时间线（底栏一级页）
+    // ------------------------------------- S04 全部（底栏一级格 3 · v1.3）
+    //
+    // ⚠️ **切视图用 `popUpTo(ALL) { inclusive = true }`** —— 视图是同一屏的不同排布，
+    //    不是新的目的地层级。不加这句的话 all?view=a → all?view=b 会**压栈**
+    //    （参数不同，`launchSingleTop` 不生效）→ 返回键要按多次才能退出。
+    composable(
+        route = Routes.ALL,
+        arguments = listOf(
+            navArgument("viewId") {
+                type = NavType.StringType
+                defaultValue = Routes.DEFAULT_ALL_VIEW
+            },
+        ),
+        enterTransition = { Motion.crossFadeUp() },
+        exitTransition = { Motion.crossFadeOut() },
+        popEnterTransition = { Motion.crossFadeUp() },
+        popExitTransition = { Motion.crossFadeOut() },
+    ) { entry ->
+        AllScreen(
+            store = store,
+            refreshToken = refreshToken(),
+            viewId = entry.arguments?.getString("viewId") ?: Routes.DEFAULT_ALL_VIEW,
+            onOpen = { id -> navController.navigate(Routes.block(id)) },
+            onSelectView = { next ->
+                navController.navigate(Routes.all(next)) {
+                    popUpTo(Routes.ALL) { inclusive = true }
+                }
+            },
+        )
+    }
+
+    // --------------------------------- 旧「时间线」路由（别名 · 保留一个版本）
+    //
+    // `SPEC-screens.md` §3.1.1 要求保留别名一个版本：旧返回栈 / 深链带 `timeline`
+    // 时仍落在同一屏（时间线视图），而不是变成死页面。
     composable(
         route = Routes.TIMELINE,
         enterTransition = { Motion.crossFadeUp() },
@@ -138,10 +171,12 @@ private fun navGraphBuilder(
         popEnterTransition = { Motion.crossFadeUp() },
         popExitTransition = { Motion.crossFadeOut() },
     ) {
-        TimelineScreen(
+        AllScreen(
             store = store,
             refreshToken = refreshToken(),
+            viewId = Routes.DEFAULT_ALL_VIEW,
             onOpen = { id -> navController.navigate(Routes.block(id)) },
+            onSelectView = { next -> navController.navigate(Routes.all(next)) },
         )
     }
 
@@ -241,11 +276,19 @@ private fun navGraphBuilder(
         popEnterTransition = { Motion.crossFadeUp() },
         popExitTransition = { Motion.crossFadeOut() },
     ) { entry ->
-        ViewScreen(
+        // 旧 `view/{viewId}` 路由 = **别名**，与 `all?view=` 渲染同一屏
+        // （`SPEC-screens.md` §3.1.1：迁移时保留别名一个版本，免得旧深链落空）
+        AllScreen(
             store = store,
-            viewId = entry.arguments?.getString("viewId").orEmpty(),
-            onOpenBlock = { id -> navController.navigate(Routes.block(id)) },
-            onBack = { navController.popBackStack() },
+            refreshToken = refreshToken(),
+            viewId = entry.arguments?.getString("viewId").orEmpty()
+                .ifBlank { Routes.DEFAULT_ALL_VIEW },
+            onOpen = { id -> navController.navigate(Routes.block(id)) },
+            onSelectView = { next ->
+                navController.navigate(Routes.all(next)) {
+                    popUpTo(Routes.VIEW) { inclusive = true }
+                }
+            },
         )
     }
 

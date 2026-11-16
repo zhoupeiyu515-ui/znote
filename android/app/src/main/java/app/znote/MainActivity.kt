@@ -57,7 +57,7 @@ import app.znote.ui.ErrorScreen
 import app.znote.ui.SnackbarController
 
 /** 底栏的四个一级入口 —— 顺序必须与 `Routes.TABS` 一致。 */
-private val DOCK_TABS = listOf(DockTab.Today, DockTab.Inbox, DockTab.Timeline, DockTab.Me)
+private val DOCK_TABS = listOf(DockTab.Today, DockTab.Inbox, DockTab.All, DockTab.Me)
 
 /** 根界面按返回的**二次确认窗口**（毫秒）。 */
 private const val EXIT_CONFIRM_WINDOW_MS = 2_000L
@@ -275,11 +275,14 @@ private fun MainContent(
                     .padding(horizontal = Dock.sideMargin)
                     .padding(bottom = Dock.bottomMargin),
                 onTabSelect = { index ->
-                    val route = Routes.TABS[index]
+                    // ⚠️ `TABS` 存的是 pattern（用于高亮匹配），导航要用 `tabTarget`
+                    //    （`all?view=` 带参数，pattern 直接 navigate 会把 {viewId} 当字面值）。
+                    val pattern = Routes.TABS[index]
+                    val route = Routes.tabTarget(pattern)
                     // ⚠️ 已经在这个 tab 上就**不要 navigate** —— 否则会往栈里压一条
                     //    相同路由（`launchSingleTop` 只对栈顶相同路由生效，tab 间切换时
                     //    栈顶是别的路由，仍会压栈）→ 返回键要多按一次。
-                    if (route != currentRoute) {
+                    if (pattern != currentRoute) {
                         navController.navigate(route) {
                             // 四个 tab 共享同一个返回栈的根：切 tab 不累积历史
                             popUpTo(Routes.HOME) { saveState = true }

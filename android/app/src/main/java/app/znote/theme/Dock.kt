@@ -161,8 +161,13 @@ enum class DockTab(val label: String) {
     /** 今日 —— 唤醒队列出口。 */
     Today("今日"),
 
-    /** 时间线 —— 竖向时间线轨。 */
-    Timeline("时间线"),
+    /**
+     * 全部 —— S04 视图页（底栏第 3 格 · v1.3）。
+     *
+     * ⚠️ 图标暂沿用时间线轨（`TIMELINE_ICON`）：语义最接近（列表/轨迹），
+     *    不自造图形；「全部」的专用图标待设计侧给出后替换。
+     */
+    All("全部"),
 
     /** 待整理 —— 捕获落点（S29 · v1.3）。 */
     Inbox("待整理"),
@@ -265,7 +270,7 @@ private fun DockIcon(
     Canvas(modifier = Modifier.size(22.dp)) {
         when (tab) {
             DockTab.Today -> drawStrokeIcon(TODAY_ICON, tint, strokeWidth)
-            DockTab.Timeline -> drawStrokeIcon(TIMELINE_ICON, tint, strokeWidth)
+            DockTab.All -> drawStrokeIcon(TIMELINE_ICON, tint, strokeWidth)
             DockTab.Inbox -> drawInboxIcon(tint, strokeWidth)
             DockTab.Me -> drawMeIcon(tint, strokeWidth)
             DockTab.Capture -> drawCaptureIcon(tint)

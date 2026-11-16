@@ -39,4 +39,29 @@ class RoutesTest {
         assertEquals("路由不能重复", routes.size, routes.toSet().size)
         assertTrue("必须登记首屏", routes.contains(Routes.HOME))
     }
+
+    // ---- v1.3 导航定案（D38）：底栏第 3 格是「全部」，时间线降为它内部的一个视图 ----
+
+    @Test
+    fun `底栏四格顺序是 今日 待整理 全部 我的`() {
+        // ⚠️ 顺序即 tab 顺序 —— 改了这里必须同时改 `DOCK_TABS` 的 DockTab 列表
+        assertEquals(
+            listOf(Routes.HOME, Routes.INBOX, Routes.ALL, Routes.ME),
+            Routes.TABS,
+        )
+    }
+
+    @Test
+    fun `底栏 pattern 不能直接拿去 navigate 带参数的 all`() {
+        // `all` 带查询参数：把 pattern 原样 navigate 会把 `{viewId}` 当字面值传进去
+        // → 落在一个不存在的视图上（空屏 = 死路）。必须经 `tabTarget` 转换。
+        assertEquals("all?view=timeline", Routes.tabTarget(Routes.ALL))
+        assertEquals(Routes.HOME, Routes.tabTarget(Routes.HOME))
+    }
+
+    @Test
+    fun `all 路由默认落在时间线视图`() {
+        assertEquals("all?view=timeline", Routes.all())
+        assertEquals("all?view=overdue", Routes.all("overdue"))
+    }
 }

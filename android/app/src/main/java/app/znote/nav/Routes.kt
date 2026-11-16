@@ -39,8 +39,20 @@ object Routes {
     /** S20 关于与更新。 */
     const val SETTINGS_ABOUT = "settings/about"
 
-    /** 时间线（底栏一级页）。 */
+    /**
+     * 旧「时间线」一级页 —— **v1.3 已降为 [ALL] 内的一个视图**（`all?view=timeline`）。
+     *
+     * ⚠️ 常量保留一个版本：`SPEC-screens.md` §3.1.1 要求「保留别名一个版本」。
+     *    NavHost 里仍注册，渲染的是 [ALL] 那一屏（`viewId = timeline`），
+     *    以免旧返回栈 / 深链落空。
+     */
     const val TIMELINE = "timeline"
+
+    /** S04 全部（底栏一级格 3 · 查找）。`viewId` 默认 [DEFAULT_ALL_VIEW]。 */
+    const val ALL = "all?view={viewId}"
+
+    /** `all` 的默认视图 —— 时间线（底栏第 3 格是「全部」，落进去先看时间线）。 */
+    const val DEFAULT_ALL_VIEW = "timeline"
 
     /** 类型清单（底栏一级页）。 */
     const val TYPES = "types"
@@ -52,16 +64,25 @@ object Routes {
     const val ME = "me"
 
     /**
-     * 底栏四个一级页 —— **顺序即 tab 顺序**（今日 / 待整理 / 时间线 / 我的）。
+     * 底栏四个一级页 —— **顺序即 tab 顺序**（今日 / 待整理 / 全部 / 我的）。
      *
      * ⚠️ 底栏只在**这些路由**上显示；其余（详情 / 搜索 / 回收站 / 导出 / 关于）
      *    是全屏页，不挂底栏。
      *
-     * ⚠️ v1.3（D38）目标态是 今日 / 待整理 / 全部 / 我的 —— 「全部」与时间线视图
-     *    的合并属 P4（`view/{viewId}` → `all?view=`），本轮先把「类型」换成「待整理」，
-     *    保证四格**每一格都有已落地的屏**（登记空屏 = 死路）。
+     * ⚠️ v1.3（D38）已落地目标态：第 3 格从「时间线」改为「**全部**」（S04）——
+     *    时间线降为该屏内的一个视图，符合 `SPEC-screens.md` INV-N2。
+     *
+     * ⚠️ 这里存的是**路由 pattern**（用于匹配 `NavDestination.route` 做高亮），
+     *    带参数的 pattern **不能直接拿去 navigate** —— 用 [tabTarget] 转换。
      */
-    val TABS = listOf(HOME, INBOX, TIMELINE, ME)
+    val TABS = listOf(HOME, INBOX, ALL, ME)
+
+    /**
+     * 底栏 tab 的**实际导航目标**。
+     *
+     * `all` 带查询参数：直接 navigate pattern 会把 `{viewId}` 当字面值传进去。
+     */
+    fun tabTarget(pattern: String): String = if (pattern == ALL) all() else pattern
 
     /**
      * 构造 [SEARCH] 的实际路由。
@@ -74,8 +95,11 @@ object Routes {
     /** 构造 [BLOCK] 的实际路由。 */
     fun block(id: String): String = "block/$id"
 
-    /** 构造 [VIEW] 的实际路由。 */
+    /** 构造 [VIEW] 的实际路由（**旧别名**，一个版本后移除）。 */
     fun view(viewId: String): String = "view/$viewId"
+
+    /** 构造 [ALL] 的实际路由 —— `viewId` 缺省为时间线。 */
+    fun all(viewId: String = DEFAULT_ALL_VIEW): String = "all?view=$viewId"
 
     /**
      * URL 组件编码（UTF-8 + 百分号）。
