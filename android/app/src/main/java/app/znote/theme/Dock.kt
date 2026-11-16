@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -160,10 +161,11 @@ fun ZNoteDock(
                     DockIcon(
                         tab = tab,
                         tint = tint,
-                        // 线宽跟着图标尺寸走：28dp 图标配 2.0 / 选中 2.4，
-                        // 与定案（19px 视口 + stroke 1.7/2.2 ≈ 9%）的线条占比对齐 ——
-                        // 细线在小图标上会显得「没重量」，这是真机反馈「图标太小」的一部分原因。
-                        strokeWidth = if (active) 2.4.dp else 2.0.dp,
+                        // ⚠️ 这里是**24 视口单位**的线宽（不是最终 dp）：
+                        //    DockIcon 会把 24 单位整体缩放到画布尺寸，所以 1.7/2.2
+                        //    在 28dp 画布上实际渲染约 1.98/2.57dp —— 与定案的
+                        //    `stroke-width:1.7`（选中 2.2）在 412dp 画布上的占比一致。
+                        strokeWidth = if (active) 2.2.dp else 1.7.dp,
                         size = DockTabIconSize,
                     )
                     Spacer(Modifier.height(4.dp))
@@ -315,16 +317,26 @@ private fun DockIcon(
     size: androidx.compose.ui.unit.Dp = DockTabIconSize,
 ) {
     Canvas(modifier = Modifier.size(size)) {
-        when (tab) {
-            DockTab.Today -> drawStrokeIcon(TODAY_ICON, tint, strokeWidth)
-            // ⚠️ 定案「全部」是**三条横线**（列表语义），不是时间线轨 ——
-            //    之前误用了 TIMELINE_ICON，与 `prototype/architecture.html:622` 不符。
-            DockTab.All -> drawStrokeIcon(ALL_ICON, tint, strokeWidth)
-            DockTab.Inbox -> drawInboxIcon(tint, strokeWidth)
-            DockTab.Me -> drawMeIcon(tint, strokeWidth)
-            // ⚠️ 定案中央键是**加号**（`architecture.html:626` 的 `M12 5v14M5 12h14`），
-            //    之前画成了剪贴板 → 真机上「看不出是什么」。
-            DockTab.Capture -> drawStrokeIcon(PLUS_ICON, tint, strokeWidth)
+        // ⚠️ **必须缩放坐标系**（真机定位出来的坑）：
+        //    下面所有路径坐标都是按 **24×24 视口**写的（与定案 SVG 的
+        //    `viewBox="0 0 24 24"` 完全对应）。一旦画布尺寸 != 24dp 就必须
+        //    把 24 单位映射到整个画布，否则会出现两个症状：
+        //      ① 图形仍按 24 单位的绝对长度绘制 → 画布变大它也不会变大；
+        //      ② 路径从 (0,0) 开始画 → 整体贴左上角，看着就像「偏了」。
+        //    真机实测症状正是：FAB 加号明显偏向左上、四个 tab 图标偏小。
+        val s = this.size.minDimension / 24f
+        scale(scaleX = s, scaleY = s, pivot = Offset.Zero) {
+            when (tab) {
+                DockTab.Today -> drawStrokeIcon(TODAY_ICON, tint, strokeWidth)
+                // ⚠️ 定案「全部」是**三条横线**（列表语义），不是时间线轨 ——
+                //    之前误用了 TIMELINE_ICON，与 `prototype/architecture.html:622` 不符。
+                DockTab.All -> drawStrokeIcon(ALL_ICON, tint, strokeWidth)
+                DockTab.Inbox -> drawStrokeIcon(INBOX_ICON, tint, strokeWidth)
+                DockTab.Me -> drawMeIcon(tint, strokeWidth)
+                // ⚠️ 定案中央键是**加号**（`architecture.html:626` 的 `M12 5v14M5 12h14`），
+                //    之前画成了剪贴板 → 真机上「看不出是什么」。
+                DockTab.Capture -> drawStrokeIcon(PLUS_ICON, tint, strokeWidth)
+            }
         }
     }
 }
@@ -348,33 +360,8 @@ private fun DrawScope.drawStrokeIcon(d: String, tint: Color, strokeWidth: androi
     }
 }
 
-/** 「待整理」图标 —— 收件箱（梯形箱体 + 内凹托盘）。 */
-private fun DrawScope.drawInboxIcon(tint: Color, strokeWidth: androidx.compose.ui.unit.Dp?) {
-    val style = if (strokeWidth == null) {
-        Fill
-    } else {
-        Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-    }
-    val box = Path().apply {
-        moveTo(3.5f, 4.5f)
-        lineTo(20.5f, 4.5f)
-        lineTo(20.5f, 14.5f)
-        lineTo(16.5f, 19.5f)
-        lineTo(7.5f, 19.5f)
-        lineTo(3.5f, 14.5f)
-        close()
-    }
-    val tray = Path().apply {
-        moveTo(3.5f, 13.5f)
-        lineTo(9f, 13.5f)
-        lineTo(10.5f, 16f)
-        lineTo(13.5f, 16f)
-        lineTo(15f, 13.5f)
-        lineTo(20.5f, 13.5f)
-    }
-    drawPath(path = box, color = tint, style = style)
-    drawPath(path = tray, color = tint, style = style)
-}
+// （原 `drawInboxIcon` 已删除：改用定案原 path `INBOX_ICON` 走通用 drawStrokeIcon，
+//   不再维护一套自定义坐标 —— 两套坐标必然漂移。）
 
 /** 「我的」图标 —— 头 + 肩。 */
 private fun DrawScope.drawMeIcon(tint: Color, strokeWidth: androidx.compose.ui.unit.Dp?) {
@@ -406,3 +393,11 @@ private const val PLUS_ICON = "M12 5v14M5 12h14"
 
 /** 「全部」图标 —— **三条横线**（定案 `architecture.html:622`，列表语义）。 */
 private const val ALL_ICON = "M4 6h16M4 12h16M4 18h10"
+
+/**
+ * 「待整理」图标 —— 收件箱（**定案原 path**，`architecture.html:620`）。
+ *
+ * 之前用了一套自定义坐标（3.5/4.5 起画、托盘在 y13.5），比定案大 1 个单位、
+ * 托盘位置也偏高 —— 视觉上「盒子更满、凹槽更靠上」，与定案不是同一个形状。
+ */
+private const val INBOX_ICON = "M4 5h16v10l-3 4H7l-3-4z M4 15h4l1 2h6l1-2h4"
