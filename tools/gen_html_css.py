@@ -145,6 +145,16 @@ DOCK_SIZE_MAP = {
     "dock-notch-depth": "Dock.notchDepth",
 }
 
+# Dock 里**随屏宽缩放**的项（其余项不缩 —— 见 design-tokens.json responsive.$what_not_scales）。
+# 这组必须与 JSON 的 `$what_scales` 一致；门禁 `legacy_dock_几何_随屏宽缩放` 会断言。
+DOCK_SCALED = (
+    "dock-fab-diameter",
+    "dock-fab-lift",
+    "dock-pill-radius",
+    "dock-notch-half-width",
+    "dock-notch-depth",
+)
+
 # 交互状态色：HTML 变量名 → JSON stateTokens 段 token 名
 STATE_COLOR_MAP = {
     "state-hover-fill": "hoverFill",
@@ -726,6 +736,9 @@ def build_legacy_css(doc: dict, motion: dict) -> str:
     for html_name, token in SIZE_MAP.items():
         w("  --zn-%s:%s;" % (html_name, pick_size(token)))
     for html_name, token in DOCK_SIZE_MAP.items():
+        # ⚠️ token 变量一律存**基准值**（不乘 scale）——
+        #    缩放发生在使用点（dock CSS 的 calc）与 dock path 的 JS 里，
+        #    与 architecture.html 的做法一致；否则 JS 读变量拿到 calc 表达式、parseFloat 得 NaN。
         w("  --zn-%s:%s;" % (html_name, pick_size(token)))
     w("  --zn-dock-tab-icon-stroke:%s;" % metrics["tabIconStroke"])
     w("  --zn-dock-tab-icon-stroke-active:%s;" % metrics["tabIconStrokeActive"])
@@ -735,7 +748,27 @@ def build_legacy_css(doc: dict, motion: dict) -> str:
     w("")
     w("  /* ---- 设备框（legacy 私有，不属于产品 token）---- */")
     w("  --dev-w:412px; --dev-h:880px; --dev-scale:.82;")
+    # 屏宽缩放系数：与 architecture.html / Android Dock.kt 的 dockScale() 同源
+    w("  --zn-screen-scale:1;")
     w("}")
+    w("")
+    # ---- 响应式：4 档模拟屏宽（值来自 design-tokens.json · responsive.breakpoints）----
+    # `--dev-w` = 目标逻辑宽 + 外壳边框（7px × 2）；`--dev-h` 按 412:880 等比，
+    # 这样切档只改尺寸、不改长宽比（否则评审看到的布局比例是假的）。
+    # ⚠️ 不要用 @media 按浏览器视口判断 —— 视口宽 ≠ 手机逻辑宽，评审台会误触发。
+    resp = doc.get("responsive") or {}
+    bps = resp.get("breakpoints") or {}
+    if bps:
+        base_w = float(resp.get("baseWidthDp", 412))
+        s_min = float(resp.get("scaleMin", 0.86))
+        s_max = float(resp.get("scaleMax", 1.12))
+        ref_h = 880.0
+        for bp_name, bp_w in bps.items():
+            sc = min(max(float(bp_w) / base_w, s_min), s_max)
+            w(
+                'html[data-screen="%s"]{--dev-w:%dpx;--dev-h:%dpx;--zn-screen-scale:%s}'
+                % (bp_name, int(bp_w) + 14, round(float(bp_w) * ref_h / base_w), repr(sc))
+            )
     w("")
     w('html[data-theme="dark"]{')
     for legacy_name, html_name in LEGACY_COLOR_MAP.items():
@@ -841,11 +874,14 @@ def build_legacy_dock_css(doc: dict) -> str:
     w(".zndock__tabs a.on svg{stroke-width:var(--zn-dock-tab-icon-stroke-active);}")
     w(".zndock__tabs a.on::after{content:\"\";width:var(--zn-dock-tab-dot-size);")
     w("  height:var(--zn-dock-tab-dot-size);border-radius:50%;background:var(--zn-accent);margin-top:1px;}")
-    w(".zndock__gap{flex:none;width:calc(var(--zn-dock-notch-half-width) * 2);}")
+    w(".zndock__gap{flex:none;width:calc(var(--zn-dock-notch-half-width) * 2 * var(--zn-screen-scale));}")
     w(".zndock__fab{")
-    w("  position:absolute;left:50%;top:calc(-1 * var(--zn-dock-fab-lift));")
-    w("  width:var(--zn-dock-fab-diameter);height:var(--zn-dock-fab-diameter);")
-    w("  margin-left:calc(-1 * var(--zn-dock-fab-diameter) / 2);border-radius:50%;")
+    # 可缩放项在**使用点**乘 --zn-screen-scale（与 architecture.html 的 .dockfab 同构）：
+    # 药丸高/离底/tab 图标/文字不缩，FAB 直径与上探随屏宽缩 —— 见 JSON responsive.$what_*。
+    w("  position:absolute;left:50%;top:calc(-1 * var(--zn-dock-fab-lift) * var(--zn-screen-scale));")
+    w("  width:calc(var(--zn-dock-fab-diameter) * var(--zn-screen-scale));")
+    w("  height:calc(var(--zn-dock-fab-diameter) * var(--zn-screen-scale));")
+    w("  margin-left:calc(-1 * var(--zn-dock-fab-diameter) * var(--zn-screen-scale) / 2);border-radius:50%;")
     w("  display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;")
     w("  background:linear-gradient(180deg,var(--zn-dock-fab-top),var(--zn-dock-fab-bottom));")
     w("  color:var(--zn-dock-fab-ink);")
@@ -1064,6 +1100,27 @@ def gen_legacy(doc: dict, motion: dict) -> str:
         idx = new_src.find("const ZN_DOCK_HTML")
         if idx >= 0:
             new_src = new_src[:idx] + top_level_const + new_src[idx:]
+
+    # ---- dock 药丸 path 的 JS 移植版（切屏宽时实时重算）----
+    # SVG 的 `d` 属性不支持 CSS 变量 → 药丸 path 必须是 JS 算出来的，
+    # 否则切到 360/430 时 path 仍按 412 画，凹口与圆角被拉伸变形。
+    # 与 architecture.html 用完全同一份 DOCK_PATH_JS（门禁断言两者同源）。
+    LEGACY_DOCK_JS_BEGIN = "/* @generated:legacy-dock-path-js */"
+    LEGACY_DOCK_JS_END = "/* @end @generated:legacy-dock-path-js */"
+    js_block = "%s\n%s%s" % (LEGACY_DOCK_JS_BEGIN, DOCK_PATH_JS, LEGACY_DOCK_JS_END)
+    if LEGACY_DOCK_JS_BEGIN in new_src and LEGACY_DOCK_JS_END in new_src:
+        new_src = re.sub(
+            re.escape(LEGACY_DOCK_JS_BEGIN) + r".*?" + re.escape(LEGACY_DOCK_JS_END) + r"\n?",
+            "",
+            new_src,
+            flags=re.S,
+        )
+    # ⚠️ 必须插在 <script> **标签内部** —— 放标签外会变成裸文本、浏览器不执行
+    js_idx = new_src.find("<script>")
+    if js_idx < 0:
+        raise SystemExit("在 %s 里找不到 <script>" % LEGACY)
+    js_idx += len("<script>")
+    new_src = new_src[:js_idx] + "\n" + js_block + new_src[js_idx:]
 
     with io.open(LEGACY, "w", encoding="utf-8", newline="\n") as f:
         f.write(new_src)

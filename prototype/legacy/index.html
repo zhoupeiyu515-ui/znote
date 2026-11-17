@@ -129,7 +129,13 @@
 
   /* ---- 设备框（legacy 私有，不属于产品 token）---- */
   --dev-w:412px; --dev-h:880px; --dev-scale:.82;
+  --zn-screen-scale:1;
 }
+
+html[data-screen="compact"]{--dev-w:374px;--dev-h:769px;--zn-screen-scale:0.8737864077669902}
+html[data-screen="standard"]{--dev-w:407px;--dev-h:839px;--zn-screen-scale:0.9538834951456311}
+html[data-screen="reference"]{--dev-w:426px;--dev-h:880px;--zn-screen-scale:1.0}
+html[data-screen="large"]{--dev-w:444px;--dev-h:918px;--zn-screen-scale:1.0436893203883495}
 
 html[data-theme="dark"]{
   --primary:#7FD7E8FF;
@@ -383,7 +389,7 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
   display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:var(--shape-md);
   background:var(--sc-high);border:1px solid var(--outline);color:var(--on-surface);
 }
-.searchfield input{flex:1;background:none;border:none;outline:none;font:inherit;color:var(--on-surface);font-size:14px}
+.searchfield input{flex:1;min-width:0;background:none;border:none;outline:none;font:inherit;color:var(--on-surface);font-size:14px}
 .searchfield input::placeholder{color:var(--on-surface-variant)}
 .searchfield svg{width:22px;height:22px;fill:var(--on-surface-variant);flex:0 0 22px}
 .searchfield:focus-within{border-color:var(--primary);border-width:2px;padding:0 13px}
@@ -611,11 +617,12 @@ html[data-motion="reduced"] .screen.enter{opacity:1}
 .zndock__tabs a.on svg{stroke-width:var(--zn-dock-tab-icon-stroke-active);}
 .zndock__tabs a.on::after{content:"";width:var(--zn-dock-tab-dot-size);
   height:var(--zn-dock-tab-dot-size);border-radius:50%;background:var(--zn-accent);margin-top:1px;}
-.zndock__gap{flex:none;width:calc(var(--zn-dock-notch-half-width) * 2);}
+.zndock__gap{flex:none;width:calc(var(--zn-dock-notch-half-width) * 2 * var(--zn-screen-scale));}
 .zndock__fab{
-  position:absolute;left:50%;top:calc(-1 * var(--zn-dock-fab-lift));
-  width:var(--zn-dock-fab-diameter);height:var(--zn-dock-fab-diameter);
-  margin-left:calc(-1 * var(--zn-dock-fab-diameter) / 2);border-radius:50%;
+  position:absolute;left:50%;top:calc(-1 * var(--zn-dock-fab-lift) * var(--zn-screen-scale));
+  width:calc(var(--zn-dock-fab-diameter) * var(--zn-screen-scale));
+  height:calc(var(--zn-dock-fab-diameter) * var(--zn-screen-scale));
+  margin-left:calc(-1 * var(--zn-dock-fab-diameter) * var(--zn-screen-scale) / 2);border-radius:50%;
   display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;
   background:linear-gradient(180deg,var(--zn-dock-fab-top),var(--zn-dock-fab-bottom));
   color:var(--zn-dock-fab-ink);
@@ -638,6 +645,12 @@ html[data-motion="reduced"] .screen.enter{opacity:1}
     <span class="t" id="crumb">S01 · 首屏·工作区</span>
     <span class="m" id="routehint">#/home</span>
     <span class="sp"></span>
+    <span style="display:flex;gap:6px;margin-right:6px" id="segScreen" title="模拟屏宽（与 architecture.html 同源）">
+      <span class="tgl" data-v="compact">360</span>
+      <span class="tgl" data-v="standard">393</span>
+      <span class="tgl on" data-v="reference">412</span>
+      <span class="tgl" data-v="large">430</span>
+    </span>
     <span class="tgl" id="t-motion">减弱动效</span>
     <span class="tgl" id="t-theme">深色</span>
   </div>
@@ -652,6 +665,39 @@ html[data-motion="reduced"] .screen.enter{opacity:1}
 </main>
 
 <script>
+/* @generated:legacy-dock-path-js */
+/* dock 药丸 path 生成（与 tools/dock_path.py **逐字同构**）
+   —— 门禁 html_dock_path_与_token_几何一致 会断言两者一致。 */
+const DOCK_PATH = {
+  ctrl1: 0.306,
+  ctrl2: 0.408,
+  fmt(v){
+    return Math.abs(v - Math.round(v)) < 1e-6 ? String(Math.round(v)) : v.toFixed(2);
+  },
+  build(width, height, radius, notchHalf, notchDepth){
+    const r = Math.min(radius, height / 2);
+    const cx = width / 2;
+    const c1 = notchHalf * this.ctrl1;
+    const c2 = notchHalf * this.ctrl2;
+    const f = this.fmt;
+    return [
+      `M${f(r)},0`,
+      `H${f(cx - notchHalf)}`,
+      `C${f(cx - notchHalf + c1)},0 ${f(cx - c2)},${f(notchDepth)} ${f(cx)},${f(notchDepth)}`,
+      `C${f(cx + c2)},${f(notchDepth)} ${f(cx + notchHalf - c1)},0 ${f(cx + notchHalf)},0`,
+      `H${f(width - r)}`,
+      `A${f(r)},${f(r)} 0 0 1 ${f(width)},${f(r)}`,
+      `V${f(height - r)}`,
+      `A${f(r)},${f(r)} 0 0 1 ${f(width - r)},${f(height)}`,
+      `H${f(r)}`,
+      `A${f(r)},${f(r)} 0 0 1 0,${f(height - r)}`,
+      `V${f(r)}`,
+      `A${f(r)},${f(r)} 0 0 1 ${f(r)},0`,
+      `Z`,
+    ].join(' ');
+  }
+};
+/* @end @generated:legacy-dock-path-js */
 "use strict";
 /* ============================================================
    Z-Note 原型 · 脚本
@@ -1018,6 +1064,8 @@ function render(){
        必须按当前路由补标记（否则四格全灰，与定案不符） */
     const tabHref = {today:"#/today",tidy:"#/tidy",view:"#/view",settings:"#/settings"}[norm];
     screen.querySelectorAll(".zndock__tabs a").forEach(a=>a.classList.toggle("on", a.getAttribute("href")===tabHref));
+    /* 底栏是每屏重新插入的 → 药丸 path 必须按当前屏宽档重算（SVG 的 d 不支持 CSS 变量） */
+    syncDockPath();
   }
   screen.className = "screen enter"+(trans?" "+trans:"");
   if(POST){ const hook=POST; POST=null; setTimeout(hook,40); }
@@ -2212,6 +2260,53 @@ document.getElementById("t-motion").onclick = function(){
   document.documentElement.dataset.motion = STATE.settings.reduced?"reduced":"full";
   this.classList.toggle("on", STATE.settings.reduced);
 };
+
+/* ============================================================
+   模拟屏宽（响应式）
+   ------------------------------------------------------------
+   切档只改 `--dev-w` / `--dev-h` / `--zn-screen-scale` —— 这三个值由
+   `tools/gen_html_css.py` 从 design-tokens.json 的 responsive.breakpoints 生成，
+   与 architecture.html 同源、与 Android Dock.kt 的 dockScale() 同源。
+   **药丸 path 必须重算**：SVG 的 `d` 属性不支持 CSS 变量，
+   不重算的话切到 360/430 时凹口与圆角仍按 412 画 → 被拉伸变形。
+   ============================================================ */
+const SCREEN_W = {compact:360, standard:393, reference:412, large:430};
+function cssNum(name, dflt){
+  const v = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+  return isNaN(v) ? dflt : v;
+}
+function syncDockPath(){
+  const screen = document.getElementById("screen");
+  if(!screen) return;
+  const side = cssNum("--zn-dock-side-margin", 16);
+  const h    = cssNum("--zn-dock-height", 68);
+  const sc   = cssNum("--zn-screen-scale", 1);
+  const r    = cssNum("--zn-dock-pill-radius", 24) * sc;
+  const nw   = cssNum("--zn-dock-notch-half-width", 42) * sc;
+  const nd   = cssNum("--zn-dock-notch-depth", 32) * sc;
+  const pillW = screen.clientWidth - 2 * side;
+  if(pillW <= 0) return;
+  const d = DOCK_PATH.build(pillW, h, r, nw, nd);
+  document.querySelectorAll(".zndock__pill").forEach(svg=>{
+    svg.setAttribute("viewBox", "0 0 " + DOCK_PATH.fmt(pillW) + " " + DOCK_PATH.fmt(h));
+    const p = svg.querySelector("path");
+    if(p) p.setAttribute("d", d);
+  });
+}
+function applyScreen(key){
+  if(!SCREEN_W[key]) key = "reference";
+  document.documentElement.setAttribute("data-screen", key);
+  document.querySelectorAll("#segScreen .tgl").forEach(b=>b.classList.toggle("on", b.dataset.v===key));
+  /* 属性变更后立即读 clientWidth 会触发一次强制重排，拿到的就是新档的宽度；
+     再用 rAF 兜一次，防止字体/边框在下一帧才重算完成导致 path 少 1~2px。 */
+  syncDockPath();
+  requestAnimationFrame(syncDockPath);
+}
+document.querySelectorAll("#segScreen .tgl").forEach(b=>{
+  b.onclick = ()=>applyScreen(b.dataset.v);
+});
+applyScreen("reference");
+
 buildIndex();
 if(!location.hash) location.hash = "#/home";
 render();

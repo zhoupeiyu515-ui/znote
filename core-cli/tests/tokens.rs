@@ -1976,3 +1976,104 @@ fn legacy_回收站_行与空态同源() {
         "回收站的行数据必须来自 TRASH（与删除 / 恢复 / 计数同一份数据）"
     );
 }
+
+// ============================================================
+//  18–19. legacy 响应式契约（原来只覆盖 architecture，legacy 是盲区）
+// ============================================================
+//
+// 背景：`响应式_三处一致` 断言的是 **JSON ↔ Dock.kt ↔ architecture.html**，
+// 而 26 屏的实现蓝本是 legacy —— 它当时既没有 `--zn-screen-scale`，
+// 药丸 path 也是按 412 写死的静态 `d`。后果：切到 360 时中央键占屏宽从 17% 涨到 22%，
+// 凹口与圆角被拉伸 —— 而**所有门禁全绿**。评审只在 412 一档，其它档位是猜的。
+//
+// 这两条把「legacy 也得跟着 token 自适应」变成可执行约束。
+
+#[test]
+fn legacy_响应式_四档与token一致() {
+    let html = read_legacy_html();
+    let raw = fs::read_to_string(repo_root().join("docs/design-tokens.json"))
+        .expect("读不到 docs/design-tokens.json");
+    let doc: Json = serde_json::from_str(&raw).expect("design-tokens.json 不是合法 JSON");
+
+    let resp = doc.get("responsive").expect("design-tokens.json 缺少 responsive 段");
+    let base = resp.get("baseWidthDp").and_then(Json::as_f64).expect("缺 baseWidthDp");
+    let smin = resp.get("scaleMin").and_then(Json::as_f64).expect("缺 scaleMin");
+    let smax = resp.get("scaleMax").and_then(Json::as_f64).expect("缺 scaleMax");
+    let bps = resp.get("breakpoints").and_then(Json::as_object).expect("缺 breakpoints");
+    assert!(!bps.is_empty(), "responsive.breakpoints 不能为空");
+
+    assert!(
+        html.contains("--zn-screen-scale:1;"),
+        "legacy 的 :root 缺默认 `--zn-screen-scale:1` —— 没它的话 calc 全部无效、几何退回写死值"
+    );
+
+    for (name, w) in bps {
+        let w = w.as_f64().unwrap_or_else(|| panic!("断点 {name} 必须是数字"));
+        let expect_scale = (w / base).clamp(smin, smax);
+        let needle = format!("html[data-screen=\"{name}\"]{{");
+        let line = html
+            .lines()
+            .find(|l| l.contains(needle.as_str()))
+            .unwrap_or_else(|| {
+                panic!("legacy 缺少屏宽档 `{name}` 的规则 —— 跑 `python tools/gen_html_css.py`")
+            });
+
+        // --dev-w = 逻辑宽 + 设备外壳边框（7px × 2）；常量 14 与 .device 的 border 绑定
+        let expect_dev_w = format!("--dev-w:{}px", w as i64 + 14);
+        assert!(
+            line.contains(expect_dev_w.as_str()),
+            "档 `{name}` 的 --dev-w 应为 `{expect_dev_w}`（逻辑宽 {w} + 外壳边框 14），实际行：{line}"
+        );
+
+        let got: f64 = line
+            .split("--zn-screen-scale:")
+            .nth(1)
+            .and_then(|s| s.trim_end_matches('}').trim().parse().ok())
+            .unwrap_or_else(|| panic!("档 `{name}` 缺 --zn-screen-scale 或值不是数字：{line}"));
+        assert!(
+            (got - expect_scale).abs() < 1e-6,
+            "档 `{name}` 的缩放系数应为 clamp({w}/{base}, {smin}, {smax}) = {expect_scale}，实际 {got}"
+        );
+    }
+}
+
+#[test]
+fn legacy_dock_几何_随屏宽缩放() {
+    let html = read_legacy_html();
+    let dock_css = generated_block(&html, "legacy-dock-css");
+
+    // 该缩的：中央键直径 / 上探（药丸圆角与凹口在 path 里，由 JS 重算）
+    for needle in [
+        "width:calc(var(--zn-dock-fab-diameter) * var(--zn-screen-scale))",
+        "height:calc(var(--zn-dock-fab-diameter) * var(--zn-screen-scale))",
+        "top:calc(-1 * var(--zn-dock-fab-lift) * var(--zn-screen-scale))",
+    ] {
+        assert!(
+            dock_css.contains(needle),
+            "底栏缺随屏宽缩放的几何：`{needle}` —— \
+             不缩的话 360 屏上中央键占屏宽会从 17% 涨到 22%，两侧 tab 被衬托得更小"
+        );
+    }
+
+    // 不该缩的：药丸高 / 离底 / tab 图标（可读性下限，缩了更糟）
+    for needle in [
+        "height:var(--zn-dock-height)",
+        "bottom:var(--zn-dock-bottom-margin)",
+        "width:var(--zn-dock-tab-icon-size)",
+    ] {
+        assert!(
+            dock_css.contains(needle),
+            "底栏的「不该缩放」项被误加了缩放：`{needle}`（见 design-tokens.json responsive.$what_not_scales）"
+        );
+    }
+
+    // 药丸 path 必须由 JS 重算 —— SVG 的 `d` 不支持 CSS 变量，静态 d 会被拉伸变形
+    assert!(
+        html.contains("/* @generated:legacy-dock-path-js */"),
+        "legacy 里没有 dock path 的 JS 移植块 —— 切档时凹口与圆角会被拉伸"
+    );
+    assert!(
+        html.contains("function syncDockPath(") && html.contains("DOCK_PATH.build("),
+        "没有 syncDockPath() 调用 DOCK_PATH.build() —— 切屏宽后药丸 path 不会重算"
+    );
+}
