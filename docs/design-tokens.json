@@ -487,6 +487,17 @@
       "standard": 393,
       "reference": 412,
       "large": 430
+    },
+    "$fontScale_note": "**系统字体倍率**（Android 的 fontScale / iOS 的动态字体）。它只放大**字号**，不放大间距与尺寸 —— 与屏宽缩放是两件事，不能合并。原型用 `--zn-fs-scale` 模拟；Android 侧 sp 单位天然支持，无需额外代码。",
+    "fontScale": {
+      "levels": [1.0, 1.15, 1.3],
+      "default": 1.0
+    },
+    "$safeArea_note": "**安全区**（状态栏 / 手势条 / 刘海）。原型里 .statusbar 与 .navbar 是模拟件，高度必须跟随档位 —— 否则「刘海机型上内容被顶掉」这类问题在评审时看不见。Android 侧用 statusBarsPadding()/navigationBarsPadding() 取真实值。",
+    "safeArea": {
+      "none": { "top": 24, "bottom": 16, "label": "无刘海 · 三键" },
+      "notch": { "top": 44, "bottom": 24, "label": "挖孔屏 · 手势条" },
+      "island": { "top": 54, "bottom": 34, "label": "大刘海 · 手势条" }
     }
   }
 }

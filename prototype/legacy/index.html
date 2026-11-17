@@ -130,12 +130,21 @@
   /* ---- 设备框（legacy 私有，不属于产品 token）---- */
   --dev-w:412px; --dev-h:880px; --dev-scale:.82;
   --zn-screen-scale:1;
+  --zn-fs-scale:1;
+  --zn-safe-top:24px;
+  --zn-safe-bottom:16px;
 }
 
 html[data-screen="compact"]{--dev-w:374px;--dev-h:769px;--zn-screen-scale:0.8737864077669902}
 html[data-screen="standard"]{--dev-w:407px;--dev-h:839px;--zn-screen-scale:0.9538834951456311}
 html[data-screen="reference"]{--dev-w:426px;--dev-h:880px;--zn-screen-scale:1.0}
 html[data-screen="large"]{--dev-w:444px;--dev-h:918px;--zn-screen-scale:1.0436893203883495}
+html[data-safe="none"]{--zn-safe-top:24px;--zn-safe-bottom:16px}
+html[data-safe="notch"]{--zn-safe-top:44px;--zn-safe-bottom:24px}
+html[data-safe="island"]{--zn-safe-top:54px;--zn-safe-bottom:34px}
+html[data-font="fs100"]{--zn-fs-scale:1.0}
+html[data-font="fs115"]{--zn-fs-scale:1.15}
+html[data-font="fs130"]{--zn-fs-scale:1.3}
 
 html[data-theme="dark"]{
   --primary:#7FD7E8FF;
@@ -216,7 +225,7 @@ html[data-theme="dark"]{
 body{
   font-family:Roboto,"Noto Sans SC","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
   background:#202024; color:#E6E1E5; min-height:100vh;
-  display:flex; font-size:14px; -webkit-font-smoothing:antialiased;
+  display:flex; font-size:calc(14px * var(--zn-fs-scale)); -webkit-font-smoothing:antialiased;
 }
 html[data-page-theme="light"] body{background:#F4F2F7;color:#1C1B1F}
 
@@ -226,22 +235,22 @@ html[data-page-theme="light"] body{background:#F4F2F7;color:#1C1B1F}
   display:flex; flex-direction:column; height:100vh; position:sticky; top:0;
 }
 html[data-page-theme="light"] .sidebar{background:#fff;color:#49454F;border-right:1px solid #E7E0EC}
-.sidebar h1{font-size:15px;font-weight:500;color:#fff;padding:18px 16px 4px;letter-spacing:.2px}
+.sidebar h1{font-size:calc(15px * var(--zn-fs-scale));font-weight:500;color:#fff;padding:18px 16px 4px;letter-spacing:.2px}
 html[data-page-theme="light"] .sidebar h1{color:#1C1B1F}
-.sidebar .sub{font-size:12px;color:#8B8794;padding:0 16px 14px;line-height:1.5}
+.sidebar .sub{font-size:calc(12px * var(--zn-fs-scale));color:#8B8794;padding:0 16px 14px;line-height:1.5}
 .sidebar .scroll{overflow-y:auto;flex:1;padding-bottom:24px}
-.grp{font-size:12px;color:#7C7887;padding:14px 16px 6px;letter-spacing:.6px;font-weight:500}
+.grp{font-size:calc(12px * var(--zn-fs-scale));color:#7C7887;padding:14px 16px 6px;letter-spacing:.6px;font-weight:500}
 html[data-page-theme="light"] .grp{color:#79747E}
 .sidebar a{
   display:flex;gap:8px;align-items:baseline;padding:5px 16px;cursor:pointer;
-  color:#C9C5CE;text-decoration:none;font-size:13px;border-left:2px solid transparent;
+  color:#C9C5CE;text-decoration:none;font-size:calc(13px * var(--zn-fs-scale));border-left:2px solid transparent;
 }
 html[data-page-theme="light"] .sidebar a{color:#49454F}
 .sidebar a:hover{background:#222226}
 html[data-page-theme="light"] .sidebar a:hover{background:#F7F2FA}
 .sidebar a.on{background:#2A2637;border-left-color:#D0BCFF;color:#fff}
 html[data-page-theme="light"] .sidebar a.on{background:#EFE8FB;border-left-color:#6750A4;color:#21005D}
-.sidebar a .id{font-size:11px;color:#7C7887;font-variant-numeric:tabular-nums;min-width:24px}
+.sidebar a .id{font-size:calc(11px * var(--zn-fs-scale));color:#7C7887;font-variant-numeric:tabular-nums;min-width:24px}
 .sidebar a.on .id{color:#D0BCFF}
 html[data-page-theme="light"] .sidebar a.on .id{color:#6750A4}
 
@@ -249,15 +258,15 @@ html[data-page-theme="light"] .sidebar a.on .id{color:#6750A4}
 .main{flex:1;min-width:0;display:flex;flex-direction:column}
 .topbar{
   display:flex;align-items:center;gap:14px;padding:12px 20px;border-bottom:1px solid #2C2C31;
-  position:sticky;top:0;background:#202024;z-index:20;
+  position:sticky;top:0;background:#202024;z-index:20;flex-wrap:wrap;row-gap:8px;
 }
 html[data-page-theme="light"] .topbar{background:#fff;border-bottom-color:#E7E0EC}
-.topbar .t{font-size:14px;font-weight:500}
-.topbar .m{font-size:12px;color:#8B8794}
+.topbar .t{font-size:calc(14px * var(--zn-fs-scale));font-weight:500}
+.topbar .m{font-size:calc(12px * var(--zn-fs-scale));color:#8B8794}
 html[data-page-theme="light"] .topbar .m{color:#79747E}
 .topbar .sp{flex:1}
 .tgl{
-  display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:5px 11px;border-radius:var(--shape-full);
+  display:inline-flex;align-items:center;gap:6px;font-size:calc(12px * var(--zn-fs-scale));padding:5px 11px;border-radius:var(--shape-full);
   background:#2C2C31;color:#C9C5CE;cursor:pointer;user-select:none;border:1px solid #3A3A40;
 }
 html[data-page-theme="light"] .tgl{background:#F3EDF7;color:#49454F;border-color:#CAC4D0}
@@ -274,28 +283,28 @@ html[data-page-theme="light"] .tgl.on{background:#6750A4;color:#fff;border-color
 }
 html[data-page-theme="light"] .device{border-color:#1C1B1F}
 .statusbar{
-  height:26px;flex:0 0 26px;display:flex;align-items:center;justify-content:space-between;
-  padding:0 14px;font-size:11px;color:var(--on-surface);font-variant-numeric:tabular-nums;letter-spacing:.3px;
+  height:var(--zn-safe-top);flex:0 0 var(--zn-safe-top);display:flex;align-items:center;justify-content:space-between;
+  padding:0 14px;font-size:calc(11px * var(--zn-fs-scale));color:var(--on-surface);font-variant-numeric:tabular-nums;letter-spacing:.3px;
 }
 .navbar{
-  position:absolute;left:0;right:0;bottom:0;height:22px;
+  position:absolute;left:0;right:0;bottom:0;height:var(--zn-safe-bottom);
   display:flex;align-items:center;justify-content:center;
 }
 .navbar .pill{width:110px;height:4px;border-radius:2px;background:var(--on-surface);opacity:.35}
-.screen{position:absolute;inset:26px 0 22px 0;display:flex;flex-direction:column;background:var(--background);overflow:hidden}
+.screen{position:absolute;inset:var(--zn-safe-top) 0 var(--zn-safe-bottom) 0;display:flex;flex-direction:column;background:var(--background);overflow:hidden}
 
 /* 说明卡 */
-.notes{width:340px;flex:0 0 340px;font-size:12.5px;line-height:1.75;color:#A8A4B0}
+.notes{width:340px;flex:0 0 340px;font-size:calc(12.5px * var(--zn-fs-scale));line-height:1.75;color:#A8A4B0}
 html[data-page-theme="light"] .notes{color:#49454F}
-.notes h3{font-size:13px;color:#fff;margin-bottom:6px;font-weight:500}
+.notes h3{font-size:calc(13px * var(--zn-fs-scale));color:#fff;margin-bottom:6px;font-weight:500}
 html[data-page-theme="light"] .notes h3{color:#1C1B1F}
 .notes .box{background:#282830;border-radius:12px;padding:14px 16px;margin-bottom:14px;border:1px solid #34343C}
 html[data-page-theme="light"] .notes .box{background:#fff;border-color:#E7E0EC}
-.notes .k{color:#8B8794;font-size:11px;display:block;margin-top:9px}
+.notes .k{color:#8B8794;font-size:calc(11px * var(--zn-fs-scale));display:block;margin-top:9px}
 html[data-page-theme="light"] .notes .k{color:#79747E}
 .notes b{color:#D0BCFF;font-weight:500}
 html[data-page-theme="light"] .notes b{color:#6750A4}
-.notes code{background:#33333B;padding:1px 5px;border-radius:4px;font-size:12px;color:#E6E1E5}
+.notes code{background:#33333B;padding:1px 5px;border-radius:4px;font-size:calc(12px * var(--zn-fs-scale));color:#E6E1E5}
 html[data-page-theme="light"] .notes code{background:#F3EDF7;color:#1C1B1F}
 
 /* ---------- 3. M3 组件 ---------- */
@@ -307,7 +316,7 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 /* 定案：捕获的固定落点 —— 每条给三个快捷动作（→待办 / 笔记 / 丢弃） */
 .tidyfilters{display:flex;gap:8px;padding:0 var(--space-lg) 10px}
 .tidyfilters span{
-  font-size:12.5px;padding:5px 11px;border-radius:999px;cursor:pointer;
+  font-size:calc(12.5px * var(--zn-fs-scale));padding:5px 11px;border-radius:999px;cursor:pointer;
   border:1px solid var(--outline-variant);color:var(--on-surface-variant);
 }
 .tidyfilters span.on{background:var(--primary-container);color:var(--on-primary-container);border-color:transparent;font-weight:500}
@@ -317,16 +326,16 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 }
 .tidystrip .st{display:flex;align-items:center;gap:8px}
 .tidystrip .st b{
-  font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  font-size:calc(10.5px * var(--zn-fs-scale));font-weight:600;letter-spacing:.14em;text-transform:uppercase;
   color:var(--primary);
 }
-.tidystrip .st em{font-style:normal;font-size:12px;color:var(--on-surface-variant)}
-.tidystrip .sh{font-size:14px;line-height:1.45;color:var(--on-surface);margin-top:6px}
+.tidystrip .st em{font-style:normal;font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant)}
+.tidystrip .sh{font-size:calc(14px * var(--zn-fs-scale));line-height:1.45;color:var(--on-surface);margin-top:6px}
 .tidystrip .sf{display:flex;align-items:center;gap:8px;margin-top:9px}
-.tidystrip .sf .tm{font-family:var(--font-mono);font-size:11px;color:var(--outline)}
+.tidystrip .sf .tm{font-family:var(--font-mono);font-size:calc(11px * var(--zn-fs-scale));color:var(--outline)}
 .tidystrip .acts{display:flex;gap:6px;margin-top:9px}
 .tidystrip .acts button{
-  font:inherit;font-size:12.5px;font-weight:500;padding:5px 12px;border-radius:8px;cursor:pointer;
+  font:inherit;font-size:calc(12.5px * var(--zn-fs-scale));font-weight:500;padding:5px 12px;border-radius:8px;cursor:pointer;
   border:1px solid var(--outline-variant);background:transparent;color:var(--on-surface-variant);
 }
 .tidystrip .acts button.pri{background:var(--primary);color:var(--on-primary);border-color:transparent}
@@ -336,15 +345,15 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 .mast{padding:var(--space-lg) var(--space-lg) var(--space-sm)}
 .mast .head{display:flex;align-items:flex-start;gap:8px}
 .mast .head .k{
-  font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em;
+  font-family:var(--font-mono);font-size:calc(10.5px * var(--zn-fs-scale));letter-spacing:.14em;
   color:var(--on-surface-variant);text-transform:uppercase;
 }
 .mast .head .k b{font-weight:600;color:var(--primary)}
 .mast h1{
-  font-family:var(--font-serif);font-size:26px;font-weight:600;line-height:1.2;
+  font-family:var(--font-serif);font-size:calc(26px * var(--zn-fs-scale));font-weight:600;line-height:1.2;
   color:var(--on-surface);margin-top:6px;letter-spacing:-.2px;
 }
-.mast .s{font-size:12.5px;color:var(--on-surface-variant);margin-top:5px}
+.mast .s{font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:5px}
 .mast .bell{
   width:34px;height:34px;border-radius:var(--shape-full);
   display:flex;align-items:center;justify-content:center;
@@ -357,8 +366,8 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
   flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 4px;min-height:56px;
   background:var(--surface);color:var(--on-surface);
 }
-.appbar .title{font-size:22px;font-weight:400;flex:1;padding-left:8px;letter-spacing:0}
-.appbar .title.center{text-align:center;padding-left:0;padding-right:0;font-size:16px;font-weight:500}
+.appbar .title{font-size:calc(22px * var(--zn-fs-scale));font-weight:400;flex:1;padding-left:8px;letter-spacing:0}
+.appbar .title.center{text-align:center;padding-left:0;padding-right:0;font-size:calc(16px * var(--zn-fs-scale));font-weight:500}
 .appbar .ic{
   width:48px;height:48px;border-radius:var(--shape-full);display:flex;align-items:center;justify-content:center;
   cursor:pointer;color:var(--on-surface);flex:0 0 48px;
@@ -367,7 +376,7 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 .appbar .ic.sm{width:40px;height:40px;flex-basis:40px}
 .appbar .ic svg{width:24px;height:24px;fill:currentColor}
 .appbar .ic.sm svg{width:22px;height:22px}
-.appbar .act{font-size:14px;font-weight:500;color:var(--primary);padding:0 12px;height:48px;display:flex;align-items:center;cursor:pointer;border-radius:var(--shape-full)}
+.appbar .act{font-size:calc(14px * var(--zn-fs-scale));font-weight:500;color:var(--primary);padding:0 12px;height:48px;display:flex;align-items:center;cursor:pointer;border-radius:var(--shape-full)}
 .appbar .act:active{background:var(--surface-variant)}
 .appbar.sub{background:var(--sc)}
 
@@ -380,8 +389,8 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 
 .pad{padding-left:var(--space-lg);padding-right:var(--space-lg)}
 .divider{height:1px;background:var(--outline-variant);margin:var(--space-md) 0}
-.sectionlabel{font-size:16px;font-weight:500;color:var(--on-surface);padding:var(--space-lg) var(--space-lg) var(--space-sm)}
-.sectionlabel .count{font-size:12px;color:var(--outline);margin-left:var(--space-sm);font-weight:400}
+.sectionlabel{font-size:calc(16px * var(--zn-fs-scale));font-weight:500;color:var(--on-surface);padding:var(--space-lg) var(--space-lg) var(--space-sm)}
+.sectionlabel .count{font-size:calc(12px * var(--zn-fs-scale));color:var(--outline);margin-left:var(--space-sm);font-weight:400}
 
 /* 搜索框 */
 .searchbar{padding:0 var(--space-lg) var(--space-sm)}
@@ -389,7 +398,7 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
   display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;border-radius:var(--shape-md);
   background:var(--sc-high);border:1px solid var(--outline);color:var(--on-surface);
 }
-.searchfield input{flex:1;min-width:0;background:none;border:none;outline:none;font:inherit;color:var(--on-surface);font-size:14px}
+.searchfield input{flex:1;min-width:0;background:none;border:none;outline:none;font:inherit;color:var(--on-surface);font-size:calc(14px * var(--zn-fs-scale))}
 .searchfield input::placeholder{color:var(--on-surface-variant)}
 .searchfield svg{width:22px;height:22px;fill:var(--on-surface-variant);flex:0 0 22px}
 .searchfield:focus-within{border-color:var(--primary);border-width:2px;padding:0 13px}
@@ -399,7 +408,7 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 .chiprow::-webkit-scrollbar{display:none}
 .chip{
   display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:var(--shape-sm);
-  border:1px solid var(--outline);font-size:13px;color:var(--on-surface-variant);cursor:pointer;white-space:nowrap;
+  border:1px solid var(--outline);font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);cursor:pointer;white-space:nowrap;
   transition:background var(--dur-sm) var(--ease-standard),border-color var(--dur-sm) var(--ease-standard);
 }
 .chip.on{background:var(--secondary-container);border-color:transparent;color:var(--on-secondary-container)}
@@ -407,7 +416,7 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 .chiprow.tight{gap:var(--space-xs)}
 /* segmented control —— S03 今日的「计划 / 队列」两页签 */
 .seg{display:flex;margin:0 var(--space-lg) var(--space-sm);border:1px solid var(--outline-variant);border-radius:var(--shape-full);overflow:hidden}
-.seg span{flex:1;text-align:center;font-size:13.5px;padding:8px 0;color:var(--on-surface-variant);cursor:pointer;transition:background var(--dur-sm) var(--ease-standard)}
+.seg span{flex:1;text-align:center;font-size:calc(13.5px * var(--zn-fs-scale));padding:8px 0;color:var(--on-surface-variant);cursor:pointer;transition:background var(--dur-sm) var(--ease-standard)}
 .seg span.on{background:var(--secondary-container);color:var(--on-secondary-container);font-weight:500}
 
 /* 卡片 */
@@ -417,19 +426,19 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
   transition:background var(--dur-sm) var(--ease-standard);
 }
 .card:active{background:var(--sc-high)}
-.card .hd{font-size:15px;font-weight:500;line-height:1.45;margin-bottom:var(--space-xs);color:var(--on-surface)}
-.card .bd{font-size:13px;line-height:1.55;color:var(--on-surface-variant);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .hd{font-size:calc(15px * var(--zn-fs-scale));font-weight:500;line-height:1.45;margin-bottom:var(--space-xs);color:var(--on-surface)}
+.card .bd{font-size:calc(13px * var(--zn-fs-scale));line-height:1.55;color:var(--on-surface-variant);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .card .meta{display:flex;align-items:center;gap:var(--space-sm);margin-top:var(--space-sm);flex-wrap:wrap}
 
 /* 状态点（StatusDot） */
-.dot{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--on-surface-variant)}
+.dot{display:inline-flex;align-items:center;gap:5px;font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant)}
 .dot i{width:8px;height:8px;border-radius:50%;background:currentColor;flex:0 0 8px;display:block}
 .dot.open{color:var(--primary)}
 .dot.done{color:var(--status-done)}
 .dot.inbox{color:var(--on-surface-variant)}
 
 .tag{
-  font-size:12px;padding:3px 9px;border-radius:var(--shape-xs);
+  font-size:calc(12px * var(--zn-fs-scale));padding:3px 9px;border-radius:var(--shape-xs);
   background:var(--surface-variant);color:var(--on-surface-variant);
 }
 .tag.duedate{background:var(--tertiary-container);color:var(--on-tertiary-container)}
@@ -440,7 +449,7 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
   position:absolute;right:16px;bottom:16px;height:56px;padding:0 20px;border-radius:var(--shape-lg);
   background:var(--primary-container);color:var(--on-primary-container);display:flex;align-items:center;gap:10px;
   box-shadow:0 4px 10px rgba(0,0,0,.18);cursor:pointer;z-index:8;
-  font-size:14px;font-weight:500;transition:all var(--dur-md) var(--ease-standard);
+  font-size:calc(14px * var(--zn-fs-scale));font-weight:500;transition:all var(--dur-md) var(--ease-standard);
 }
 .fab svg{width:24px;height:24px;fill:currentColor}
 .fab.mini{width:56px;padding:0;justify-content:center}
@@ -453,8 +462,8 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 .listrow:active{background:var(--sc)}
 .listrow .ic{width:24px;height:24px;fill:var(--on-surface-variant);flex:0 0 24px}
 .listrow .txt{flex:1;min-width:0}
-.listrow .t1{font-size:15px;color:var(--on-surface);display:flex;align-items:center;gap:8px}
-.listrow .t2{font-size:12.5px;color:var(--on-surface-variant);margin-top:3px}
+.listrow .t1{font-size:calc(15px * var(--zn-fs-scale));color:var(--on-surface);display:flex;align-items:center;gap:8px}
+.listrow .t2{font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:3px}
 .listrow .chev{width:20px;height:20px;fill:var(--on-surface-variant);flex:0 0 20px}
 
 /* 开关 */
@@ -468,7 +477,7 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 /* 按钮 */
 .btn{
   height:40px;padding:0 24px;border-radius:var(--shape-full);background:var(--primary);color:var(--on-primary);
-  font-size:14px;font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;border:none;white-space:nowrap;
+  font-size:calc(14px * var(--zn-fs-scale));font-weight:500;display:inline-flex;align-items:center;justify-content:center;gap:8px;cursor:pointer;border:none;white-space:nowrap;
 }
 .btn.text{background:none;color:var(--primary);padding:0 12px;flex:0 0 auto;white-space:nowrap}
 .btn.outline{background:none;color:var(--primary);border:1px solid var(--outline)}
@@ -480,8 +489,8 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 /* 空状态 */
 .empty{padding:56px var(--space-xl);text-align:center;display:flex;flex-direction:column;align-items:center;gap:var(--space-sm)}
 .empty svg{width:48px;height:48px;fill:var(--outline);margin-bottom:var(--space-sm)}
-.empty .t{font-size:16px;color:var(--on-surface)}
-.empty .d{font-size:13px;color:var(--on-surface-variant);line-height:1.6}
+.empty .t{font-size:calc(16px * var(--zn-fs-scale));color:var(--on-surface)}
+.empty .d{font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6}
 
 /* 底部弹层 */
 .scrim{position:absolute;inset:0;background:var(--scrim);z-index:20;opacity:0;transition:opacity var(--dur-md) var(--ease-decelerate)}
@@ -493,7 +502,7 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 }
 .sheet.show{transform:translateY(0)}
 .sheet .grab{width:32px;height:4px;border-radius:2px;background:var(--outline-variant);margin:0 auto 8px}
-.sheet .st{font-size:16px;font-weight:500;padding:8px var(--space-lg) 12px;color:var(--on-surface)}
+.sheet .st{font-size:calc(16px * var(--zn-fs-scale));font-weight:500;padding:8px var(--space-lg) 12px;color:var(--on-surface)}
 .sheet .sc{overflow-y:auto;padding-bottom:8px}
 
 /* 对话框 */
@@ -503,14 +512,14 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
   transition:opacity var(--dur-sm) var(--ease-standard),transform var(--dur-sm) var(--ease-standard);
 }
 .dialog.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
-.dialog .t{font-size:22px;font-weight:400;color:var(--on-surface);margin-bottom:12px}
-.dialog .c{font-size:14px;line-height:1.6;color:var(--on-surface-variant);margin-bottom:20px}
+.dialog .t{font-size:calc(22px * var(--zn-fs-scale));font-weight:400;color:var(--on-surface);margin-bottom:12px}
+.dialog .c{font-size:calc(14px * var(--zn-fs-scale));line-height:1.6;color:var(--on-surface-variant);margin-bottom:20px}
 .dialog .acts{display:flex;justify-content:flex-end;gap:8px}
 
 /* Snackbar */
 .snackbar{
   position:absolute;left:16px;right:16px;bottom:16px;z-index:25;background:var(--inverse-surface);color:var(--inverse-on-surface);
-  border-radius:var(--shape-xs);padding:14px 16px;display:flex;align-items:center;gap:8px;font-size:14px;
+  border-radius:var(--shape-xs);padding:14px 16px;display:flex;align-items:center;gap:8px;font-size:calc(14px * var(--zn-fs-scale));
   transform:translateY(140%);transition:transform var(--dur-sm) var(--ease-decelerate);
   box-shadow:0 4px 10px rgba(0,0,0,.25);
 }
@@ -519,7 +528,7 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 
 /* 顶部状态条 */
 .statusbar-strip{
-  display:flex;align-items:center;gap:8px;padding:8px var(--space-lg);font-size:12.5px;
+  display:flex;align-items:center;gap:8px;padding:8px var(--space-lg);font-size:calc(12.5px * var(--zn-fs-scale));
   background:var(--tertiary-container);color:var(--on-tertiary-container);
 }
 .statusbar-strip svg{width:16px;height:16px;fill:currentColor;flex:0 0 16px}
@@ -527,8 +536,8 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 
 /* 属性行 */
 .prop{display:flex;align-items:center;gap:var(--space-md);padding:12px 0;cursor:pointer}
-.prop .k{font-size:14px;color:var(--on-surface-variant);width:76px;flex:0 0 76px}
-.prop .v{flex:1;font-size:14px;color:var(--on-surface);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.prop .k{font-size:calc(14px * var(--zn-fs-scale));color:var(--on-surface-variant);width:76px;flex:0 0 76px}
+.prop .v{flex:1;font-size:calc(14px * var(--zn-fs-scale));color:var(--on-surface);display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .prop .v.emptyv{color:var(--outline)}
 .prop .chev{width:20px;height:20px;fill:var(--outline);flex:0 0 20px}
 .prop.ai .v{color:var(--primary);border-bottom:1px dashed var(--primary);padding-bottom:2px}
@@ -537,10 +546,10 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 /* 文本域 */
 .textarea{
   width:100%;min-height:150px;border:1px solid var(--outline);border-radius:var(--shape-md);padding:12px 14px;
-  font:inherit;font-size:15px;line-height:1.6;color:var(--on-surface);background:var(--surface);resize:none;outline:none;
+  font:inherit;font-size:calc(15px * var(--zn-fs-scale));line-height:1.6;color:var(--on-surface);background:var(--surface);resize:none;outline:none;
 }
 .textarea:focus{border-color:var(--primary);border-width:2px;padding:11px 13px}
-.titleinput{width:100%;border:none;outline:none;background:none;font:inherit;font-size:24px;font-weight:400;color:var(--on-surface);line-height:1.35}
+.titleinput{width:100%;border:none;outline:none;background:none;font:inherit;font-size:calc(24px * var(--zn-fs-scale));font-weight:400;color:var(--on-surface);line-height:1.35}
 .titleinput::placeholder{color:var(--outline)}
 
 /* 底部固定操作区 */
@@ -552,15 +561,20 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 
 /* 画布 */
 .canvas{position:relative;flex:1;overflow:hidden;background:var(--sc-low);background-image:radial-gradient(var(--outline-variant) 1px,transparent 1px);background-size:24px 24px}
-.canvas .cc{position:absolute;background:var(--sc-highest);border-radius:var(--shape-sm);padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.16);font-size:12.5px;line-height:1.45;cursor:pointer;border:1px solid var(--outline-variant)}
-.canvas .cc .h{font-weight:500;font-size:13px;margin-bottom:3px}
+.canvas .cc{position:absolute;background:var(--sc-highest);border-radius:var(--shape-sm);padding:10px 12px;box-shadow:0 1px 3px rgba(0,0,0,.16);font-size:calc(12.5px * var(--zn-fs-scale));line-height:1.45;cursor:pointer;border:1px solid var(--outline-variant);
+  /* 卡片是绝对定位 + shrink-to-fit：系统字体放大时内容会把卡片撑宽，
+     而画布本身 overflow:hidden（超出部分被裁）→ 放大后文字可能被截。
+     给宽度上限 + 允许长词断行，保证 1.3x 下文字仍完整。
+     ⚠️ 注意：卡片定位（left/top）本身可能落在可视区外，那是既有行为（4000×4000 逻辑画布），与本条无关。 */
+  max-width:200px;overflow-wrap:anywhere}
+.canvas .cc .h{font-weight:500;font-size:calc(13px * var(--zn-fs-scale));margin-bottom:3px}
 .zoombar{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;background:var(--sc-high);border-radius:var(--shape-sm);overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.2)}
 .zoombar div{width:40px;height:40px;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--on-surface-variant)}
 .zoombar div+div{border-top:1px solid var(--outline-variant)}
 .zoombar svg{width:20px;height:20px;fill:currentColor}
 
 /* 恢复码 */
-.recovery{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:16px;background:var(--sc);border-radius:var(--shape-md);font-size:15px;font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px}
+.recovery{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;padding:16px;background:var(--sc);border-radius:var(--shape-md);font-size:calc(15px * var(--zn-fs-scale));font-family:ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5px}
 .recovery span{color:var(--on-surface)}
 
 /* 步骤指示 */
@@ -569,7 +583,7 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 .steps i.on{background:var(--primary)}
 
 /* 键值行 */
-.kv{display:flex;justify-content:space-between;align-items:flex-start;padding:11px 0;font-size:13.5px;gap:var(--space-lg)}
+.kv{display:flex;justify-content:space-between;align-items:flex-start;padding:11px 0;font-size:calc(13.5px * var(--zn-fs-scale));gap:var(--space-lg)}
 .kv .k{color:var(--on-surface-variant);flex:0 0 auto}
 .kv .v{color:var(--on-surface);text-align:right;word-break:break-all}
 .kv+.kv{border-top:1px solid var(--outline-variant)}
@@ -579,7 +593,7 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 .progress i{display:block;height:100%;background:var(--primary);border-radius:2px}
 
 /* 徽标 */
-.badge-num{font-size:11px;min-width:16px;height:16px;border-radius:8px;background:var(--error);color:var(--on-error);display:inline-flex;align-items:center;justify-content:center;padding:0 4px}
+.badge-num{font-size:calc(11px * var(--zn-fs-scale));min-width:16px;height:16px;border-radius:8px;background:var(--error);color:var(--on-error);display:inline-flex;align-items:center;justify-content:center;padding:0 4px}
 
 /* ---------- 4. 转场动画（SPEC-ui §3.3） ---------- */
 @keyframes fadeIn{from{opacity:0}to{opacity:1}}
@@ -650,6 +664,16 @@ html[data-motion="reduced"] .screen.enter{opacity:1}
       <span class="tgl" data-v="standard">393</span>
       <span class="tgl on" data-v="reference">412</span>
       <span class="tgl" data-v="large">430</span>
+    </span>
+    <span style="display:flex;gap:6px;margin-right:6px" id="segFont" title="系统字体倍率（只放大字号，不动间距）">
+      <span class="tgl on" data-v="fs100">A</span>
+      <span class="tgl" data-v="fs115">A+</span>
+      <span class="tgl" data-v="fs130">A++</span>
+    </span>
+    <span style="display:flex;gap:6px;margin-right:6px" id="segSafe" title="安全区（状态栏 / 手势条 / 刘海）">
+      <span class="tgl on" data-v="none">无</span>
+      <span class="tgl" data-v="notch">孔</span>
+      <span class="tgl" data-v="island">岛</span>
     </span>
     <span class="tgl" id="t-motion">减弱动效</span>
     <span class="tgl" id="t-theme">深色</span>
@@ -1123,9 +1147,9 @@ SCREENS.home = function(){
   ].join("");
   const todayBlock = queue.length ? (
     '<div class="card" style="margin-left:var(--space-lg);margin-right:var(--space-lg);background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
-      '<div style="display:flex;align-items:center;gap:8px;font-size:16px;font-weight:500;margin-bottom:6px">'+
-        svg("today")+'<span>今日</span><span style="margin-left:auto;font-size:12px;font-weight:400">还有 '+queue.length+' 条 →</span></div>'+
-      '<div style="display:flex;align-items:center;gap:16px;font-size:13px;line-height:1.6">'+
+      '<div style="display:flex;align-items:center;gap:8px;font-size:calc(16px * var(--zn-fs-scale));font-weight:500;margin-bottom:6px">'+
+        svg("today")+'<span>今日</span><span style="margin-left:auto;font-size:calc(12px * var(--zn-fs-scale));font-weight:400">还有 '+queue.length+' 条 →</span></div>'+
+      '<div style="display:flex;align-items:center;gap:16px;font-size:calc(13px * var(--zn-fs-scale));line-height:1.6">'+
         '<span style="display:inline-flex;align-items:center;gap:5px">'+svg("bell")+'有 '+queue.length+' 项到期</span>'+
         '<span style="display:inline-flex;align-items:center;gap:5px">'+svg("refresh")+'1 张卡片该复习</span>'+
       '</div>'+
@@ -1168,7 +1192,7 @@ SCREENS.search = function(){
         chip("全部",true)+chip("待办",false)+chip("笔记",false)+chip("灵感",false)+chip("代码",false)+chip("按时间",false,"void 0",'sort')+
       '</div>'+
       (res.length
-        ? '<div style="font-size:12px;color:var(--on-surface-variant);padding:4px var(--space-lg) 8px">'+res.length+' 条结果 · 覆盖正文 / 标题 / 标签 / 类型名</div>'+res.map(b=>blockCard(b)).join("")
+        ? '<div style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);padding:4px var(--space-lg) 8px">'+res.length+' 条结果 · 覆盖正文 / 标题 / 标签 / 类型名</div>'+res.map(b=>blockCard(b)).join("")
         : emptyState("search","没找到匹配的内容","试试更短的关键词"))+
     '</div>';
 };
@@ -1204,7 +1228,7 @@ function planCard(b){
   const done = b.status==="done";
   const src = b.srcBlock ? BLOCKS.find(x=>x.id===b.srcBlock) : null;
   return '<div class="card" style="display:flex;gap:12px;align-items:flex-start;'+(done?"opacity:.55;":"")+'">'+
-    '<div onclick="planGrip(\''+b.id+'\')" style="flex:0 0 20px;color:var(--outline);font-size:17px;line-height:1.2;cursor:grab" title="调整顺序">⣿</div>'+
+    '<div onclick="planGrip(\''+b.id+'\')" style="flex:0 0 20px;color:var(--outline);font-size:calc(17px * var(--zn-fs-scale));line-height:1.2;cursor:grab" title="调整顺序">⣿</div>'+
     '<div style="flex:1;min-width:0" onclick="go(\'#/block/'+b.id+'\')">'+
       '<div class="hd" style="margin-bottom:0;'+(done?"text-decoration:line-through;":"")+'">'+b.title+'</div>'+
       '<div class="meta" style="margin-top:6px">'+
@@ -1212,7 +1236,7 @@ function planCard(b){
         '<span class="tag">'+fmtEst(b.est)+'</span>'+
         (b.due?'<span class="tag duedate">'+svg("calendar")+' '+b.due.slice(5).replace("-","/")+'</span>':"")+
       '</div>'+
-      (src?'<div style="font-size:11.5px;color:var(--on-surface-variant);margin-top:6px;display:flex;align-items:center;gap:4px" onclick="go(\'#/block/'+src.id+'\')">'+
+      (src?'<div style="font-size:calc(11.5px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:6px;display:flex;align-items:center;gap:4px" onclick="go(\'#/block/'+src.id+'\')">'+
         svg("link")+'来自「'+src.title.slice(0,12)+(src.title.length>12?"…":"")+'」</div>':"")+
     '</div>'+
     '<div style="flex:0 0 auto" onclick="planToggle(\''+b.id+'\')">'+statusDot(b.status)+'</div>'+
@@ -1230,7 +1254,7 @@ function planGrip(id){
   const list = planItems();
   const i = list.findIndex(x=>x.id===id);
   const body =
-    '<div class="pad" style="font-size:13px;color:var(--on-surface-variant);line-height:1.75;margin-bottom:12px">'+
+    '<div class="pad" style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.75;margin-bottom:12px">'+
       '「今天先做哪个」是<b>本地 UI 状态</b> —— 只改本机顺序，<b>不写进数据、不跨端同步</b>。<br>'+
       '（每台设备排得不一样是正常的；同步它只会制造无意义冲突。）</div>'+
     '<div class="pad" style="display:flex;gap:10px;padding-left:0;padding-right:0">'+
@@ -1261,12 +1285,12 @@ function genReview(){
   const s = reviewStats();
   const preview =
     '<div style="text-align:left">'+
-      '<div style="font-size:13px;color:var(--on-surface);margin-bottom:6px">日期 &nbsp;2026-11-11</div>'+
-      '<div style="font-size:13px;color:var(--on-surface);margin-bottom:6px">今日目标 &nbsp;完成 '+s.done.length+' / '+s.list.length+' 项</div>'+
-      '<div style="font-size:13px;color:var(--on-surface);margin-bottom:6px">任务清单 &nbsp;'+(s.done.map(b=>b.title).join("、")||"（无）")+'</div>'+
-      '<div style="font-size:13px;color:var(--on-surface);margin-bottom:6px">时间轴 &nbsp;预计 '+fmtEst(s.est)+' · 实际 '+(s.actual?fmtEst(s.actual):"未填")+'</div>'+
-      '<div style="font-size:13px;color:var(--on-surface);margin-bottom:10px">复盘区 &nbsp;（空）</div>'+
-      '<div style="font-size:12px;color:var(--on-surface-variant);line-height:1.7">按「每日计划」模板填充 —— 仍是<b>普通块</b>，不是独立实体。<br>实际耗时<b>在生成的笔记里手填</b>（v1 不做自动计时）。</div>'+
+      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface);margin-bottom:6px">日期 &nbsp;2026-11-11</div>'+
+      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface);margin-bottom:6px">今日目标 &nbsp;完成 '+s.done.length+' / '+s.list.length+' 项</div>'+
+      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface);margin-bottom:6px">任务清单 &nbsp;'+(s.done.map(b=>b.title).join("、")||"（无）")+'</div>'+
+      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface);margin-bottom:6px">时间轴 &nbsp;预计 '+fmtEst(s.est)+' · 实际 '+(s.actual?fmtEst(s.actual):"未填")+'</div>'+
+      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface);margin-bottom:10px">复盘区 &nbsp;（空）</div>'+
+      '<div style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7">按「每日计划」模板填充 —— 仍是<b>普通块</b>，不是独立实体。<br>实际耗时<b>在生成的笔记里手填</b>（v1 不做自动计时）。</div>'+
     '</div>';
   openDialog("生成复盘笔记", preview,
     '<button class="btn text" onclick="closeDialog()">取消</button>'+
@@ -1303,7 +1327,7 @@ function todayDayTab(){
   const list = planItems();
   const done = list.filter(b=>b.status==="done").length;
   const est = list.filter(b=>b.status!=="done").reduce((s,b)=>s+(b.est||0),0);
-  const stat = '<div class="pad" style="padding-top:6px;padding-bottom:12px;display:flex;gap:20px;font-size:13px;color:var(--on-surface-variant)">'+
+  const stat = '<div class="pad" style="padding-top:6px;padding-bottom:12px;display:flex;gap:20px;font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant)">'+
     '<span><b style="color:var(--on-surface);font-weight:500">'+list.length+'</b> 项</span>'+
     '<span><b style="color:var(--on-surface);font-weight:500">'+done+'</b> 已完成</span>'+
     '<span>预计 <b style="color:var(--on-surface);font-weight:500">'+fmtEst(est)+'</b></span>'+
@@ -1317,8 +1341,8 @@ function todayReviewTab(){
   /* 定案：复盘页签**只放复盘内容**（完成情况 / 延期 / 实际耗时 / 生成笔记）；
      计划列表与统计属于「今日」页签，不在这里重复。 */
   const reviewCard = '<div class="card" style="margin-top:4px;background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
-      '<div style="font-size:14px;font-weight:500;margin-bottom:4px">今日完成 '+s.done.length+' / '+s.list.length+' · 延期 '+s.late.length+'</div>'+
-      '<div style="font-size:12.5px;line-height:1.6;margin-bottom:10px">预计 '+fmtEst(s.est)+' · 实际 '+(s.actual?fmtEst(s.actual):"未填")+
+      '<div style="font-size:calc(14px * var(--zn-fs-scale));font-weight:500;margin-bottom:4px">今日完成 '+s.done.length+' / '+s.list.length+' · 延期 '+s.late.length+'</div>'+
+      '<div style="font-size:calc(12.5px * var(--zn-fs-scale));line-height:1.6;margin-bottom:10px">预计 '+fmtEst(s.est)+' · 实际 '+(s.actual?fmtEst(s.actual):"未填")+
         '（在生成的笔记里手填）</div>'+
       '<button class="btn" style="width:100%" onclick="genReview()">'+svg("edit")+'生成复盘笔记</button>'+
     '</div>';
@@ -1521,8 +1545,8 @@ function propRow(k,v,opt){
     '<span class="k">'+k+'</span>'+
     '<span class="v'+(empty?" emptyv":"")+'">'+(empty?"未设置":v)+'</span>'+
     (opt.ai?'<span style="display:flex;gap:10px;margin-left:auto">'+
-        '<span class="act" style="color:var(--primary);font-size:12.5px;font-weight:500;cursor:pointer" onclick="promoteAI(event)">转正</span>'+
-        '<span style="color:var(--outline);font-size:12.5px;cursor:pointer" onclick="ignoreAI(event)">忽略</span></span>':"")+
+        '<span class="act" style="color:var(--primary);font-size:calc(12.5px * var(--zn-fs-scale));font-weight:500;cursor:pointer" onclick="promoteAI(event)">转正</span>'+
+        '<span style="color:var(--outline);font-size:calc(12.5px * var(--zn-fs-scale));cursor:pointer" onclick="ignoreAI(event)">忽略</span></span>':"")+
     (opt.chev!==false?svg("chevron",'chev'):"")+'</div>';
 }
 function promoteAI(e){ e.stopPropagation(); snack("已转为你的标签","撤销","void 0"); }
@@ -1557,15 +1581,15 @@ SCREENS.block = function(parts){
         (b.type==="idea"?propRow("来源", b.src||"", {on:"openProp('"+b.type+"','source','val',b.id)"}):"")+
         aiRow+
       '</div>'+
-      (b.body?'<div class="divider"></div><div class="pad" style="font-size:15px;line-height:1.7;color:var(--on-surface);white-space:pre-wrap">'+b.body+'</div>':"")+
+      (b.body?'<div class="divider"></div><div class="pad" style="font-size:calc(15px * var(--zn-fs-scale));line-height:1.7;color:var(--on-surface);white-space:pre-wrap">'+b.body+'</div>':"")+
       (b.att?'<div class="pad" style="margin-top:12px"><div class="card" style="margin:0" onclick="go(\'#/attachment/'+b.id+'\')">'+
         '<div style="display:flex;align-items:center;gap:10px">'+svg("image")+'<div style="flex:1">'+
-        '<div style="font-size:13.5px">screenshot-2026-11-05.png</div>'+
-        '<div style="font-size:12px;color:var(--on-surface-variant);margin-top:2px">已上传 · 1.2 MB</div></div>'+svg("chevron",'chev')+'</div></div></div>':"")+
+        '<div style="font-size:calc(13.5px * var(--zn-fs-scale))">screenshot-2026-11-05.png</div>'+
+        '<div style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:2px">已上传 · 1.2 MB</div></div>'+svg("chevron",'chev')+'</div></div></div>':"")+
       '<div class="divider"></div>'+
       sectionLabel("关联", related.length)+
       related.map(r=>listRow("link",r.title,"", "", "go('#/block/"+r.id+"')")).join("")+
-      '<div class="pad" style="font-size:12px;color:var(--on-surface-variant);margin-top:12px">来源：'+b.src+" · "+b.ts+'</div>'+
+      '<div class="pad" style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:12px">来源：'+b.src+" · "+b.ts+'</div>'+
     '</div>'+
     '<div class="bottombar">'+st+'</div>';
 };
@@ -1582,19 +1606,19 @@ function openProp(type,key,mode,blockId){
      mode = "val" → 改「这一条的值」（写 Property，SPEC-editor §3.3） */
   if(mode==="def"){
     const body = '<div class="pad">'+
-        '<div class="searchfield" style="margin-bottom:12px"><span style="font-size:13px;width:56px;color:var(--on-surface-variant)">名称</span>'+
+        '<div class="searchfield" style="margin-bottom:12px"><span style="font-size:calc(13px * var(--zn-fs-scale));width:56px;color:var(--on-surface-variant)">名称</span>'+
           '<input value="'+p.label+'"/></div>'+
-        '<div class="searchfield" style="margin-bottom:12px"><span style="font-size:13px;width:56px;color:var(--on-surface-variant)">ui_hint</span>'+
+        '<div class="searchfield" style="margin-bottom:12px"><span style="font-size:calc(13px * var(--zn-fs-scale));width:56px;color:var(--on-surface-variant)">ui_hint</span>'+
           '<input value="'+p.hint+'"/></div>'+
-        '<div class="searchfield" style="margin-bottom:12px"><span style="font-size:13px;width:56px;color:var(--on-surface-variant)">类型</span>'+
+        '<div class="searchfield" style="margin-bottom:12px"><span style="font-size:calc(13px * var(--zn-fs-scale));width:56px;color:var(--on-surface-variant)">类型</span>'+
           '<input value="'+p.type+'" disabled style="opacity:.5"/></div>'+
-        '<div class="searchfield" style="margin-bottom:12px"><span style="font-size:13px;width:56px;color:var(--on-surface-variant)">max_len</span>'+
+        '<div class="searchfield" style="margin-bottom:12px"><span style="font-size:calc(13px * var(--zn-fs-scale));width:56px;color:var(--on-surface-variant)">max_len</span>'+
           '<input value="'+(p.type==="Text"?"8192":"—")+'"/></div>'+
-        (p.values?'<div style="font-size:13px;color:var(--on-surface-variant);margin:14px 0 8px">枚举值</div>'+
+        (p.values?'<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);margin:14px 0 8px">枚举值</div>'+
           '<div style="display:flex;gap:8px;flex-wrap:wrap">'+p.values.map(v=>'<span class="chip">'+v+'</span>').join("")+
           '<span class="chip" style="border-style:dashed">+ 添加</span></div>':"")+
       '</div>'+
-      '<div class="pad" style="font-size:12px;color:var(--on-surface-variant);line-height:1.7;margin-top:6px">'+
+      '<div class="pad" style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7;margin-top:6px">'+
         '改属性定义写入 <code>type_def</code>，<b>自动同步、零发版</b>。<br>'+
         '<b>value_type v1 不可改</b>（破坏性且无自动转换）→ 置灰。</div>';
     openSheet("编辑属性定义", body, '<div class="pad" style="display:flex;gap:10px;padding-top:8px"><button class="btn text" onclick="closeSheet()">取消</button><button class="btn full" onclick="closeSheet();snack(\'属性定义已保存 · 零发版\')">保存</button></div>');
@@ -1605,21 +1629,21 @@ function openProp(type,key,mode,blockId){
     Num:'<div class="pad"><div class="searchfield" style="margin-bottom:12px">'+svg("numeric")+'<input value="'+valueOf(type,key,blockId)+'" inputmode="decimal"/></div>'+
         '<div style="display:flex;gap:10px"><button class="btn tonal" onclick="void 0">−</button><button class="btn tonal" onclick="void 0">+</button></div></div>',
     Bool:'<div class="pad"><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0">'+
-        '<span style="font-size:15px">开启</span>'+switchEl(true,"void 0")+'</div></div>',
+        '<span style="font-size:calc(15px * var(--zn-fs-scale))">开启</span>'+switchEl(true,"void 0")+'</div></div>',
     Date:'<div class="pad"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">'+
         chip("今天",false)+chip("明天",false)+chip("下周",false)+chip("清除",false)+'</div>'+
         '<div class="searchfield">'+svg("calendar")+'<input value="'+valueOf(type,key,blockId)+'" placeholder="YYYY-MM-DD"/></div></div>',
     Tags:'<div class="pad"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+
         (valueOf(type,key,blockId)||[]).map(x=>'<span class="tag">'+x+'</span>').join("")+'</div>'+
         '<div class="searchfield">'+svg("label")+'<input placeholder="输入标签，回车成词"/></div>'+
-        '<div style="font-size:12px;color:var(--on-surface-variant);margin-top:12px">历史标签（最近 20 个）</div>'+
+        '<div style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:12px">历史标签（最近 20 个）</div>'+
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+
         ["产品","设计","验证","踩坑","SQLite","安全"].map(x=>'<span class="chip">'+x+'</span>').join("")+'</div></div>',
     Ref:'<div class="pad"><div class="searchfield">'+svg("search")+'<input placeholder="搜索本机条目…"/></div>'+
         '<div style="margin-top:12px">'+BLOCKS.slice(0,3).map(b=>listRow("link",b.title,"","", "closeSheet()")).join("")+'</div></div>',
     Enum:'<div class="pad"><div style="display:flex;gap:8px;flex-wrap:wrap">'+
         (p.values||[]).map(v=>'<span class="chip'+(v===valueOf(type,key,blockId)?" on":"")+'">'+({inbox:"收集箱",open:"进行中",done:"完成"}[v]||v)+'</span>').join("")+'</div>'+
-        '<div style="font-size:12px;color:var(--on-surface-variant);margin-top:12px">枚举只能选已声明的字面量，无「其他」</div></div>'
+        '<div style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:12px">枚举只能选已声明的字面量，无「其他」</div></div>'
   };
   openSheet(p.label, inputs[p.type]||inputs.Text, '<div class="pad" style="display:flex;gap:10px;padding-top:8px"><button class="btn text" onclick="closeSheet()">取消</button><button class="btn full" onclick="closeSheet();snack(\'已保存\')">保存</button></div>');
 }
@@ -1649,7 +1673,7 @@ SCREENS.canvas = function(){
         '<div class="zoombar"><div onclick="zoom(1)">'+svg("zoom_in")+'</div><div onclick="zoom(-1)">'+svg("zoom_out")+'</div></div>'+
       '</div>'+
     '</div>'+
-    '<div style="flex:0 0 auto;padding:10px var(--space-lg);border-top:1px solid var(--outline-variant);font-size:12.5px;color:var(--on-surface-variant);display:flex;align-items:center;gap:8px">'+
+    '<div style="flex:0 0 auto;padding:10px var(--space-lg);border-top:1px solid var(--outline-variant);font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);display:flex;align-items:center;gap:8px">'+
       svg("info")+'<span>还有 '+Math.max(0,unplaced)+' 条未放上画布</span>'+
       '<span style="margin-left:auto;cursor:pointer;color:var(--primary)" onclick="go(\'#/view/todo\')">列表视图 →</span></div>';
 };
@@ -1662,9 +1686,9 @@ SCREENS.capture = function(){
   const tooLong = false;
   return '<div class="appbar"><div class="ic" onclick="go(\'#/home\')">'+svg("close")+'</div></div>'+
     '<div class="body" style="display:flex;flex-direction:column;padding:var(--space-lg)">'+
-      '<textarea class="textarea" id="cap" style="flex:1;min-height:0;border:none;padding:0;font-size:19px;line-height:1.6" placeholder="此刻想到什么？"></textarea>'+
-      '<div style="font-size:12.5px;color:var(--on-surface-variant);margin-top:12px">记下来就行，之后再整理</div>'+
-      (tooLong?'<div style="color:var(--error);font-size:12.5px;margin-top:8px">内容太长（4200 字），请拆成多条</div>':"")+
+      '<textarea class="textarea" id="cap" style="flex:1;min-height:0;border:none;padding:0;font-size:calc(19px * var(--zn-fs-scale));line-height:1.6" placeholder="此刻想到什么？"></textarea>'+
+      '<div style="font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:12px">记下来就行，之后再整理</div>'+
+      (tooLong?'<div style="color:var(--error);font-size:calc(12.5px * var(--zn-fs-scale));margin-top:8px">内容太长（4200 字），请拆成多条</div>':"")+
     '</div>'+
     '<div class="bottombar" style="justify-content:flex-end;border-top:none">'+
       '<button class="btn" disabled id="capbtn">保存</button></div>';
@@ -1677,8 +1701,8 @@ SCREENS.attachment = function(){
   return appbar("附件",{back:true,center:true,right:'<div class="ic sm" onclick="snack(\'已用其他应用打开\')">'+svg("open_new")+'</div>'})+
     '<div class="body" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--space-lg)">'+
       '<div style="width:100%;aspect-ratio:4/3;border-radius:var(--shape-md);background:linear-gradient(135deg,var(--sc-high) 0%,var(--surface-variant) 100%);display:flex;align-items:center;justify-content:center;color:var(--on-surface-variant)">'+svg("image")+'</div>'+
-      '<div style="margin-top:14px;font-size:15px">screenshot-2026-11-05.png</div>'+
-      '<div style="margin-top:4px;font-size:12.5px;color:var(--on-surface-variant)">1.2 MB · PNG · 已上传</div>'+
+      '<div style="margin-top:14px;font-size:calc(15px * var(--zn-fs-scale))">screenshot-2026-11-05.png</div>'+
+      '<div style="margin-top:4px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant)">1.2 MB · PNG · 已上传</div>'+
       '<div style="display:flex;gap:10px;margin-top:18px"><button class="btn tonal" onclick="snack(\'已用其他应用打开\')">用其他应用打开</button>'+
       '<button class="btn text" onclick="snack(\'已删除附件\')">删除</button></div>'+
     '</div>';
@@ -1694,12 +1718,12 @@ SCREENS.types = function(){
       '<span class="tag">'+t.id+'</span>', "go('#/type/"+t.id+"')")).join("");
   return appbar("类型管理",{back:true,center:true})+
     '<div class="body">'+
-      '<div style="padding:0 var(--space-lg) 12px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.6">'+
+      '<div style="padding:0 var(--space-lg) 12px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6">'+
         '类型是<b>数据</b>，不是代码 —— 增删属性、换枚举值都自动同步，<b>不需发版</b>。</div>'+
       rows+
       '<div class="divider"></div>'+
       sectionLabel("预置人群模板")+
-      '<div style="padding:0 var(--space-lg);font-size:13px;color:var(--on-surface-variant);line-height:1.7">'+
+      '<div style="padding:0 var(--space-lg);font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7">'+
         '创作者 · 学生 · 技术人 · 设计师 —— 四组 type_id 组合，同一张块表内共存。<br>数据结构免费，<b>渲染器要写代码</b>。</div>'+
     '</div>'+
     '<div class="fab mini" onclick="snack(\'新建类型：先选一个模板，或从空白开始\')">'+svg("add")+'</div>';
@@ -1714,13 +1738,13 @@ SCREENS.type = function(parts){
     const locked = p.type==="Text"&&p.key==="title" ? "" : "";
     return '<div class="prop prop-row" onclick="openProp(\''+t.id+'\',\''+p.key+'\',\'def\')">'+
       '<span class="k" style="width:auto;flex:1;color:var(--on-surface)">'+p.label+'</span>'+
-      '<span style="font-size:12px;color:var(--on-surface-variant);margin-left:auto">'+p.type+' · '+p.hint+'</span>'+
+      '<span style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-left:auto">'+p.type+' · '+p.hint+'</span>'+
       svg("chevron",'chev')+'</div>';
   }).join("");
   return appbar(t.label,{back:true,center:true,right:'<div class="ic sm" onclick="snack(\'已保存\')">'+svg("check")+'</div>'})+
     '<div class="body">'+
       '<div class="pad" style="padding-top:14px">'+
-        kv("类型 ID",'<code style="font-size:12px">'+t.id+'</code>')+
+        kv("类型 ID",'<code style="font-size:calc(12px * var(--zn-fs-scale))">'+t.id+'</code>')+
         kv("条目数", String(BLOCKS.filter(b=>b.type===t.id).length))+
         kv("排序", "最近更新")+
       '</div>'+
@@ -1769,13 +1793,13 @@ SCREENS.trash = function(){
       '<div class="meta"><span class="tag">'+TYPEMAP[b.type].label+'</span>'+
       '<span class="tag'+(faded?"":" duedate")+'">'+b.left+'</span>'+
       '<span style="margin-left:auto;display:flex;gap:12px">'+
-        (faded?"":'<span style="color:var(--primary);font-size:12.5px;font-weight:500;cursor:pointer" onclick="restore(\''+b.id+'\')">恢复</span>')+
-        '<span style="color:var(--outline);font-size:12.5px;cursor:pointer" onclick="snack(\'超期后只能淡出，不能物理删除\')">删除</span>'+
+        (faded?"":'<span style="color:var(--primary);font-size:calc(12.5px * var(--zn-fs-scale));font-weight:500;cursor:pointer" onclick="restore(\''+b.id+'\')">恢复</span>')+
+        '<span style="color:var(--outline);font-size:calc(12.5px * var(--zn-fs-scale));cursor:pointer" onclick="snack(\'超期后只能淡出，不能物理删除\')">删除</span>'+
       '</span></div></div>';
   }).join("");
   return appbar("回收站",{back:true,center:true})+
     '<div class="body">'+
-      '<div style="padding:0 var(--space-lg) 12px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.6">'+
+      '<div style="padding:0 var(--space-lg) 12px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6">'+
         '回收站是墓碑的<b>可见视图</b>，可见期 3 天。超期只淡出，<b>数据永不物理删除</b>。</div>'+
       (TRASH.length?rows:emptyState("restore","回收站是空的","删除的条目会先到这里"))+
     '</div>';
@@ -1842,11 +1866,11 @@ SCREENS["settings/capture"] = function(){
   }).join("");
   return appbar("捕获入口",{back:true,center:true})+
     '<div class="body">'+
-      '<div style="padding:0 var(--space-lg) 12px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.6">'+
+      '<div style="padding:0 var(--space-lg) 12px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6">'+
         '不可用的入口<b>不隐藏</b> —— 全部列出并给一键修复。</div>'+rows+
       '<div class="divider"></div>'+
       sectionLabel("捕获路径")+
-      '<div class="pad" style="font-size:13px;color:var(--on-surface-variant);line-height:1.8">'+
+      '<div class="pad" style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.8">'+
         'App 内捕获 = <b>2 次交互</b>（打开 + 保存）<br>Share target 分享进来 = <b>1 次</b>（自动落盘）<br><br>捕获时<b>零决策</b>：不选类型、不选标签、不看列表。</div>'+
     '</div>';
 };
@@ -1865,7 +1889,7 @@ SCREENS["settings/wakeup"] = function(){
       '<div class="listrow" style="align-items:center">'+
         '<div class="txt"><div class="t1">云端唤醒</div><div class="t2">需要联网与计算，<b>默认关</b></div></div>'+
         switchEl(s.wakeCloud,"toggleWake('wakeCloud')")+'</div>'+
-      '<div style="padding:0 var(--space-lg) 8px;font-size:12px;color:var(--on-surface-variant);line-height:1.6">'+
+      '<div style="padding:0 var(--space-lg) 8px;font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6">'+
         '按隐私成本分档：本地唤醒默认开，云端唤醒默认关。两档可独立关闭。</div>'+
       '<div class="divider"></div>'+
       sectionLabel("过期提醒策略")+
@@ -1874,7 +1898,7 @@ SCREENS["settings/wakeup"] = function(){
         '<div class="kv"><span class="k">○ 逐条补发</span><span class="v" style="color:var(--outline)">会训练用户关通知</span></div>'+
         '<div class="kv"><span class="k">○ 直接丢弃</span><span class="v" style="color:var(--outline)">用户永久错过承诺</span></div>'+
       '</div>'+
-      '<div class="pad" style="font-size:12.5px;color:var(--on-surface-variant);line-height:1.7">'+
+      '<div class="pad" style="font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7">'+
         '过期 &gt; 7 天 → 折叠进「逾期」视图，不再主动通知。<br>循环任务错过 → <b>不补做</b>，只推进到下个周期。</div>'+
       '<div class="divider"></div>'+
       sectionLabel("系统权限")+
@@ -1898,7 +1922,7 @@ SCREENS["settings/appearance"] = function(){
       '<div class="listrow" onclick="setTheme(\'dark\')">'+
         '<div class="txt"><div class="t1">深色</div><div class="t2">Material You 动态取色</div></div>'+
         (document.documentElement.dataset.theme==="dark"?'<span style="color:var(--primary)">'+svg("check")+'</span>':"")+'</div>'+
-      '<div style="padding:0 var(--space-lg) 10px;font-size:12px;color:var(--on-surface-variant);line-height:1.6">'+
+      '<div style="padding:0 var(--space-lg) 10px;font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6">'+
         '颜色全部由系统按壁纸生成，<b>不做 fallback 配色</b>（minSdk 31 全部设备支持）。<br>'+
         '唯一固定的是「完成」色 —— 语义不能随壁纸变。</div>'+
       '<div class="divider"></div>'+
@@ -1906,7 +1930,7 @@ SCREENS["settings/appearance"] = function(){
       '<div class="listrow" style="align-items:center">'+
         '<div class="txt"><div class="t1">减弱动效</div><div class="t2">转场降为交叉淡入 ≤50ms；拖动对位触觉<b>保留</b></div></div>'+
         switchEl(s.reduced,"toggleReduced()")+'</div>'+
-      '<div style="padding:0 var(--space-lg) 8px;font-size:12px;color:var(--on-surface-variant);line-height:1.6">'+
+      '<div style="padding:0 var(--space-lg) 8px;font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6">'+
         '与系统「移除动画」取「<b>任一为关闭即减弱</b>」。<br>部分 ROM 不暴露系统动画选项，所以应用内也要有开关。</div>'+
       '<div class="divider"></div>'+
       sectionLabel("动效 token（SPEC-ui §3.2）")+
@@ -1941,14 +1965,14 @@ SCREENS["settings/privacy"] = function(){
         '<div class="t2">当场勾选 ≤10 条、正文合计 ≤32KB、<b>逐次确认</b>、<b>不记忆授权</b>。</div>'+
         '<div style="margin-top:6px"><span class="tag">发什么：≤10 条</span> <span class="tag">何时：每次确认</span></div>'+
         '</div>'+switchEl(s.aiB,"toggleAi('aiB')")+'</div>'+
-      '<div style="padding:0 var(--space-lg) 8px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.7">'+
+      '<div style="padding:0 var(--space-lg) 8px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7">'+
         '两档<b>都可一键关闭</b>。敏感类型<b>不参与 B 档</b>。<br>这是明文出设备的<b>全部</b>窗口 —— 没有第三个。</div>'+
       '<div class="divider"></div>'+
       sectionLabel("敏感类型")+
       '<div class="listrow" onclick="snack(\'标记后：不进 FTS 索引 / 不落明文缓存 / 打开需设备认证\')">'+
         '<div class="txt"><div class="t1">敏感数据模式</div><div class="t2">按<b>类型</b>标记，缩小暴露面</div></div>'+
         '<span class="tag">0 个类型</span>'+svg("chevron",'chev')+'</div>'+
-      '<div style="padding:0 var(--space-lg) 8px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.7;background:var(--sc);margin:12px var(--space-lg);border-radius:var(--shape-md);padding:12px">'+
+      '<div style="padding:0 var(--space-lg) 8px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7;background:var(--sc);margin:12px var(--space-lg);border-radius:var(--shape-md);padding:12px">'+
         '<b style="color:var(--on-surface)">它不能做什么</b><br>'+
         '设备物理失窃后<b>无法远程擦除</b> —— 多端共享全量数据，每台设备都有全库解密能力。<br>'+
         '所以 UI 里<b>不得承诺「已彻底删除」</b>。</div>'+
@@ -1975,12 +1999,12 @@ SCREENS["settings/export"] = function(){
       '<div class="pad"><div style="display:flex;gap:8px;flex-wrap:wrap">'+
         chip("全部",true)+chip("按类型",false)+chip("按日期段",false)+chip("仅当前视图",false)+
       '</div></div>'+
-      '<div class="pad" style="font-size:12.5px;color:var(--on-surface-variant);line-height:1.7;margin-top:8px">'+
+      '<div class="pad" style="font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7;margin-top:8px">'+
         '导出范围将包含 <b>'+BLOCKS.length+' 条</b>条目 · 含 '+
         BLOCKS.filter(b=>b.att).length+' 个附件引用。</div>'+
       '<div class="divider"></div>'+
       '<div class="pad"><button class="btn full" onclick="snack(\'已生成 znote-export-20261106.md\')">'+svg("download")+'导出 Markdown</button></div>'+
-      '<div class="pad" style="margin-top:14px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.7">'+
+      '<div class="pad" style="margin-top:14px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7">'+
         '导出是<b>单向</b>的（v1 不做导入回填）。<br>不设门槛 —— 随时可拿走全部数据（P7）。</div>'+
     '</div>';
 };
@@ -1992,14 +2016,14 @@ SCREENS["settings/sync"] = function(){
   return appbar("同步与加密",{back:true,center:true})+
     '<div class="body">'+
       '<div class="card" style="background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
-        '<div style="font-size:16px;font-weight:500;margin-bottom:6px">阶段 C 启用</div>'+
-        '<div style="font-size:13px;line-height:1.6">中继地址与凭据 · 同步状态与失败可见性 · 设备列表与吊销 · 密钥与恢复码管理</div>'+
+        '<div style="font-size:calc(16px * var(--zn-fs-scale));font-weight:500;margin-bottom:6px">阶段 C 启用</div>'+
+        '<div style="font-size:calc(13px * var(--zn-fs-scale));line-height:1.6">中继地址与凭据 · 同步状态与失败可见性 · 设备列表与吊销 · 密钥与恢复码管理</div>'+
       '</div>'+
       sectionLabel("现状")+
       '<div class="pad">'+
         kv("中继","未配置")+kv("同步","未启用")+kv("加密","本地库未启用 SQLCipher")+kv("设备","1 台")+
       '</div>'+
-      '<div style="padding:0 var(--space-lg) 8px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.7">'+
+      '<div style="padding:0 var(--space-lg) 8px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7">'+
         '信任根 = <b>Android 签名验证</b>，独立于中继 —— 中继被完全控制也换不掉 APK，最多只能<b>阻止更新</b>。<br>降级由客户端自防：本地记录已装过的最高 versionCode。</div>'+
     '</div>';
 };
@@ -2011,8 +2035,8 @@ SCREENS["settings/about"] = function(){
   return appbar("关于与更新",{back:true,center:true})+
     '<div class="body">'+
       '<div class="pad" style="text-align:center;padding-top:24px;padding-bottom:18px">'+
-        '<div style="font-size:22px;font-weight:500">Z-Note</div>'+
-        '<div style="font-size:13px;color:var(--on-surface-variant);margin-top:4px">v0.2.0 (versionCode 2)</div>'+
+        '<div style="font-size:calc(22px * var(--zn-fs-scale));font-weight:500">Z-Note</div>'+
+        '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:4px">v0.2.0 (versionCode 2)</div>'+
       '</div>'+
       '<div class="divider"></div>'+
       '<div class="pad">'+
@@ -2031,7 +2055,7 @@ SCREENS["settings/about"] = function(){
       sectionLabel("数据")+
       '<div class="listrow" onclick="go(\'#/settings/export\')">'+
         '<div class="txt"><div class="t1">导出全部数据</div><div class="t2">Markdown / JSON</div></div>'+svg("chevron",'chev')+'</div>'+
-      '<div class="pad" style="margin-top:22px;font-size:12px;color:var(--on-surface-variant);line-height:1.8">'+
+      '<div class="pad" style="margin-top:22px;font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.8">'+
         '个人自用工具 · 不上架 · 无账号 · 无埋点<br>第三方开源许可：SQLite · SQLCipher · Rust crates</div>'+
     '</div>';
 };
@@ -2043,28 +2067,28 @@ SCREENS.update = function(){
   const st = STATE.updateStep;
   const body = [
     '<div class="empty">'+svg("refresh")+'<div class="t">正在检查更新…</div></div>',
-    '<div class="pad"><div style="font-size:20px;font-weight:500;margin-bottom:14px">发现新版本</div>'+
+    '<div class="pad"><div style="font-size:calc(20px * var(--zn-fs-scale));font-weight:500;margin-bottom:14px">发现新版本</div>'+
       kv("版本","0.3.0 (versionCode 3)")+kv("大小","2.4 MB")+
       kv("sha256","a1b2c3…9f")+kv("签名指纹","c4621987…9e4b")+
-      '<div style="font-size:12px;color:var(--on-surface-variant);margin-top:12px;line-height:1.7">'+
+      '<div style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:12px;line-height:1.7">'+
       '校验双保险：APK <b>sha256</b> + <b>签名证书指纹</b>（动态读已装版本，不硬编码）。<br>'+
       '<b>降级防护</b>：本地记录已装过的最高 versionCode，不信服务端。</div>'+
       '<button class="btn full" style="margin-top:16px" onclick="setUpdateStep(3)">下载</button></div>',
     '<div class="empty">'+svg("cloud")+'<div class="t">已是最新版本</div><div class="d">v0.2.0 已是最新</div></div>',
-    '<div class="pad"><div style="font-size:16px;font-weight:500;margin-bottom:12px">正在下载</div>'+
+    '<div class="pad"><div style="font-size:calc(16px * var(--zn-fs-scale));font-weight:500;margin-bottom:12px">正在下载</div>'+
       '<div class="progress"><i style="width:64%"></i></div>'+
-      '<div style="font-size:12.5px;color:var(--on-surface-variant);margin-top:8px">1.5 MB / 2.4 MB</div></div>',
-    '<div class="pad"><div style="font-size:16px;font-weight:500;margin-bottom:12px">正在校验</div>'+
-      '<div style="font-size:13px;color:var(--on-surface-variant);line-height:1.8">校验 sha256…<br>校验签名证书指纹…</div></div>',
-    '<div class="pad"><div style="color:var(--error);font-size:16px;font-weight:500;margin-bottom:10px">校验失败</div>'+
-      '<div style="font-size:13px;color:var(--on-surface-variant);line-height:1.7">'+
+      '<div style="font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:8px">1.5 MB / 2.4 MB</div></div>',
+    '<div class="pad"><div style="font-size:calc(16px * var(--zn-fs-scale));font-weight:500;margin-bottom:12px">正在校验</div>'+
+      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.8">校验 sha256…<br>校验签名证书指纹…</div></div>',
+    '<div class="pad"><div style="color:var(--error);font-size:calc(16px * var(--zn-fs-scale));font-weight:500;margin-bottom:10px">校验失败</div>'+
+      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7">'+
       '签名证书指纹与已安装版本<b>不匹配</b>。<br>APK 未被安装 —— 当前版本不受影响。<br><br>'+
       '<b>这说明下载到的包不是本项目签发的。</b>请检查网络，或重新下载。</div>'+
       '<button class="btn full" style="margin-top:16px" onclick="setUpdateStep(0)">重新检查</button></div>',
-    '<div class="pad"><div style="font-size:16px;font-weight:500;margin-bottom:12px">正在安装</div>'+
+    '<div class="pad"><div style="font-size:calc(16px * var(--zn-fs-scale));font-weight:500;margin-bottom:12px">正在安装</div>'+
       '<div class="progress"><i style="width:90%"></i></div></div>',
-    '<div class="pad"><div style="color:var(--error);font-size:16px;font-weight:500;margin-bottom:10px">安装失败</div>'+
-      '<div style="font-size:13px;color:var(--on-surface-variant);line-height:1.7">'+
+    '<div class="pad"><div style="color:var(--error);font-size:calc(16px * var(--zn-fs-scale));font-weight:500;margin-bottom:10px">安装失败</div>'+
+      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7">'+
       '系统安装器返回错误（INSTALL_FAILED_UPDATE_INCOMPATIBLE）。<br>常见原因：已安装版本的签名与本次不一致。</div>'+
       '<button class="btn full" style="margin-top:16px" onclick="setUpdateStep(0)">重试</button></div>'
   ][st];
@@ -2083,27 +2107,27 @@ SCREENS.onboarding = function(){
   const steps = [
     {t:"欢迎", c:'<div class="empty" style="padding-top:40px">'+svg("inbox")+
       '<div class="t">Z-Note</div><div class="d">一个自用的捕获工作台。<br>先记下来，之后再整理。</div></div>'+
-      '<div class="pad" style="font-size:13px;color:var(--on-surface-variant);line-height:1.8;margin-top:8px">'+
+      '<div class="pad" style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.8;margin-top:8px">'+
       '· 手机上一键捕获，不选类型、不选标签<br>· 全文检索，三个月前的东西也找得到<br>· 不注册账号、不上传明文</div>', next:"开始"},
-    {t:"恢复码", c:'<div class="pad" style="font-size:13.5px;line-height:1.8">'+
+    {t:"恢复码", c:'<div class="pad" style="font-size:calc(13.5px * var(--zn-fs-scale));line-height:1.8">'+
       '这是<b>唯一的后门</b>。换手机时没有它，数据就找不回来了。<br><br>'+
       '<b>抄下来，存到密码管理器或打印出来。</b></div>'+
       '<div class="pad" style="margin-top:14px"><div class="recovery">'+WORDS.map((w,i)=>'<span>'+(i+1)+'. '+w+'</span>').join("")+'</div></div>'+
       '<div class="pad" style="margin-top:16px"><div class="listrow" onclick="toggleRecovery()" style="padding-left:0;padding-right:0">'+
-      '<div class="txt"><div class="t1" style="font-size:14px">我已抄录并妥善保存</div></div>'+switchEl(STATE.recoveryOk,"void 0")+'</div></div>',
+      '<div class="txt"><div class="t1" style="font-size:calc(14px * var(--zn-fs-scale))">我已抄录并妥善保存</div></div>'+switchEl(STATE.recoveryOk,"void 0")+'</div></div>',
       next:"下一步", gate:!STATE.recoveryOk},
-    {t:"默认类型", c:'<div class="pad" style="font-size:13.5px;line-height:1.8">'+
+    {t:"默认类型", c:'<div class="pad" style="font-size:calc(13.5px * var(--zn-fs-scale));line-height:1.8">'+
       '新捕获的内容先放进哪个类型？<br><b>可以跳过</b> —— 之后随时能改，类型是数据不是代码。</div>'+
       '<div class="pad" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">'+
       TYPES.map(t=>chip(t.label, t.id==="todo")).join("")+'</div>', next:"下一步", skip:"跳过"},
-    {t:"中继", c:'<div class="pad" style="font-size:13.5px;line-height:1.8">'+
+    {t:"中继", c:'<div class="pad" style="font-size:calc(13.5px * var(--zn-fs-scale));line-height:1.8">'+
       '同步需要一个自建中继地址。<br><b>可以稍后设置</b> —— 不配也能用，只是不跨设备同步。</div>'+
       '<div class="pad" style="margin-top:16px"><div class="searchfield">'+svg("cloud")+'<input placeholder="https://relay.example.workers.dev"/></div></div>', next:"下一步", skip:"稍后设置"},
-    {t:"明文出设备", c:'<div class="pad" style="font-size:13.5px;line-height:1.8">'+
+    {t:"明文出设备", c:'<div class="pad" style="font-size:calc(13.5px * var(--zn-fs-scale));line-height:1.8">'+
       '只有两处明文可能离开这台设备，<b>都可一键关闭</b>：</div>'+
       '<div class="pad" style="margin-top:14px">'+
       kv("A 档 · 后台自动","恒为单条「待分类文本」")+kv("B 档 · 用户主动","当场勾选 ≤10 条 + 逐次确认")+
-      '</div><div class="pad" style="margin-top:14px;font-size:13px;color:var(--on-surface-variant);line-height:1.8">'+
+      '</div><div class="pad" style="margin-top:14px;font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.8">'+
       '敏感类型<b>不参与 B 档</b>。默认两档都<b>关闭</b>。</div>', next:"完成"}
   ][i];
   return '<div class="appbar"><div class="ic" onclick="'+ (i===0?"go('#/home')":"obStep(-1)")+'">'+svg("back")+'</div>'+
@@ -2128,8 +2152,8 @@ SCREENS.transfer = function(){
   return appbar("换机",{back:true,center:true})+
     '<div class="body">'+
       '<div class="card" style="background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
-        '<div style="font-size:15px;font-weight:500;margin-bottom:6px">阶段 C 启用</div>'+
-        '<div style="font-size:13px;line-height:1.6">扫码 + X25519 一次性密钥交换 + <b>人工核对校验短语</b></div></div>'+
+        '<div style="font-size:calc(15px * var(--zn-fs-scale));font-weight:500;margin-bottom:6px">阶段 C 启用</div>'+
+        '<div style="font-size:calc(13px * var(--zn-fs-scale));line-height:1.6">扫码 + X25519 一次性密钥交换 + <b>人工核对校验短语</b></div></div>'+
       sectionLabel("流程")+
       '<div class="pad">'+
         '<div class="kv"><span class="k">1 · 旧设备生成一次性密钥</span><span class="v">二维码</span></div>'+
@@ -2140,7 +2164,7 @@ SCREENS.transfer = function(){
       '</div>'+
       '<div class="divider"></div>'+
       sectionLabel("降级路径")+
-      '<div class="pad" style="font-size:13px;color:var(--on-surface-variant);line-height:1.8">'+
+      '<div class="pad" style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.8">'+
         '<b>旧设备不可用时</b>：当前状态仍然正确，但<b>冲突历史丢失</b>。<br>不突破 E2EE 边界 —— 换机走旧设备直传，不经中继。</div>'+
     '</div>';
 };
@@ -2152,7 +2176,7 @@ SCREENS.conflict = function(parts){
   const b = BLOCKS.find(x=>x.id===parts[1])||BLOCKS[0];
   return appbar("修改历史",{back:true,center:true})+
     '<div class="body">'+
-      '<div style="padding:0 var(--space-lg) 12px;font-size:12.5px;color:var(--on-surface-variant);line-height:1.6">'+
+      '<div style="padding:0 var(--space-lg) 12px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6">'+
         '此条在 <b>2026-11-02 21:14</b> 被另一台设备修改过。以下是属性粒度的旧值。</div>'+
       sectionLabel("标题")+
       '<div class="pad">'+
@@ -2165,7 +2189,7 @@ SCREENS.conflict = function(parts){
         '<div class="kv"><span class="k">当前</span><span class="v">'+statusDot(b.status)+'</span></div>'+
         '<button class="btn outline full" style="margin-top:12px" onclick="snack(\'已采用旧值\')">采用旧值</button>'+
       '</div>'+
-      '<div class="pad" style="font-size:12px;color:var(--on-surface-variant);line-height:1.7;margin-top:12px">'+
+      '<div class="pad" style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7;margin-top:12px">'+
         '只读。「采用旧值」= 写一次显式块级写。<br>并排对比 + 手动搬内容（T2）<b>推迟</b> —— 复杂度不对应发生率。</div>'+
     '</div>';
 };
@@ -2179,7 +2203,7 @@ SCREENS.error = function(){
       '<div class="empty" style="padding-top:32px">'+svg("error_outline")+
         '<div class="t">数据库初始化失败</div>'+
         '<div class="d">已停止启动，避免数据损坏。<br>下面的信息截图发给开发者即可定位。</div></div>'+
-      '<div class="pad" style="margin-top:16px;font-size:12.5px;line-height:1.9;font-family:ui-monospace,Consolas,monospace;background:var(--sc);border-radius:var(--shape-md);padding:14px;color:var(--on-surface-variant)">'+
+      '<div class="pad" style="margin-top:16px;font-size:calc(12.5px * var(--zn-fs-scale));line-height:1.9;font-family:ui-monospace,Consolas,monospace;background:var(--sc);border-radius:var(--shape-md);padding:14px;color:var(--on-surface-variant)">'+
         'SQLite 版本 &nbsp;3.32a<br>'+
         'trigram &nbsp;&nbsp;&nbsp;&nbsp;<span style="color:var(--error)">不可用</span><br>'+
         '降级路径 &nbsp;<span style="color:var(--status-done)">已启用（LIKE）</span><br>'+
@@ -2190,7 +2214,7 @@ SCREENS.error = function(){
       '<div style="display:flex;gap:10px;margin-top:18px">'+
         '<button class="btn tonal" style="flex:1" onclick="go(\'#/home\')">忽略并继续</button>'+
         '<button class="btn" style="flex:1" onclick="snack(\'已复制诊断信息\')">复制诊断信息</button></div>'+
-      '<div style="font-size:12px;color:var(--on-surface-variant);margin-top:14px;line-height:1.7">'+
+      '<div style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:14px;line-height:1.7">'+
         'Android 12 / 13 的系统 SQLite 是 <b>3.32a</b>，<b>没有 trigram</b>；Android 14（API 33）起才是 3.39.2。</div>'+
     '</div>';
 };
@@ -2214,17 +2238,17 @@ SCREENS["settings/storage"] = function(){
   const bar = items.map(x=>{
     const pct = total ? Math.round(x.v/total*100) : 0;
     return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:9px">'+
-      '<span style="flex:0 0 56px;font-size:13px;color:var(--on-surface)">'+x.k+'</span>'+
+      '<span style="flex:0 0 56px;font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface)">'+x.k+'</span>'+
       '<span style="flex:1;height:8px;border-radius:4px;background:var(--surface-variant);overflow:hidden">'+
         '<span style="display:block;height:100%;width:'+pct+'%;background:'+(x.c?"var(--primary)":"var(--outline)")+'"></span></span>'+
-      '<span style="flex:0 0 68px;text-align:right;font-size:12px;color:var(--on-surface-variant)">'+kb(x.v)+'</span>'+
+      '<span style="flex:0 0 68px;text-align:right;font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant)">'+kb(x.v)+'</span>'+
     '</div>';
   }).join("");
   return appbar("存储管理",{back:true,center:true})+
     '<div class="body">'+
       '<div class="pad" style="padding-top:10px">'+
-        '<div style="font-size:26px;font-weight:400;color:var(--on-surface)">'+kb(total)+'</div>'+
-        '<div style="font-size:12.5px;color:var(--on-surface-variant);margin-top:2px">应用占用 · 设备剩余 12.4 GB</div>'+
+        '<div style="font-size:calc(26px * var(--zn-fs-scale));font-weight:400;color:var(--on-surface)">'+kb(total)+'</div>'+
+        '<div style="font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:2px">应用占用 · 设备剩余 12.4 GB</div>'+
       '</div>'+
       '<div class="divider"></div>'+
       sectionLabel("按类型")+
@@ -2237,7 +2261,7 @@ SCREENS["settings/storage"] = function(){
           '<button class="btn full" onclick="snack(\'已释放 '+kb(cache)+'\')">'+svg("trash")+'清理 '+kb(cache)+'</button>'+
         '</div>'+
       '</div>'+
-      '<div class="pad" style="font-size:12.5px;color:var(--on-surface-variant);line-height:1.75;margin-top:14px">'+
+      '<div class="pad" style="font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.75;margin-top:14px">'+
         '<b>只允许清理「缓存」与「已上传成功的云端副本」</b> —— 本地正本不可一键清除（否则违反「数据是用户的」与「捕获永不失败」）。<br>'+
         '<b>清理不删条目</b> —— 删条目走回收站（D27）。<br>不提供「清空全部」。</div>'+
     '</div>';
@@ -2306,6 +2330,24 @@ document.querySelectorAll("#segScreen .tgl").forEach(b=>{
   b.onclick = ()=>applyScreen(b.dataset.v);
 });
 applyScreen("reference");
+
+/* ---- 系统字体倍率 / 安全区：只改 CSS 变量，不改任何布局逻辑 ---- */
+function applyFontScale(key){
+  document.documentElement.setAttribute("data-font", key);
+  document.querySelectorAll("#segFont .tgl").forEach(b=>b.classList.toggle("on", b.dataset.v===key));
+}
+function applySafeArea(key){
+  document.documentElement.setAttribute("data-safe", key);
+  document.querySelectorAll("#segSafe .tgl").forEach(b=>b.classList.toggle("on", b.dataset.v===key));
+  /* 安全区改变 .screen 的上下 inset —— 高度变了，重算一次 path 最稳 */
+  syncDockPath();
+}
+document.querySelectorAll("#segFont .tgl").forEach(b=>{
+  b.onclick = ()=>applyFontScale(b.dataset.v);
+});
+document.querySelectorAll("#segSafe .tgl").forEach(b=>{
+  b.onclick = ()=>applySafeArea(b.dataset.v);
+});
 
 buildIndex();
 if(!location.hash) location.hash = "#/home";

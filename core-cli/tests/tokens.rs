@@ -2077,3 +2077,96 @@ fn legacy_dock_几何_随屏宽缩放() {
         "没有 syncDockPath() 调用 DOCK_PATH.build() —— 切屏宽后药丸 path 不会重算"
     );
 }
+
+// ============================================================
+//  20–21. 字体倍率 / 安全区（原型里看不见、实现里一定会出问题的两类）
+// ============================================================
+//
+// 这两类与「屏宽」是**两回事**，不能靠同一个 scale 兜：
+//   · 字体倍率只放大字号、不动间距（Android fontScale / iOS 动态字体）——
+//     如果字号写死 px，用户把系统字体调大时只有部分文字变大 → 层级塌掉、卡片被撑破
+//   · 安全区是刘海/手势条占掉的物理高度 —— 原型里 .statusbar/.navbar 是模拟件，
+//     高度写死 26/22 的话，「刘海机型上内容被顶掉」在评审时根本看不见
+// Android 侧前者由 sp 天然支持、后者由 statusBarsPadding()/navigationBarsPadding() 取，
+// 但**原型必须能复现**，否则评审结论与真机不一致。
+
+#[test]
+fn legacy_字号_走字体倍率变量() {
+    let html = read_legacy_html();
+
+    // ① 不允许裸 px 字号
+    let mut offenders: Vec<(usize, String)> = Vec::new();
+    for (i, line) in html.lines().enumerate() {
+        if let Some(pos) = line.find("font-size:") {
+            let rest = line[pos + "font-size:".len()..].trim_start();
+            let starts_num = rest.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(false);
+            if starts_num && rest.contains("px") {
+                offenders.push((i + 1, line.trim().chars().take(72).collect()));
+            }
+        }
+    }
+    assert!(
+        offenders.is_empty(),
+        "legacy 有 {} 处裸 px 字号（系统字体放大时这些文字不会跟着变大）：{:?}",
+        offenders.len(),
+        &offenders[..offenders.len().min(3)]
+    );
+
+    // ② 默认倍率必须存在（否则 calc 全部失效）
+    assert!(
+        html.contains("--zn-fs-scale:1;"),
+        "legacy 缺默认 `--zn-fs-scale:1` —— 所有 calc(Npx * var(--zn-fs-scale)) 会失效"
+    );
+
+    // ③ 档位与 JSON 一致
+    let raw = fs::read_to_string(repo_root().join("docs/design-tokens.json"))
+        .expect("读不到 docs/design-tokens.json");
+    let doc: Json = serde_json::from_str(&raw).expect("design-tokens.json 不是合法 JSON");
+    let levels = doc["responsive"]["fontScale"]["levels"]
+        .as_array()
+        .expect("design-tokens.json 缺 responsive.fontScale.levels");
+    assert!(!levels.is_empty(), "fontScale.levels 不能为空");
+    for lvl in levels {
+        let lvl = lvl.as_f64().expect("fontScale 档位必须是数字");
+        let name = format!("fs{}", (lvl * 100.0).round() as i64);
+        let needle = format!("html[data-font=\"{name}\"]{{--zn-fs-scale:");
+        assert!(
+            html.contains(needle.as_str()),
+            "legacy 缺字体倍率档 `{name}`（或选择器形态变了）—— 跑 `python tools/gen_html_css.py`"
+        );
+    }
+}
+
+#[test]
+fn legacy_安全区_三档与token一致() {
+    let html = read_legacy_html();
+    let raw = fs::read_to_string(repo_root().join("docs/design-tokens.json"))
+        .expect("读不到 docs/design-tokens.json");
+    let doc: Json = serde_json::from_str(&raw).expect("design-tokens.json 不是合法 JSON");
+    let safe = doc["responsive"]["safeArea"]
+        .as_object()
+        .expect("design-tokens.json 缺 responsive.safeArea");
+    assert!(!safe.is_empty(), "safeArea 不能为空");
+
+    for (name, v) in safe {
+        let top = v["top"].as_i64().unwrap_or_else(|| panic!("safeArea.{name}.top 必须是整数"));
+        let bottom = v["bottom"].as_i64().unwrap_or_else(|| panic!("safeArea.{name}.bottom 必须是整数"));
+        let needle = format!("html[data-safe=\"{name}\"]{{--zn-safe-top:{top}px;--zn-safe-bottom:{bottom}px}}");
+        assert!(
+            html.contains(needle.as_str()),
+            "缺安全区档 `{name}` 或数值与 token 不一致 —— 期望：{needle}"
+        );
+    }
+
+    // 三处必须由变量推导（写死 26/22 会让「刘海机型内容被顶掉」在评审里看不见）
+    for (needle, what) in [
+        ("height:var(--zn-safe-top)", ".statusbar 高度"),
+        ("inset:var(--zn-safe-top) 0 var(--zn-safe-bottom) 0", ".screen 的上下 inset"),
+        ("height:var(--zn-safe-bottom)", ".navbar 高度"),
+    ] {
+        assert!(
+            html.contains(needle),
+            "{what} 必须由安全区变量推导（`{needle}`），不许写死像素"
+        );
+    }
+}

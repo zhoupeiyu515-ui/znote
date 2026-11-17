@@ -750,13 +750,21 @@ def build_legacy_css(doc: dict, motion: dict) -> str:
     w("  --dev-w:412px; --dev-h:880px; --dev-scale:.82;")
     # 屏宽缩放系数：与 architecture.html / Android Dock.kt 的 dockScale() 同源
     w("  --zn-screen-scale:1;")
+    # 系统字体倍率（只放大字号，不放大间距）—— 评审台可切档
+    w("  --zn-fs-scale:1;")
+    # 安全区基准取 safeArea 的第一档（由 JSON 顺序决定，当前是 none）
+    resp = doc.get("responsive") or {}
+    safe = resp.get("safeArea") or {}
+    if safe:
+        first = next(iter(safe.values()))
+        w("  --zn-safe-top:%dpx;" % int(first["top"]))
+        w("  --zn-safe-bottom:%dpx;" % int(first["bottom"]))
     w("}")
     w("")
     # ---- 响应式：4 档模拟屏宽（值来自 design-tokens.json · responsive.breakpoints）----
     # `--dev-w` = 目标逻辑宽 + 外壳边框（7px × 2）；`--dev-h` 按 412:880 等比，
     # 这样切档只改尺寸、不改长宽比（否则评审看到的布局比例是假的）。
     # ⚠️ 不要用 @media 按浏览器视口判断 —— 视口宽 ≠ 手机逻辑宽，评审台会误触发。
-    resp = doc.get("responsive") or {}
     bps = resp.get("breakpoints") or {}
     if bps:
         base_w = float(resp.get("baseWidthDp", 412))
@@ -769,6 +777,18 @@ def build_legacy_css(doc: dict, motion: dict) -> str:
                 'html[data-screen="%s"]{--dev-w:%dpx;--dev-h:%dpx;--zn-screen-scale:%s}'
                 % (bp_name, int(bp_w) + 14, round(float(bp_w) * ref_h / base_w), repr(sc))
             )
+    # ---- 安全区档位（状态栏顶 + 手势条底）----
+    # 这些值与 Android 侧 statusBarsPadding()/navigationBarsPadding() 取到的真实 insets 同量级，
+    # 用来让评审看见「刘海机型上内容被顶掉」这类问题。
+    for safe_name, sv in (safe or {}).items():
+        w(
+            'html[data-safe="%s"]{--zn-safe-top:%dpx;--zn-safe-bottom:%dpx}'
+            % (safe_name, int(sv["top"]), int(sv["bottom"]))
+        )
+    # ---- 系统字体倍率档位（只放大字号，不动间距 —— em 体系做不到，用 calc(px * scale)）----
+    fs_cfg = resp.get("fontScale") or {}
+    for lvl in fs_cfg.get("levels", []):
+        w('html[data-font="fs%d"]{--zn-fs-scale:%s}' % (round(float(lvl) * 100), lvl))
     w("")
     w('html[data-theme="dark"]{')
     for legacy_name, html_name in LEGACY_COLOR_MAP.items():
