@@ -891,7 +891,7 @@ def build_legacy_dock_html(doc: dict) -> str:
     w("  </svg>")
     w('  <div class="zndock__tabs">')
     w('    <a href="#/today">%s今日</a>' % tab_svg(tabs[0]))
-    w('    <a href="#/view/inbox">%s待整理</a>' % tab_svg(tabs[1]))
+    w('    <a href="#/tidy">%s待整理</a>' % tab_svg(tabs[1]))
     w('    <div class="zndock__gap"></div>')
     w('    <a href="#/view">%s全部</a>' % tab_svg(tabs[2]))
     w('    <a href="#/settings">%s我的</a>' % tab_svg(tabs[3]))

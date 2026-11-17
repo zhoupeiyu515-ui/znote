@@ -366,6 +366,9 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 .appbar.sub{background:var(--sc)}
 
 .body{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:24px;scrollbar-width:thin}
+/* 底栏是浮层（.zndock 绝对定位在 .screen 上），挂底栏的屏其滚动内容必须让出底栏高度，
+   否则最后一张卡被压住。定案是静态稿、内容不滚动 → 这条约束只能在这里表达。 */
+.screen:has(> .zndock) .body{padding-bottom:calc(var(--zn-dock-height) + var(--zn-dock-bottom-margin) + var(--zn-s-xl))}
 .body::-webkit-scrollbar{width:4px}
 .body::-webkit-scrollbar-thumb{background:var(--outline-variant);border-radius:2px}
 
@@ -977,7 +980,7 @@ const ZN_DOCK_HTML = `<div class="zndock">
   </svg>
   <div class="zndock__tabs">
     <a href="#/today"><svg viewBox="0 0 24 24"><path d="M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>今日</a>
-    <a href="#/view/inbox"><svg viewBox="0 0 24 24"><path d="M4 5h16v10l-3 4H7l-3-4z"/><path d="M4 15h4l1 2h6l1-2h4"/></svg>待整理</a>
+    <a href="#/tidy"><svg viewBox="0 0 24 24"><path d="M4 5h16v10l-3 4H7l-3-4z"/><path d="M4 15h4l1 2h6l1-2h4"/></svg>待整理</a>
     <div class="zndock__gap"></div>
     <a href="#/view"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>全部</a>
     <a href="#/settings"><svg viewBox="0 0 24 24"><path d="M4.8 20.5c.6-4 3.5-6.4 7.2-6.4s6.6 2.4 7.2 6.4"/></svg>我的</a>
@@ -1009,7 +1012,13 @@ function render(){
   document.querySelectorAll("#device > .scrim, #device > .sheet, #device > .dialog").forEach(e=>e.remove());
   screen.innerHTML = fn(parts);
   /* 悬浮药丸底栏（Z-Note 方案 A）：底栏 4 个 tab 是一级，全屏页不显示 */
-  if(TOP_LEVEL[norm]){ screen.insertAdjacentHTML('beforeend', ZN_DOCK_HTML); }
+  if(TOP_LEVEL[norm]){
+    screen.insertAdjacentHTML('beforeend', ZN_DOCK_HTML);
+    /* 定案要求「四格唯一高亮」：底栏是动态插入的，静态稿里的 class="on" 不会自己出现，
+       必须按当前路由补标记（否则四格全灰，与定案不符） */
+    const tabHref = {today:"#/today",tidy:"#/tidy",view:"#/view",settings:"#/settings"}[norm];
+    screen.querySelectorAll(".zndock__tabs a").forEach(a=>a.classList.toggle("on", a.getAttribute("href")===tabHref));
+  }
   screen.className = "screen enter"+(trans?" "+trans:"");
   if(POST){ const hook=POST; POST=null; setTimeout(hook,40); }
   CUR = hash; CURID = id;
@@ -1375,26 +1384,82 @@ SCREENS.tidy = function(){
 function setTidyFilter(f){ STATE.tidyFilter = f; render(); }
 
 /* ============================================================
-   S04 · 视图页
+   S04 · 全部（定案 ③：刊头 + 搜索 + 时间线 / 按类型 / 筛选 三视图同屏切换）
    ============================================================ */
+/** BLOCKS.ts 只有相对时间串（无绝对时间戳）→ 只能按字符串语义归日。 */
+function tsGroup(ts){
+  const s = ts || "";
+  if(/分钟|小时/.test(s)) return "今天";
+  if(s.indexOf("昨天") >= 0) return "昨天";
+  return "更早";
+}
 SCREENS.view = function(parts){
-  const vid = parts[1]||"week";
-  const sets = {
-    week:{n:"本周到期",f:b=>b.due&&b.due<="2026-11-22"},
-    overdue:{n:"已逾期",f:b=>b.due&&b.due<"2026-11-06"},
-    tags:{n:"标签组合",f:b=>(b.tags||[]).length>0},
-    type:{n:"按类型",f:b=>true}
+  const q = STATE.query;
+  /* 视图由哈希决定：`#/view` 时间线 · `#/view/type` 按类型 · `#/view/filter` 筛选。
+     `#/view/{inbox,week,overdue,tags}` = 筛选视图里的预置视图，兼作历史深链的落点。 */
+  const presets = {
+    /* 模拟数据的时间基准是 2026-11-18：已逾期 = 早于今天，本周到期 = 今天到周日 */
+    inbox:{n:"收集箱", f:b=>b.status==="inbox"},
+    week:{n:"本周到期", f:b=>b.due&&b.due>="2026-11-18"&&b.due<="2026-11-22"},
+    overdue:{n:"已逾期", f:b=>b.due&&b.due<"2026-11-18"},
+    tags:{n:"标签组合", f:b=>(b.tags||[]).length>0}
   };
-  const s = sets[vid]||sets.week;
-  const list = BLOCKS.filter(s.f);
-  return appbar(s.n,{back:true,center:true})+
-    '<div class="body">'+
-      '<div class="chiprow tight">'+
-        chip("收集箱",false,"go('#/view/inbox')")+chip("本周到期",vid==="week","go('#/view/week')")+
-        chip("已逾期",vid==="overdue","go('#/view/overdue')")+chip("标签组合",vid==="tags","go('#/view/tags')")+
+  const seg = parts[1]||"timeline";
+  const inFilter = seg==="filter" || !!presets[seg];
+  const tab = inFilter ? "filter" : (seg==="type" ? "type" : "timeline");
+  const fid = presets[seg] ? seg : "inbox";
+
+  const newest = BLOCKS.filter(b=>tsGroup(b.ts)==="今天")[0] || BLOCKS[0];
+  const mast = '<div class="mast"><div class="head">'+
+      '<div style="flex:1">'+
+        '<div class="k">Z-NOTE / ALL <b>03 / 04</b></div>'+
+        '<h1>全部</h1>'+
+        '<div class="s">'+BLOCKS.length+' 条 · 最近更新 '+(newest?newest.ts:"—")+'</div>'+
       '</div>'+
-      '<div style="font-size:12px;color:var(--on-surface-variant);padding:4px var(--space-lg) 8px">'+list.length+' 条 · 视图只是同一批块的另一种排布，不新增数据源</div>'+
-      (list.length?list.map(b=>blockCard(b)).join(""):emptyState("category","该视图暂无条目","换个视图或先记一条"))+
+    '</div></div>';
+
+  let body = "", count = 0;
+  if(tab==="filter"){
+    const pre = presets[fid]||presets.inbox;
+    const rows = BLOCKS.filter(pre.f).filter(b=>matchQuery(b,q));
+    count = rows.length;
+    body = '<div class="chiprow tight">'+
+        Object.keys(presets).map(k=>chip(presets[k].n, k===fid, "go('#/view/"+k+"')")).join("")+
+      '</div>'+
+      sectionLabel(pre.n, rows.length+" 条")+
+      (rows.length ? rows.map(b=>blockCard(b)).join("")
+                   : emptyState("filter","该视图暂无条目","换个预置视图，或先记一条"));
+  } else {
+    const list = BLOCKS.filter(b=>matchQuery(b,q));
+    count = list.length;
+    if(!list.length){
+      body = q ? emptyState("search","没找到匹配的内容","试试更短的关键词，或换个视图")
+               : emptyState("inbox","还没有条目","从右下角记一条");
+    } else if(tab==="type"){
+      body = TYPES.map(t=>{
+        const rows = list.filter(b=>b.type===t.id);
+        return rows.length ? sectionLabel(t.label, rows.length+" 条")+rows.map(b=>blockCard(b)).join("") : "";
+      }).join("");
+    } else {
+      body = ["今天","昨天","更早"].map(g=>{
+        const rows = list.filter(b=>tsGroup(b.ts)===g);
+        return rows.length ? sectionLabel(g, rows.length+" 条")+rows.map(b=>blockCard(b)).join("") : "";
+      }).join("");
+    }
+  }
+
+  const tabs = '<div class="chiprow">'+
+      chip("时间线", tab==="timeline", "go('#/view')")+
+      chip("按类型", tab==="type", "go('#/view/type')")+
+      chip("筛选 ▾", tab==="filter", "go('#/view/filter')")+
+    '</div>';
+
+  return mast+'<div class="body">'+
+      '<div class="divider"></div>'+
+      '<div class="searchbar"><div class="searchfield">'+svg("search")+
+        '<input placeholder="搜索正文 / 标题 / 标签 / 类型名" value="'+q+'" oninput="onSearch(this.value)"/>'+
+        '<span class="tag">'+count+'</span></div></div>'+
+      tabs+body+
     '</div>';
 };
 
@@ -1646,7 +1711,10 @@ SCREENS.prop = function(parts){
    S12 · 回收站
    ============================================================ */
 SCREENS.trash = function(){
-  const rows = BLOCKS.filter(b=>b.status==="trash").map(b=>{
+  /* 数据源必须与 doDelete / restore / 「我的」屏的计数同源（TRASH）。
+     曾经写成 BLOCKS.filter(status==="trash") → 恒空，而空态判据用 TRASH.length → 不显示空态，
+     结果是一屏「有副标题、没条目」的静默空列表。 */
+  const rows = TRASH.map(b=>{
     const faded = b.left==="已淡出";
     return '<div class="card" style="'+(faded?"opacity:.45":"")+'">'+
       '<div class="hd">'+b.title+'</div>'+
@@ -1671,25 +1739,38 @@ function restore(id){
 }
 
 /* ============================================================
-   S13 · 设置主页
+   S13 · 我的（定案 ④：刊头 + 捕获入口 / 数据 / 系统 三段索引）
    ============================================================ */
 SCREENS.settings = function(){
-  const rows = [
-    ["send","捕获入口","已启用 4 / 6","#/settings/capture"],
-    ["bell","唤醒与提醒","本地唤醒开 · 云端唤醒关","#/settings/wakeup"],
-    ["palette","外观与动效","跟随系统","#/settings/appearance"],
-    ["lock","隐私与明文窗口","A 档关 · B 档关","#/settings/privacy"],
-    ["download","导出","Markdown / JSON","#/settings/export"],
-    ["sync","同步与加密","阶段 C 启用","#/settings/sync"],
-    ["info","关于与更新","v0.2.0 (2)","#/settings/about"]
-  ].map(r=>listRow(r[0],r[1],r[2],"", "go('"+r[3]+"')")).join("");
-  return appbar("设置",{back:true,center:true})+
-    '<div class="body">'+rows+
+  const s = STATE.settings;
+  /* 6 个捕获入口的就绪状态：分享菜单 / 通知磁贴 / 桌面快捷方式已就绪，小部件 / 通知胶囊 / 输入法待开启。
+     逐项明细在 S14（`#/settings/capture`），本屏只做摘要计数。 */
+  const capFlags = [true,true,true,false,false,false];
+  const mast = '<div class="mast"><div class="head">'+
+      '<div style="flex:1">'+
+        '<div class="k">Z-NOTE / ME <b>04 / 04</b></div>'+
+        '<h1>我的</h1>'+
+        '<div class="s">本地优先 · 单人 · 无账号 · 端到端加密</div>'+
+      '</div>'+
+    '</div></div>';
+  const cap = listRow("send","捕获入口","已启用 "+capFlags.filter(Boolean).length+" / "+capFlags.length,"", "go('#/settings/capture')");
+  const data = [
+    listRow("restore","回收站",TRASH.length+" 条待清理","", "go('#/trash')"),
+    listRow("download","导出","Markdown / JSON · 单向","", "go('#/settings/export')"),
+    listRow("folder","存储管理","应用占用 · 可清理缓存","", "go('#/settings/storage')")
+  ].join("");
+  const sys = [
+    listRow("palette","外观与动效","跟随系统"+(s.reduced?" · 减弱动效开":""),"", "go('#/settings/appearance')"),
+    listRow("bell","唤醒与提醒",(s.wakeLocal?"本地唤醒开":"本地唤醒关")+" · "+(s.wakeCloud?"云端唤醒开":"云端唤醒关"),"", "go('#/settings/wakeup')"),
+    listRow("lock","隐私与明文窗口","A 档"+(s.aiA?"开":"关")+" · B 档"+(s.aiB?"开":"关"),"", "go('#/settings/privacy')"),
+    listRow("sync","同步与加密","阶段 C 启用","", "go('#/settings/sync')"),
+    listRow("info","关于与更新","v0.2.0 (2)","", "go('#/settings/about')")
+  ].join("");
+  return mast+'<div class="body">'+
       '<div class="divider"></div>'+
-      sectionLabel("数据")+
-      listRow("restore","回收站",TRASH.length+" 条待清理","", "go('#/trash')")+
-      '<div class="pad" style="margin-top:20px;font-size:12px;color:var(--on-surface-variant);line-height:1.7">'+
-        'Z-Note 不注册账号、不上传明文。<br>全部统计在本地完成，只记计数与元数据，<b>不记正文</b>。</div>'+
+      sectionLabel("01 捕获入口")+cap+
+      sectionLabel("02 数据")+data+
+      sectionLabel("03 系统")+sys+
     '</div>';
 };
 

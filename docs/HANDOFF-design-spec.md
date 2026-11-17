@@ -1,14 +1,14 @@
 # HANDOFF · 设计规范收口 → 设计蓝本升级（未提交）
 
 > **交接时间**：2026-11-17
-> **状态**：代码未提交（工作区），门禁 13/13 绿、clippy 零警告、Kotlin 108 单测全绿
+> **状态**：V2.38 与 V2.39 已提交，门禁 **17/17** 绿（数值 13 + 结构 4）、clippy 零警告、Kotlin 108 单测全绿
 > **接续文档**：本文件（接手先读这份 + `docs/SCREEN-MAP.md`）
 
 ---
 
 ## 0. 三句话摘要
 
-1. **设计规范已从「文档」变成「代码里会红的东西」** —— `design-tokens.json`（唯一数据源）→ 生成器 → Kotlin/HTML/legacy 三端同源 → `tokens.rs` 13 项断言拦漂移。
+1. **设计规范已从「文档」变成「代码里会红的东西」** —— `design-tokens.json`（唯一数据源）→ 生成器 → Kotlin/HTML/legacy 三端同源 → `tokens.rs` **17 项**断言拦漂移（数值层 13 + 结构层 4，后者见 §3 第 14–17 行）。
 2. **`prototype/architecture.html` 是定案源**（导航架构 + 形态 + 视觉规范），**`prototype/legacy/index.html` 是实现蓝本**（26 屏可交互）—— **两者合起来才是完整蓝本，单用任一都不准**。
 3. **蓝本升级已完成 2/4 个底栏一级页**（今日 ✅、待整理 ✅），剩「全部」「我的」两屏；第二轮还有 22 个非底栏屏。
 
@@ -47,7 +47,7 @@
 | 文件 | 改了什么 |
 |---|---|
 | `docs/design-tokens.json` | 修浅色 FAB 死值；加 `stateTokens`（交互状态）、`responsive`（4 断点 + 缩放规则）、`dockMetrics`；字阶 5→8 级；17 个 `Brand.*A{nn}` alpha token；`Brand.AmberInk` |
-| `core-cli/tests/tokens.rs` | **+1390 行**，门禁 4 项 → **13 项** |
+| `core-cli/tests/tokens.rs` | **+1390 行**，门禁 4 项 → **13 项**（V2.38）；2026-11-18 补结构断言 4 项 → **17 项** |
 | `prototype/architecture.html` | 全部数值 token 化；字阶 8 级；五态交互矩阵；屏宽切换器；dock path 按 token 生成（等比） |
 | `prototype/legacy/index.html` | 33 个 M3 语义变量 → 品牌 token（**保留 M3 命名**）；装上悬浮药丸底栏；**今日屏 / 待整理屏按定案重做**；修好回收站屏（死代码） |
 | `android/.../theme/Type.kt` | 字阶 8 级（与 JSON 同步） |
@@ -57,7 +57,7 @@
 
 ---
 
-## 3. 门禁（13 项，改完必跑）
+## 3. 门禁（17 项，改完必跑）
 
 ```bash
 # ⚠️ 见 §6「cargo 绕法」——直接 cargo test 会被 Nuphus 守卫拦
@@ -80,6 +80,10 @@ cargo build -p core-cli --test tokens
 | 11 | `字阶_html_不得有裸字号` | 产品界面不得有裸 `font-size:Npx`；字阶变量齐备 |
 | 12 | `裸色_产品界面必须走变量` | 产品界面不得有裸 hex/rgba |
 | 13 | `legacy_语义变量_已映射到品牌token` | legacy `--primary` 必须是品牌青；M3 紫只许在评审台外壳；dock 几何走 token；图标来自 architecture；CSS 不得混进 JS 字符串 |
+| 14 | `legacy_底栏四格路由_直指一级屏` | 底栏四格必须落到 `#/today` / `#/tidy` / `#/view` / `#/settings`，**不许指回 `#/view/inbox` 旧深链** |
+| 15 | `legacy_底栏四格_按路由唯一高亮` | `render()` 内必须有按路由补 `on` 的逻辑（**断言限定在 render 函数体内**，全文 contains 会被另外 4 处 `classList.toggle` 假绿） |
+| 16 | `legacy_浮层底栏_滚动内容让出底部` | 必须有 `.screen:has(> .zndock) .body{padding-bottom:…--zn-dock-height…}`，否则列表最后一项被浮层压住 |
+| 17 | `legacy_回收站_行与空态同源` | 回收站行数据必须读 `TRASH`（与删除/恢复/「我的」屏计数同源），不许读 `BLOCKS.status==="trash"`（恒空） |
 
 **其它验证**：
 ```bash
@@ -246,7 +250,7 @@ $env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'
 ```bash
 cd E:\claude\Z-Note
 python tools/gen_html_css.py          # 确认生成器幂等（输出应无变化）
-cargo build -p core-cli --test tokens # 然后跑 deps\tokens-*.exe（应 13/13 绿）
+cargo build -p core-cli --test tokens # 然后跑 deps\tokens-*.exe（应 17/17 绿）
 ```
 
 浏览器打开两个文件确认现状：

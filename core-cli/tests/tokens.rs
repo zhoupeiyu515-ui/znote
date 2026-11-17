@@ -1834,3 +1834,145 @@ fn legacy_语义变量_已映射到品牌token() {
         "legacy 的 JS 模板字符串里混进了 CSS 块 —— 会导致语法错误、整个脚本不执行"
     );
 }
+
+
+// ============================================================
+//  14–17. legacy 结构契约（管「导航与屏结构」，不是数值）
+// ============================================================
+//
+// 2026-11-18 用**手工核对 + 浏览器实测**抓到的四处漂移：
+//   ① 生成器把底栏「待整理」指向 `#/view/inbox`（旧视图深链），
+//      而待整理早已是独立屏 `#/tidy`（TOP_LEVEL 也含 tidy）
+//   ② `.zndock__tabs a.on` 有样式，但全文没有任何 JS 加 `on` →
+//      四格从来不高亮（今日 / 待整理 这两屏也一样，标了「✅ 已对齐」却没验过）
+//   ③ 底栏是 `position:absolute` 浮层，`.body` 只留 24px →
+//      滚动内容的最后一张卡被压住（定案是静态稿、内容不滚动，所以原型里没暴露）
+//   ④ 回收站屏从 `BLOCKS` 取行（`BLOCKS` 里永远没有 `status==="trash"` → 恒空），
+//      而空态判据用 `TRASH.length`（=3）→ 连空态都不显示 →
+//      结果是「有副标题、没条目」的静默空列表，且与「我的」屏的「3 条待清理」自相矛盾
+//
+// 共同点：**token 层 13 项全绿，结构照样漂移**。
+// 数值断言管不到「这块内容到底有没有渲染出来」——所以补这一组。
+
+fn read_legacy_html() -> String {
+    let path = repo_root().join("prototype/legacy/index.html");
+    fs::read_to_string(&path).unwrap_or_else(|e| panic!("读不到 {}: {e}", path.display()))
+}
+
+/// 取 `/* @generated:NAME */ … /* @end @generated:NAME */` 之间的内容。
+fn generated_block<'a>(html: &'a str, name: &str) -> &'a str {
+    let begin = format!("/* @generated:{name} */");
+    let end = format!("/* @end @generated:{name} */");
+    let s = html
+        .find(begin.as_str())
+        .unwrap_or_else(|| panic!("找不到生成区间开始标记 `{begin}`"))
+        + begin.len();
+    let e = html[s..]
+        .find(end.as_str())
+        .unwrap_or_else(|| panic!("找不到生成区间结束标记 `{end}`"))
+        + s;
+    &html[s..e]
+}
+
+#[test]
+fn legacy_底栏四格路由_直指一级屏() {
+    let html = read_legacy_html();
+    let dock = generated_block(&html, "legacy-dock-html");
+
+    // D38 定案：四格 = 今日 / 待整理 / 全部 / 我的，每格必须落到一个**已存在的屏**
+    for (href, name) in [
+        ("#/today", "今日"),
+        ("#/tidy", "待整理"),
+        ("#/view", "全部"),
+        ("#/settings", "我的"),
+    ] {
+        let needle = format!("href=\"{href}\"");
+        assert!(
+            dock.contains(needle.as_str()),
+            "底栏「{name}」必须指向 `{href}` —— 生成器的 tab 链接与屏清单脱节了"
+        );
+    }
+
+    // 待整理是独立屏（SCREENS.tidy），不许指回旧视图深链
+    assert!(
+        !dock.contains("#/view/inbox"),
+        "底栏「待整理」指向 `#/view/inbox`（旧视图深链）—— 它是独立屏 `#/tidy`；\
+         改 `tools/gen_html_css.py` 的 dock 模板后重跑生成器"
+    );
+}
+
+#[test]
+fn legacy_底栏四格_按路由唯一高亮() {
+    let html = read_legacy_html();
+
+    // 定案静态稿里每屏的 tab 写着 class="on"；legacy 的底栏是 render() 动态插入的，
+    // 静态稿的 on 不会自己出现 —— 必须有 JS 按当前路由补标记，否则四格全灰。
+    //
+    // ⚠️ 断言必须**限定在 render() 函数体内**：
+    //    全文还有 4 处 `classList.toggle("on"` （侧边索引 / 减弱动效开关 / 主题开关…），
+    //    用全文 contains 会假绿 —— 首版本就是这么漏的，注入漂移才暴露。
+    let at = html.find("function render(){").expect("render() 不见了");
+    let end = html[at..]
+        .find("function screenTitle(")
+        .map(|p| p + at)
+        .expect("render() 的结束位置找不到");
+    let render_body = &html[at..end];
+
+    assert!(
+        render_body.contains("querySelectorAll(\".zndock__tabs a\")"),
+        "render() 里没有给底栏 tab 补高亮的逻辑 —— 四格会全灰"
+    );
+    assert!(
+        render_body.contains("classList.toggle(\"on\""),
+        "底栏高亮必须用 classList.toggle(\"on\", ...) 按路由切换（不是写死某一个 tab）"
+    );
+    for href in ["#/today", "#/tidy", "#/view", "#/settings"] {
+        let needle = format!("\"{href}\"");
+        assert!(
+            render_body.contains(needle.as_str()),
+            "高亮路由表缺 `{href}` —— 该格永远不会高亮"
+        );
+    }
+}
+
+#[test]
+fn legacy_浮层底栏_滚动内容让出底部() {
+    let html = read_legacy_html();
+
+    // `.zndock` 是 position:absolute 浮层（挂在 .screen 上）。
+    // 若 .body 不给底部留白，列表最后一项会被压住 ——
+    // 定案是静态稿、内容不滚动，这条约束只能由 CSS 表达，也只能由断言守住。
+    assert!(
+        html.contains(":has(> .zndock)"),
+        "缺少「挂底栏的屏给 .body 让出底部」的规则 —— 列表最后一项会被底栏压住"
+    );
+    let derived = html
+        .lines()
+        .any(|l| l.contains(":has(> .zndock)") && l.contains("padding-bottom") && l.contains("--zn-dock-height"));
+    assert!(
+        derived,
+        "底部留白必须由 `--zn-dock-height` 推导（不许写死像素，否则改 token 后遮挡又回来）"
+    );
+}
+
+#[test]
+fn legacy_回收站_行与空态同源() {
+    let html = read_legacy_html();
+
+    let at = html.find("SCREENS.trash = function").expect("回收站屏不见了");
+    let body_end = html[at..].find("\n};").map(|p| p + at).expect("回收站函数体结束位置找不到");
+    let body = &html[at..body_end];
+
+    // 行数据源必须是 TRASH：doDelete() 往 TRASH 写、restore() 从 TRASH 取、
+    // 「我的」屏的「N 条待清理」读 TRASH.length。
+    // 曾经写成 BLOCKS.filter(status==="trash") → BLOCKS 里永远没有该状态 → 恒空；
+    // 而空态判据仍用 TRASH.length → 连「回收站是空的」都不显示。
+    assert!(
+        !body.contains("b.status===\"trash\""),
+        "回收站的行数据来自 BLOCKS（永远为空）—— 必须与 doDelete / restore / 计数同源，读 TRASH"
+    );
+    assert!(
+        body.contains("TRASH.map"),
+        "回收站的行数据必须来自 TRASH（与删除 / 恢复 / 计数同一份数据）"
+    );
+}
