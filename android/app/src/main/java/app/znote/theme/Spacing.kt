@@ -57,11 +57,11 @@ object Radius {
  *
  * 数值来自参考图（`prototype/architecture.html` 的下凹槽方案 A），**几何必须整体照搬**：
  *
- * - 药丸高 68dp、圆角 34dp（= 一半高，完全胶囊）
+ * - 药丸高 68dp、圆角 24dp（**小于高度一半 34dp** → 切角胶囊，非完全胶囊）
  * - 中央圆形按钮直径 70dp，**上探 26dp**（球底沉进药丸 44dp）
  * - 顶边被按钮压出马鞍凹口：半宽 42dp、深 32dp，
  *   两端用**贝塞尔 S 曲线**接入直边（切线水平 → **不能出现尖角**）
- * - 药丸左右各留 35dp、离底 16dp
+ * - 药丸左右各留 16dp、离底 8dp
  *
  * **凹口轮廓必须用 path 一次画完整形状**（药丸 + 凹口），
  * 描边会顺着凹口弧线走；**不要用 mask 挖洞** —— mask 切边是硬边 + 锯齿，
@@ -94,4 +94,22 @@ object Dock {
 
     /** 8dp —— 药丸离屏幕底部的距离（原 16dp，真机上显得离底边过远）。 */
     val bottomMargin = 8.dp
+
+    /** 18dp —— tab 区域（4 格 + 中间缺口）的左右内边距。 */
+    val tabPadding = 18.dp
+
+    /** 28dp —— 底栏 tab 图标尺寸（**不随屏宽缩放**，低于 24dp 认不清）。 */
+    val tabIconSize = 28.dp
+
+    /** 11dp —— 底栏 tab 文字字号（比 `ZNoteType.Label` 的 12sp 小，让图标成为主体）。 */
+    val tabLabelSize = 11.dp
+
+    /** 3dp —— tab 下方选中圆点直径。 */
+    val tabDotSize = 3.dp
+
+    /** 26dp —— 中央捕获键图标尺寸（**不随屏宽缩放**）。 */
+    val fabIconSize = 26.dp
+
+    /** 24dp —— 药丸圆角（**切角胶囊**：小于高度一半 40dp，不是完全胶囊）。 */
+    val pillRadius = 24.dp
 }

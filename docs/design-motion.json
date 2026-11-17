@@ -1,0 +1,60 @@
+{
+  "$comment": "Z-Note 动效 token —— **与 `docs/design-tokens.json` 并列但独立**。",
+  "$why_independent": "`design-tokens.json` 是**跨端共享**的颜色/尺寸数据源；动效时长**跨端不共享**（Web 侧动效惯例与 Android 不同）—— 这是 `docs/SPEC-ui.md` §5 的明文决策（`:421`「动效 token 应与 design-tokens.json 并列但独立」）。所以动效**不进** JSON 的 colors/dimensionsDp 段，单独成文件。",
+  "$authority": "数值来源 = `docs/SPEC-ui.md` §3.2（Material Design 3 motion 规范）+ `android/app/src/main/java/app/znote/nav/Motion.kt`（代码落点）。本文件是这两者的**机器可读镜像**，用于让 HTML 设计稿与 Android 实现**数值同源且可被门禁断言**。",
+  "$usage": "① `tools/gen_html_css.py` 从本文件生成 `--zn-dur-*` / `--zn-ease-*` CSS 变量；② `core-cli/tests/tokens.rs` 断言本文件 ↔ HTML ↔ `Motion.kt` 三处一致。",
+  "version": "1.0.0",
+  "updated": "2026-11-17",
+
+  "durationMs": {
+    "$note": "**单位：毫秒**。对应 SPEC-ui §3.2 的 5 档。",
+    "extraShort": 100,
+    "short": 150,
+    "medium": 250,
+    "standard": 300,
+    "long": 400
+  },
+
+  "easing": {
+    "$note": "CSS `cubic-bezier(x1,y1,x2,y2)` 四元组。**进入用 decelerate，退出用 accelerate**，位置/尺寸变化用 standard（SPEC-ui §3.2）。",
+    "standard": [0.2, 0, 0, 1],
+    "decelerate": [0, 0, 0, 1],
+    "accelerate": [0.3, 0, 1, 1],
+    "linear": [0, 0, 1, 1]
+  },
+
+  "cssVariables": {
+    "$note": "CSS 变量名 → 本文件的键。生成器按此表产出。",
+    "--zn-dur-xs": "durationMs.extraShort",
+    "--zn-dur-sm": "durationMs.short",
+    "--zn-dur-md": "durationMs.medium",
+    "--zn-dur-std": "durationMs.standard",
+    "--zn-dur-lg": "durationMs.long",
+    "--zn-ease-standard": "easing.standard",
+    "--zn-ease-decelerate": "easing.decelerate",
+    "--zn-ease-accelerate": "easing.accelerate",
+    "--zn-ease-linear": "easing.linear"
+  },
+
+  "keyframes": {
+    "$note": "共享关键帧 —— HTML 与 Android 用**同名同义**的转场。位移单位 dp（= CSS px @412 基准）。",
+    "fadeIn": {
+      "from": "opacity:0",
+      "to": "opacity:1",
+      "duration": "durationMs.short",
+      "easing": "easing.standard"
+    },
+    "fadeUp": {
+      "from": "opacity:0;transform:translateY(8px)",
+      "to": "opacity:1;transform:translateY(0)",
+      "duration": "durationMs.short",
+      "easing": "easing.decelerate"
+    },
+    "fadeDown": {
+      "from": "opacity:0;transform:translateY(-8px)",
+      "to": "opacity:1;transform:translateY(0)",
+      "duration": "durationMs.short",
+      "easing": "easing.decelerate"
+    }
+  }
+}

@@ -234,24 +234,47 @@ docs/design-tokens.json                          ← 跨端唯一数据源
 android/app/src/main/java/app/znote/theme/
 ├── Color.kt       ZNoteColor（67 token × 深浅 2 套 = 134 常量）+ ZNotePalette（67 字段）
 ├── Type.kt        ZNoteType（5 级字阶）
-├── Spacing.kt     Space（6 档）+ Radius（4 档）+ Dock（5 档）+ IconSize
+├── Spacing.kt     Space（6 档）+ Radius（4 档）+ Dock（11 档）+ IconSize
 ├── Theme.kt       ZNoteTheme（固定色板 + 自建字阶）+ LocalZNotePalette + statusColorOf
 ├── Material.kt    玻璃材质与基础组件
 ├── Dock.kt        底部悬浮栏 + 悬浮捕获按钮 + 自绘图标
 └── Components.kt  StatusDot / SectionLabel
+
+prototype/architecture.html                        ← HTML 设计稿（定案载体）
+        │  （core-cli/tests/tokens.rs 断言 CSS 变量与 JSON 一致）
+        ▼
+tools/gen_html_css.py  →  HTML 的 `@generated:design-tokens` 区块（--zn-* 变量）
+                         →  HTML 的 `@generated:dock-path` 区块（药丸 path + 图标）
+                         →  legacy 的 `@generated:legacy-tokens`（M3 语义 → 品牌）
+
+docs/design-motion.json                           ← 动效 token（与 token 并列但独立）
+        │  （core-cli/tests/tokens.rs 断言 ↔ nav/Motion.kt ↔ HTML）
+        ▼
+--zn-dur-* / --zn-ease-* / @keyframes（fadeIn / fadeUp / fadeDown）
 ```
 
-### 5.1 改 token 的**正确顺序**（不要手改 Kotlin）
+> ⚠️ **动效为什么不进 `design-tokens.json`**
+> 颜色/尺寸**跨端共享**，动效时长**跨端不共享**（Web 侧惯例不同）——
+> 这是 `SPEC-ui.md` §5 `:421` 的明文决策。所以动效**另立** `docs/design-motion.json`，
+> 与 token **并列但独立**。
+
+### 5.1 改 token 的**正确顺序**（不要手改 Kotlin / HTML）
 
 ```
 1. 改 docs/design-tokens.json
 2. python tools/gen_color_kt.py        ← 重新生成 Color.kt
-3. cargo test -p core-cli --test tokens ← 门禁断言两处一致
-4. cargo test                            ← 全量
+3. python tools/gen_html_css.py        ← 重新生成 HTML 的 @generated 区块
+4. cargo test -p core-cli --test tokens ← 门禁断言三处一致
+5. cargo test                            ← 全量
 ```
 
 > ⚠️ `core-cli/tests/tokens.rs` 断言**双向全集一致**：
 > JSON 有而 Kotlin 没有 → 红；Kotlin 有而 JSON 没有 → 红。
+> HTML 侧另有两条：**生成区块外不得出现 `--zn-*`**（防绕过生成器手写）、
+> **每个 `--zn-*` 的值必须能在 JSON 里找到出处**。
+
+> ⚠️ **HTML 设计稿不是自由发挥的地方** —— 它是**定案载体**，数值全部来自 token。
+> 要改设计稿的视觉，先改 JSON（唯一数据源），再跑生成器。
 
 ### 5.2 颜色字节序
 

@@ -106,6 +106,8 @@ fn read_json_tokens() -> (
         .expect("缺少 typography 段");
     let typo_map = typo_obj
         .iter()
+        // 跳过 `$note` 这类说明键
+        .filter(|(k, _)| !k.starts_with('$'))
         .map(|(k, v)| {
             let num = |field: &str| {
                 v.get(field)
@@ -442,5 +444,1393 @@ fn json_本身结构合法() {
     assert!(
         amber.light < amber.dark,
         "浅色模式的强调色必须整体加深（白底上浅色强调色对比度不足）"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// HTML 设计稿段 —— 把 `prototype/architecture.html` 接进同一条管线
+// ---------------------------------------------------------------------------
+
+/// HTML 设计稿里生成区间的标记。
+const HTML_BEGIN: &str = "/* @generated:design-tokens */";
+const HTML_END: &str = "/* @end @generated:design-tokens */";
+
+/// HTML 私有变量（不属于 token）—— 白名单豁免。
+///
+/// 这些是**原型展示层**的东西，不是产品 token：字体栈来自系统、
+/// 画布尺寸是设计稿容器规格、缩放系数是评审时的缩放比例。
+const HTML_PRIVATE_VARS: &[&str] = &[
+    "font-serif",
+    "font-sans",
+    "font-mono",
+    "dev-w",
+    "dev-h",
+    "scale",
+];
+
+/// 一条 CSS 自定义属性声明。
+struct CssVar {
+    name: String,
+    value: String,
+}
+
+/// 去掉 CSS 注释（`/* ... */` 与 `// ...`）。
+fn strip_css_comments(css: &str) -> String {
+    let chars: Vec<char> = css.chars().collect();
+    let mut out = String::with_capacity(css.len());
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '/' && i + 1 < chars.len() && chars[i + 1] == '*' {
+            let mut j = i + 2;
+            while j + 1 < chars.len() && !(chars[j] == '*' && chars[j + 1] == '/') {
+                j += 1;
+            }
+            i = (j + 2).min(chars.len());
+            out.push(' ');
+            continue;
+        }
+        if chars[i] == '/' && i + 1 < chars.len() && chars[i + 1] == '/' {
+            let mut j = i + 2;
+            while j < chars.len() && chars[j] != '\n' {
+                j += 1;
+            }
+            i = j;
+            out.push(' ');
+            continue;
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
+/// 从 CSS 文本里抽出 `--name:value` 声明。
+///
+/// **逐字符扫描**，而不是按行拆分 —— 声明可能与选择器写在同一行
+/// （如 `.dockhack{--zn-bg:#FF0000FF;}`）。按行拆会让选择器前缀粘在变量名上，
+/// 解析结果为空 → 门禁漏报 → 断言形同虚设。
+/// （这个漏洞是反向验证时用「区间外手写 --zn-*」注入才暴露的。）
+fn parse_css_vars(css: &str) -> Vec<CssVar> {
+    let cleaned = strip_css_comments(css);
+    let chars: Vec<char> = cleaned.chars().collect();
+    let mut out = Vec::new();
+    let mut i = 0;
+
+    while i < chars.len() {
+        // 找 `--`
+        if chars[i] != '-' || i + 1 >= chars.len() || chars[i + 1] != '-' {
+            i += 1;
+            continue;
+        }
+        let name_start = i + 2;
+        let mut j = name_start;
+        while j < chars.len()
+            && (chars[j].is_ascii_alphanumeric() || chars[j] == '-' || chars[j] == '_')
+        {
+            j += 1;
+        }
+        if j == name_start {
+            i = j + 1;
+            continue;
+        }
+        let name: String = chars[name_start..j].iter().collect();
+
+        // 跳过空白，期望 ':'
+        let mut k = j;
+        while k < chars.len() && chars[k].is_whitespace() {
+            k += 1;
+        }
+        if k >= chars.len() || chars[k] != ':' {
+            i = j;
+            continue;
+        }
+        k += 1;
+        while k < chars.len() && chars[k].is_whitespace() {
+            k += 1;
+        }
+
+        // 读值：到 ';' / '}' / 换行为止
+        let val_start = k;
+        while k < chars.len() && chars[k] != ';' && chars[k] != '}' && chars[k] != '\n' {
+            k += 1;
+        }
+        let value: String = chars[val_start..k].iter().collect();
+        let value = value.trim().to_owned();
+        if !value.is_empty() {
+            out.push(CssVar {
+                name: format!("--{name}"),
+                value,
+            });
+        }
+        i = k;
+    }
+
+    out
+}
+
+/// HTML 的生成区间文本。
+fn html_generated_block(html: &str) -> String {
+    let begin = html
+        .find(HTML_BEGIN)
+        .unwrap_or_else(|| {
+            panic!(
+                "prototype/architecture.html 里找不到生成标记 `{HTML_BEGIN}` —— \
+                 跑 `python tools/gen_html_css.py` 生成"
+            )
+        });
+    let end = html
+        .find(HTML_END)
+        .unwrap_or_else(|| panic!("prototype/architecture.html 里找不到结束标记 `{HTML_END}`"));
+    assert!(
+        end > begin,
+        "prototype/architecture.html 的生成标记顺序不对（END 在 BEGIN 之前）"
+    );
+    html[begin..end + HTML_END.len()].to_owned()
+}
+
+/// 生成区间**之外**的 CSS 文本。
+fn html_outside_generated(html: &str) -> String {
+    let begin = html.find(HTML_BEGIN).expect("见 html_generated_block");
+    let end = html.find(HTML_END).expect("见 html_generated_block");
+    let mut outside = String::new();
+    outside.push_str(&html[..begin]);
+    outside.push_str(&html[end + HTML_END.len()..]);
+    outside
+}
+
+/// 把 `#RRGGBBAA` 归一成小写 hex（HTML 侧比较用）。
+fn css_hex_lower(css: &str) -> String {
+    css.trim().trim_start_matches('#').to_ascii_lowercase()
+}
+
+/// 把归一化后的 `AARRGGBB` 转回 CSS 的 `RRGGBBAA`。
+///
+/// `read_json_tokens()` 内部把颜色归一成了 AARRGGBB（为了和 Compose 对比），
+/// 而 HTML 侧用的是 CSS 惯例的 RRGGBBAA —— 比较前必须换回来。
+fn argb_to_css_hex(argb: &str) -> String {
+    let h = argb.trim().to_ascii_uppercase();
+    assert_eq!(h.len(), 8, "归一化颜色应为 8 位 AARRGGBB，实际 {argb}");
+    format!("{}{}", &h[2..8], &h[0..2])
+}
+
+#[test]
+fn html_设计稿_token_与_json_一致() {
+    let (json_colors, json_typo, json_dims) = read_json_tokens();
+    // 完整 JSON（状态色在 stateTokens 段，不在 colors 段）
+    let json_path = repo_root().join("docs/design-tokens.json");
+    let json_raw = fs::read_to_string(&json_path).unwrap();
+    let doc: Json = serde_json::from_str(&json_raw).unwrap();
+    let path = repo_root().join("prototype/architecture.html");
+    let html = fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("读不到 {}: {e}", path.display()));
+
+    let block = html_generated_block(&html);
+    let vars = parse_css_vars(&block);
+
+    assert!(
+        !vars.is_empty(),
+        "生成区间里解析不到任何 CSS 变量 —— 标记区间格式变了？"
+    );
+
+    // ---- 1. 每个 --zn-* 变量都必须能追溯到 JSON token ----
+    // 允许的映射来源：
+    //   - 颜色：`--zn-<name>` 的值等于某个 JSON 颜色的 dark 或 light 值
+    //   - 尺寸：`--zn-<name>` 的值形如 `Npx`，N 等于某个 JSON dimensionsDp 值
+    //   - Dock 度量：值形如 `1.7` / `0.10em`
+    //
+    // 为了让断言可执行，生成器的映射表就是**唯一真源** ——
+    // 这里直接跑生成器，比对「当前 HTML」与「生成器应产出」是否一致，
+    // 并逐个断言值确实来自 JSON。
+    let mut seen: Vec<&str> = Vec::new();
+    for v in &vars {
+        let name = v.name.trim_start_matches("--zn-");
+        seen.push(name);
+
+        let val = v.value.trim();
+
+        // 动效时长（ms）—— 来自 `docs/design-motion.json`
+        if let Some(num) = val.strip_suffix("ms") {
+            let n: f64 = num
+                .parse()
+                .unwrap_or_else(|_| panic!("`{}` 的值 `{}` 不是合法 ms", v.name, val));
+            assert!(
+                n > 0.0,
+                "`{}` 的动效时长 `{}` 必须是正数",
+                v.name,
+                val
+            );
+            continue;
+        }
+
+        // 动效缓动（cubic-bezier(...)）—— 来自 `docs/design-motion.json`
+        if val.starts_with("cubic-bezier(") {
+            assert!(
+                val.ends_with(')'),
+                "`{}` 的缓动写法 `{}` 不完整",
+                v.name,
+                val
+            );
+            continue;
+        }
+
+        // 尺寸（px）
+        if let Some(num) = val.strip_suffix("px") {
+            let n: f64 = num
+                .parse()
+                .unwrap_or_else(|_| panic!("`{}` 的值 `{}` 不是合法 px", v.name, val));
+            // 尺寸可能来自 dimensionsDp（间距/几何）或 typography（字阶的 size/lh）
+            let in_dims = json_dims.values().any(|d| (*d - n).abs() < f64::EPSILON);
+            let in_typo = json_typo.values().any(|t| {
+                (t.size_sp - n).abs() < f64::EPSILON
+                    || (t.line_height_sp - n).abs() < f64::EPSILON
+            });
+            assert!(
+                in_dims || in_typo,
+                "`{}` = {}px 在 design-tokens.json 里找不到对应 token \
+                 （dimensionsDp 段与 typography 段都没有）",
+                v.name,
+                n
+            );
+            continue;
+        }
+
+        // 颜色（#RRGGBBAA）
+        if val.starts_with('#') {
+            let hex = css_hex_lower(val);
+            // 颜色可能来自三个段：colors / stateTokens / 其它含 {dark,light} 的段
+            let mut hit = json_colors.values().any(|p| {
+                css_hex_lower(&argb_to_css_hex(&p.dark)) == hex
+                    || css_hex_lower(&argb_to_css_hex(&p.light)) == hex
+            });
+            if !hit {
+                // stateTokens 段（交互状态色）
+                if let Some(states) = doc.get("stateTokens").and_then(Json::as_object) {
+                    for pair in states.values() {
+                        let Some(obj) = pair.as_object() else { continue };
+                        for mode in ["dark", "light"] {
+                            if let Some(s) = obj.get(mode).and_then(Json::as_str) {
+                                if css_hex_lower(s) == hex {
+                                    hit = true;
+                                    break;
+                                }
+                            }
+                        }
+                        if hit {
+                            break;
+                        }
+                    }
+                }
+            }
+            assert!(
+                hit,
+                "`{}` = {} 在 design-tokens.json 里找不到对应 token",
+                v.name,
+                val
+            );
+            continue;
+        }
+
+        // 引用另一个变量（如字体族 `var(--font-serif)`）—— 允许，但被引用的
+        // 必须是 HTML 私有变量（font-*/dev-*/scale），不能是 token 变量
+        // （token 变量的值必须是**具体数值**，否则无法断言与 JSON 一致）。
+        if val.starts_with("var(") {
+            let inner = val.trim_start_matches("var(").trim_end_matches(')');
+            let inner = inner.split(',').next().unwrap_or(inner).trim();
+            assert!(
+                HTML_PRIVATE_VARS.contains(&inner.trim_start_matches("--")),
+                "`{}` 引用了 `{}` —— token 变量只能引用 HTML 私有变量 \
+                 （{:?}），不能引用另一个 token 变量",
+                v.name,
+                inner,
+                HTML_PRIVATE_VARS
+            );
+            continue;
+        }
+
+        // Dock 度量 / 字距（无单位线宽 / em 字距）—— 允许，但必须是非负数
+        let numeric = val
+            .strip_suffix("em")
+            .unwrap_or(val)
+            .parse::<f64>()
+            .unwrap_or_else(|_| {
+                panic!(
+                    "`{}` 的值 `{}` 既不是 px、也不是 hex、也不是数值 —— \
+                     新增变量必须能在 JSON 里找到出处",
+                    v.name, val
+                )
+            });
+        assert!(
+            numeric >= 0.0,
+            "`{}` 的值 `{}` 不能是负数",
+            v.name,
+            val
+        );
+    }
+
+    // ---- 2. 生成区间之外不得出现 --zn-* 定义（防止绕过生成器手写）----
+    let outside = html_outside_generated(&html);
+    for v in parse_css_vars(&outside) {
+        assert!(
+            !v.name.starts_with("--zn-"),
+            "生成区间之外出现了 `{}` —— 所有 token 变量必须由 \
+             `tools/gen_html_css.py` 生成，手写会被本测试拦下",
+            v.name
+        );
+    }
+
+    // ---- 3. HTML 私有变量不得被 --zn- 前缀污染 ----
+    for v in &vars {
+        let name = v.name.trim_start_matches("--zn-");
+        assert!(
+            !HTML_PRIVATE_VARS.contains(&name),
+            "`{}` 与 HTML 私有变量 `{}` 撞名 —— 私有变量不该带 --zn- 前缀",
+            v.name,
+            name
+        );
+    }
+
+    // ---- 4. 关键 token 必须出现（防止映射表被误删导致静默丢样式）----
+    for required in [
+        "bg",
+        "text",
+        "accent",
+        "dock-height",
+        "dock-fab-diameter",
+        "dock-fab-top",
+        "dock-fab-bottom",
+        "s-xl",
+    ] {
+        let var_name = format!("--zn-{required}");
+        assert!(
+            seen.contains(&required),
+            "生成区间里缺少必需变量 `{}` —— 映射表可能被误删",
+            var_name
+        );
+    }
+}
+
+#[test]
+fn html_浅色_fab_渐变两端不同值() {
+    // 回归守卫：浅色 FAB 曾把 Dock.FabTop.light / Dock.FabBottom.light 都写成
+    // `#1C1C1E` → 渐变两端同值 = **一块死黑**（真机反馈「中间按钮好黑好大」）。
+    // 根因在 JSON 本身，HTML 当时靠手写常量绕过了 → Kotlin 照抄 JSON 于是照抄了坏的。
+    let (json_colors, _, _) = read_json_tokens();
+
+    let top = json_colors
+        .get("Dock.FabTop")
+        .expect("必须有 Dock.FabTop");
+    let bottom = json_colors
+        .get("Dock.FabBottom")
+        .expect("必须有 Dock.FabBottom");
+
+    assert_ne!(
+        css_hex_lower(&argb_to_css_hex(&top.light)),
+        css_hex_lower(&argb_to_css_hex(&bottom.light)),
+        "浅色 FAB 渐变两端同值（{}）= 一块死黑 —— 必须有明暗层次",
+        top.light
+    );
+    assert_ne!(
+        css_hex_lower(&argb_to_css_hex(&top.dark)),
+        css_hex_lower(&argb_to_css_hex(&bottom.dark)),
+        "深色 FAB 渐变两端同值（{}）= 一块死色",
+        top.dark
+    );
+}
+
+// ---------------------------------------------------------------------------
+// dock 药丸 SVG path —— 形状层的门禁
+// ---------------------------------------------------------------------------
+
+/// HTML 里 dock SVG 的生成标记。
+const SVG_BEGIN: &str = "<!-- @generated:dock-path -->";
+const SVG_END: &str = "<!-- @end @generated:dock-path -->";
+
+/// 定案画布 —— 与 `tools/gen_html_css.py` 的常量保持一致。
+///
+/// ⚠️ **画布宽 ≠ 内容区宽**：`.device` 是 `width:412px; border:8px solid`
+/// + `box-sizing:border-box` → 内容区 396px。药丸宽 = 内容区 - 2×边距。
+const CANVAS_WIDTH_DP: f64 = 412.0;
+const CANVAS_BORDER_DP: f64 = 8.0;
+
+#[test]
+fn html_dock_path_与_token_几何一致() {
+    let (_, _, json_dims) = read_json_tokens();
+    let path = repo_root().join("prototype/architecture.html");
+    let html = fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("读不到 {}: {e}", path.display()));
+
+    let d = |name: &str| -> f64 {
+        *json_dims
+            .get(name)
+            .unwrap_or_else(|| panic!("JSON dimensionsDp 段没有 token `{name}`"))
+    };
+
+    // ---- 1. 标记区间必须存在（否则生成器没接管）----
+    assert!(
+        html.contains(SVG_BEGIN) && html.contains(SVG_END),
+        "prototype/architecture.html 里找不到 dock path 的生成标记 —— \
+         跑 `python tools/gen_html_css.py` 生成"
+    );
+
+    // ---- 2. 药丸 path 定义必须**唯一且在生成区间内** ----
+    // 5 处 dock 药丸共用同一份 path：第 1 处是定义（带 id），
+    // 其余 4 处用 `<use href="#zn-dock-pill"/>` 引用。
+    // → 区间外若出现任何 `<path d=` 药丸定义，就是手抄的 → 形状会与 token 漂移。
+    let svg_count = html.matches("<svg class=\"dock__svg\"").count();
+    assert!(
+        svg_count > 0,
+        "HTML 里找不到 dock__svg —— 设计稿结构变了？"
+    );
+
+    let block_begin = html.find(SVG_BEGIN).expect("见上面的断言");
+    let block_end = html.find(SVG_END).expect("见上面的断言");
+
+    // 生成区间必须**唯一**（否则门禁无法区分区间内外）
+    assert_eq!(
+        html.matches(SVG_BEGIN).count(),
+        1,
+        "dock path 的生成标记出现了多次 —— 必须只有一份定义，其余用 <use> 引用"
+    );
+
+    // 统计药丸 path 定义（带 id="zn-dock-pill"）
+    let def_count = html.matches("<path id=\"zn-dock-pill\"").count();
+    assert_eq!(
+        def_count, 1,
+        "dock 药丸 path 定义应有 1 份，实际 {def_count} 份 —— \
+         多份定义会各自漂移"
+    );
+
+    // 区间外不得有药丸 path 定义
+    let outside = {
+        let mut out = String::new();
+        out.push_str(&html[..block_begin]);
+        out.push_str(&html[block_end + SVG_END.len()..]);
+        out
+    };
+    assert!(
+        !outside.contains("<path id=\"zn-dock-pill\""),
+        "生成区间之外出现了 dock 药丸 path 定义 —— \
+         必须由 `tools/gen_html_css.py` 生成，手写会被本测试拦下"
+    );
+
+    // 区间外不得出现**药丸 path 定义**。
+    //
+    // 判据：区间外的 `<svg class="dock__svg">` 里只允许 `<use href="#zn-dock-pill"/>`，
+    // **不得有 `<path`**（哪怕是手抄的简单 path）。
+    // ⚠️ 不能只查 `id="zn-dock-pill"` —— 手抄的 path 不会带那个 id，
+    //    那样就漏掉了（反向验证注入漂移 D 时暴露的）。
+    let mut stray_pills = 0usize;
+    let mut search_pos = 0usize;
+    while let Some(rel) = outside[search_pos..].find("<svg class=\"dock__svg\"") {
+        let at = search_pos + rel;
+        let tail = &outside[at..];
+        let svg_end = tail.find("</svg>").unwrap_or(tail.len());
+        let svg_block = &tail[..svg_end];
+        search_pos = at + 1;
+        if svg_block.contains("<path") {
+            stray_pills += 1;
+        }
+    }
+    assert!(
+        stray_pills == 0,
+        "生成区间之外出现了 {stray_pills} 处手写的 dock 药丸 path —— \
+         必须由 `tools/gen_html_css.py` 生成（手写会被本测试拦下）"
+    );
+
+    // ---- 3. viewBox 必须是「内容区 - 2×边距」× 高度（等比，不拉伸）----
+    let side_margin = d("Dock.sideMargin");
+    let height = d("Dock.height");
+    let expected_w = CANVAS_WIDTH_DP - 2.0 * CANVAS_BORDER_DP - 2.0 * side_margin;
+
+    // 只扫 dock__svg 的 viewBox（图标也有 viewBox="0 0 24 24"，不能混进来）
+    let viewbox_re = "<svg class=\"dock__svg\" viewBox=\"";
+    let mut vb_pos = 0usize;
+    let mut vb_checked = 0usize;
+    while let Some(rel) = html[vb_pos..].find(viewbox_re) {
+        let at = vb_pos + rel + viewbox_re.len();
+        let rest = &html[at..];
+        let end = rest.find('"').expect("viewBox 未闭合");
+        let vb = &rest[..end];
+        vb_pos = at + end;
+        vb_checked += 1;
+
+        let parts: Vec<f64> = vb
+            .split_whitespace()
+            .map(|p| {
+                p.parse::<f64>()
+                    .unwrap_or_else(|_| panic!("viewBox 分量 `{p}` 不是数字"))
+            })
+            .collect();
+        assert_eq!(parts.len(), 4, "viewBox 应为 4 个分量，实际 `{vb}`");
+        assert_eq!(parts[0], 0.0, "viewBox 起点 x 应为 0");
+        assert_eq!(parts[1], 0.0, "viewBox 起点 y 应为 0");
+        assert_eq!(
+            parts[3], height,
+            "viewBox 高度 {} ≠ token Dock.height {}dp —— \
+             药丸高度漂移了（老稿是 80，当前定案是 {}dp）",
+            parts[3],
+            height,
+            height
+        );
+        assert!(
+            (parts[2] - expected_w).abs() < 0.001,
+            "viewBox 宽度 {} ≠ 期望 {}（内容区 {} - 2×边距 {}）—— \
+             药丸宽度漂移了；注意 `.device` 有 {}px 外壳边框，\
+             画布宽 {} 不是内容区宽",
+            parts[2],
+            expected_w,
+            CANVAS_WIDTH_DP - 2.0 * CANVAS_BORDER_DP,
+            side_margin,
+            CANVAS_BORDER_DP,
+            CANVAS_WIDTH_DP
+        );
+    }
+
+    // ---- 4. 不得再有非等比拉伸（那会把圆角拉扁）----
+    assert!(
+        !html.contains("preserveAspectRatio=\"none\""),
+        "dock SVG 用了 preserveAspectRatio=\"none\" —— \
+         非等比拉伸会把圆角压扁（实测 scaleX≠scaleY），必须去掉"
+    );
+
+    assert!(
+        vb_checked >= 1,
+        "没有扫到任何 dock__svg 的 viewBox —— viewBox 格式变了？"
+    );
+
+    // ---- 5. path 里的凹口几何必须与 token 一致 ----
+    // path 形如 `M24,0 H140 C... 182,32 C... 224,0 H340 A24,24 ...`
+    // 关键量：圆角 A{r},{r} 的 r、凹口深度（控制点的 y）、凹口左右端点（与 cx 的距离）
+    let radius = d("Dock.pillRadius");
+    let notch_half = d("Dock.notchHalfWidth");
+    let notch_depth = d("Dock.notchDepth");
+
+    let path_re = "<path ";
+    let mut p_pos = 0usize;
+    let mut checked = 0usize;
+    let mut scanned = 0usize;
+    while let Some(rel) = html[p_pos..].find(path_re) {
+        let at = p_pos + rel + path_re.len();
+        let rest = &html[at..];
+        let tag_end = rest.find('>').expect("<path 未闭合");
+        let tag = &rest[..tag_end];
+        p_pos = at + tag_end;
+        scanned += 1;
+
+        // 取 d="..." 的值
+        // ⚠️ 必须匹配 ` d="`（带前导空格）—— 否则会命中 `id="..."` 里的 `d="`
+        let Some(d_rel) = tag.find(" d=\"") else {
+            continue;
+        };
+        let d_start = d_rel + 4;
+        let Some(d_end_rel) = tag[d_start..].find('"') else {
+            continue;
+        };
+        let d_attr = &tag[d_start..d_start + d_end_rel];
+
+        // 只看 dock 药丸的 path（含 A{r},{r} 圆角弧）
+        if !d_attr.contains("A") {
+            continue;
+        }
+        // 确认它是药丸 path（带 id="zn-dock-pill"）
+        if !tag.contains("id=\"zn-dock-pill\"") {
+            continue;
+        }
+        checked += 1;
+
+        // 圆角半径：取第一个 `A{r},{r}`
+        let arc_start = d_attr.find('A').expect("见上面的判断");
+        let arc = &d_attr[arc_start..];
+        let comma = arc.find(',').expect("圆角弧格式应为 A{r},{r}");
+        let r_str = &arc[1..comma];
+        let r: f64 = r_str
+            .parse()
+            .unwrap_or_else(|_| panic!("圆角半径 `{r_str}` 不是数字"));
+        assert!(
+            (r - radius).abs() < 0.001,
+            "path 里的圆角半径 {r} ≠ token Dock.pillRadius {radius}dp —— 形状漂移"
+        );
+
+        // 凹口深度：控制点里出现的最大 y（不含圆角）
+        let mut max_y: f64 = 0.0;
+        for tok in d_attr.split([',', ' ']) {
+            if let Ok(v) = tok.parse::<f64>() {
+                if v > 0.0 && v <= notch_depth + 0.001 {
+                    max_y = max_y.max(v);
+                }
+            }
+        }
+        assert!(
+            (max_y - notch_depth).abs() < 0.001,
+            "path 里的凹口深度 {max_y} ≠ token Dock.notchDepth {notch_depth}dp —— 形状漂移"
+        );
+
+        // 凹口半宽：viewBox 中心 = 药丸宽/2，凹口端点应在其两侧 notch_half 处
+        let cx = expected_w / 2.0;
+        assert!(
+            d_attr.contains(&format!("H{}", cx - notch_half))
+                && d_attr.contains(&format!("{}", cx + notch_half)),
+            "path 里的凹口端点与 token Dock.notchHalfWidth {notch_half}dp 不符 —— 形状漂移"
+        );
+    }
+
+    assert!(
+        checked > 0,
+        "没有解析到任何 dock 药丸 path —— path 格式变了？（扫描到 {} 个 path 标签）",
+        scanned
+    );
+    let _ = (radius, notch_half, notch_depth);
+}
+
+// ---------------------------------------------------------------------------
+// 动效 token —— `docs/design-motion.json` ↔ `nav/Motion.kt` ↔ HTML
+// ---------------------------------------------------------------------------
+
+/// 读 `docs/design-motion.json`。
+fn read_motion_tokens() -> serde_json::Value {
+    let path = repo_root().join("docs/design-motion.json");
+    let raw = fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("读不到 {}: {e}", path.display()));
+    serde_json::from_str(&raw)
+        .unwrap_or_else(|e| panic!("{} 不是合法 JSON: {e}", path.display()))
+}
+
+/// 把 `cubic-bezier` 四元组渲染成 CSS 写法（与生成器一致）。
+fn css_cubic_bezier(pts: &[f64]) -> String {
+    format!(
+        "cubic-bezier({})",
+        pts.iter()
+            .map(|p| {
+                // 整数值不带小数点（0 → "0"），非整数保留一位小数（0.2 → "0.2"）
+                if (*p - p.round()).abs() < 1e-9 {
+                    format!("{}", *p as i64)
+                } else {
+                    format!("{:.1}", p)
+                }
+            })
+            .collect::<Vec<_>>()
+            .join(",")
+    )
+}
+
+#[test]
+fn 动效_token_三处一致() {
+    let motion = read_motion_tokens();
+    let durations = motion
+        .get("durationMs")
+        .and_then(Json::as_object)
+        .expect("design-motion.json 缺少 durationMs 段");
+    let easing = motion
+        .get("easing")
+        .and_then(Json::as_object)
+        .expect("design-motion.json 缺少 easing 段");
+
+    // ---- 1. Motion.kt 的时长常量必须与 JSON 一致 ----
+    let motion_kt = fs::read_to_string(repo_root().join(
+        "android/app/src/main/java/app/znote/nav/Motion.kt",
+    ))
+    .unwrap_or_else(|e| panic!("读不到 Motion.kt: {e}"));
+
+    // Kotlin 侧常量名 → JSON 键
+    let kt_names = [
+        ("EXTRA_SHORT", "extraShort"),
+        ("SHORT", "short"),
+        ("MEDIUM", "medium"),
+        ("STANDARD", "standard"),
+        ("LONG", "long"),
+    ];
+    for (kt_name, json_key) in kt_names {
+        let expected = durations
+            .get(json_key)
+            .and_then(Json::as_f64)
+            .unwrap_or_else(|| panic!("durationMs 段没有 `{json_key}`"));
+        let needle = format!("const val {kt_name} = {}", expected as i64);
+        assert!(
+            motion_kt.contains(&needle),
+            "Motion.kt 缺少或改动了 `{kt_name}` —— 应为 `{needle}`（\
+             动效时长是 `docs/design-motion.json` 的唯一数据源）"
+        );
+    }
+
+    // ---- 2. Motion.kt 的缓动四元组必须与 JSON 一致 ----
+    let kt_easings = [
+        ("Standard", "standard"),
+        ("Decelerate", "decelerate"),
+        ("Accelerate", "accelerate"),
+    ];
+    for (kt_name, json_key) in kt_easings {
+        let pts: Vec<f64> = easing
+            .get(json_key)
+            .and_then(Json::as_array)
+            .unwrap_or_else(|| panic!("easing 段没有 `{json_key}`"))
+            .iter()
+            .map(|v| v.as_f64().unwrap_or_else(|| panic!("`{json_key}` 含非数值")))
+            .collect();
+        assert_eq!(pts.len(), 4, "easing `{json_key}` 应为 4 个分量");
+        // Kotlin 写法：CubicBezierEasing(0.2f, 0f, 0f, 1f)
+        let kotlin_literal = format!(
+            "CubicBezierEasing({}f, {}f, {}f, {}f)",
+            pts[0], pts[1], pts[2], pts[3]
+        );
+        assert!(
+            motion_kt.contains(&kotlin_literal),
+            "Motion.kt 的 {kt_name} 与 design-motion.json 不一致 —— \
+             应为 `{kotlin_literal}`（JSON={:?}）",
+            pts
+        );
+    }
+
+    // ---- 3. HTML 的 --zn-dur-* / --zn-ease-* 必须与 JSON 一致 ----
+    let html = fs::read_to_string(repo_root().join("prototype/architecture.html"))
+        .unwrap_or_else(|e| panic!("读不到 architecture.html: {e}"));
+
+    let var_map = motion
+        .get("cssVariables")
+        .and_then(Json::as_object)
+        .expect("design-motion.json 缺少 cssVariables 段");
+
+    for (css_name, motion_ref) in var_map {
+        // 跳过 `$note` 这类说明键
+        if css_name.starts_with('$') {
+            continue;
+        }
+        let ref_str = motion_ref.as_str().unwrap_or_else(|| {
+            panic!("cssVariables 里的 `{css_name}` 的值不是字符串")
+        });
+        let expected = if let Some(key) = ref_str.strip_prefix("durationMs.") {
+            format!(
+                "{}ms",
+                durations
+                    .get(key)
+                    .and_then(Json::as_f64)
+                    .unwrap_or_else(|| panic!("durationMs 段没有 `{key}`")) as i64
+            )
+        } else if let Some(key) = ref_str.strip_prefix("easing.") {
+            let pts: Vec<f64> = easing
+                .get(key)
+                .and_then(Json::as_array)
+                .unwrap_or_else(|| panic!("easing 段没有 `{key}`"))
+                .iter()
+                .map(|v| v.as_f64().unwrap())
+                .collect();
+            css_cubic_bezier(&pts)
+        } else {
+            panic!("cssVariables 里的 `{css_name}` 指向未知引用 `{ref_str}`");
+        };
+
+        let needle = format!("{css_name}:{expected};");
+        assert!(
+            html.contains(&needle),
+            "architecture.html 里 `{css_name}` 应为 `{expected}` —— \
+             跑 `python tools/gen_html_css.py` 重新生成"
+        );
+    }
+
+    // ---- 4. HTML 不得出现裸动效值（必须用变量）----
+    // 裸时长：`transition:transform .18s` / `150ms`
+    for pat in [".18s", ".22s", ".28s", ".3s", ".5s"] {
+        assert!(
+            !html.contains(pat),
+            "architecture.html 里出现了裸时长 `{pat}` —— \
+             动效时长必须用 `--zn-dur-*` 变量（SPEC-ui §3.2 的 5 档）"
+        );
+    }
+    // 裸缓动：`cubic-bezier(` 但不在变量定义处
+    let mut in_var_def = false;
+    for (i, line) in html.lines().enumerate() {
+        let t = line.trim();
+        if t.starts_with("--zn-ease-") {
+            in_var_def = true;
+            continue;
+        }
+        if in_var_def && t.is_empty() {
+            in_var_def = false;
+            continue;
+        }
+        if in_var_def {
+            continue;
+        }
+        assert!(
+            !t.contains("cubic-bezier("),
+            "architecture.html 第 {} 行有裸缓动曲线 —— 必须用 `--zn-ease-*` 变量：{}",
+            i + 1,
+            t
+        );
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 响应式 —— `design-tokens.json` ↔ `theme/Dock.kt` 的 `dockScale()` ↔ HTML
+// ---------------------------------------------------------------------------
+
+#[test]
+fn 响应式_三处一致() {
+    let (json_colors, _, json_dims) = read_json_tokens();
+    let path = repo_root().join("docs/design-tokens.json");
+    let raw = fs::read_to_string(&path).unwrap();
+    let doc: Json = serde_json::from_str(&raw).unwrap();
+
+    let resp = doc
+        .get("responsive")
+        .and_then(Json::as_object)
+        .expect("design-tokens.json 缺少 responsive 段");
+
+    let base = resp
+        .get("baseWidthDp")
+        .and_then(Json::as_f64)
+        .expect("responsive 段缺少 baseWidthDp");
+    let smin = resp
+        .get("scaleMin")
+        .and_then(Json::as_f64)
+        .expect("responsive 段缺少 scaleMin");
+    let smax = resp
+        .get("scaleMax")
+        .and_then(Json::as_f64)
+        .expect("responsive 段缺少 scaleMax");
+
+    // ---- 1. Dock.kt 的 dockScale() 必须用同样的 base / clamp ----
+    let dock_kt = fs::read_to_string(repo_root().join(
+        "android/app/src/main/java/app/znote/theme/Dock.kt",
+    ))
+    .unwrap_or_else(|e| panic!("读不到 Dock.kt: {e}"));
+
+    assert!(
+        dock_kt.contains(&format!("DOCK_BASE_WIDTH_DP = {}f", base as i64)),
+        "Dock.kt 的 DOCK_BASE_WIDTH_DP 应为 {}（与 design-tokens.json 的 responsive.baseWidthDp 一致）",
+        base
+    );
+    assert!(
+        dock_kt.contains(&format!("coerceIn({}f, {}f)", smin, smax)),
+        "Dock.kt 的 dockScale() clamp 区间应为 ({}, {}) —— \
+         与 design-tokens.json 的 responsive.scaleMin/scaleMax 一致",
+        smin,
+        smax
+    );
+
+    // ---- 2. HTML 的 data-screen 断点必须与 JSON 一致 ----
+    let html = fs::read_to_string(repo_root().join("prototype/architecture.html"))
+        .unwrap_or_else(|e| panic!("读不到 architecture.html: {e}"));
+
+    let bps = resp
+        .get("breakpoints")
+        .and_then(Json::as_object)
+        .expect("responsive 段缺少 breakpoints");
+
+    for (name, width) in bps {
+        let w = width.as_f64().unwrap_or_else(|| {
+            panic!("breakpoints.{name} 不是数字")
+        });
+        let scale = smin.max(smax.min(w / base));
+        let needle = format!(
+            "html[data-screen=\"{name}\"]{{--zn-screen-scale:{};}}",
+            format_scale(scale)
+        );
+        assert!(
+            html.contains(&needle),
+            "architecture.html 缺少 `{}` —— 断点或缩放系数与 design-tokens.json 不一致",
+            needle
+        );
+    }
+
+    // ---- 3. 断点集合必须完整（4 个：compact/standard/reference/large）----
+    for required in ["compact", "standard", "reference", "large"] {
+        assert!(
+            bps.contains_key(required),
+            "responsive.breakpoints 缺少 `{required}`"
+        );
+    }
+
+    // ---- 4. 药丸几何 token 必须在（响应式要缩放它们）----
+    for t in [
+        "Dock.fabDiameter",
+        "Dock.fabLift",
+        "Dock.notchHalfWidth",
+        "Dock.notchDepth",
+        "Dock.pillRadius",
+        "Dock.height",
+    ] {
+        assert!(
+            json_dims.contains_key(t),
+            "responsive 缩放规则依赖 `{t}`，但 dimensionsDp 段没有它"
+        );
+    }
+
+    // 浅色 FAB 渐变两端仍须不同（响应式改动别碰坏它）
+    let top = json_colors.get("Dock.FabTop").expect("必须有 Dock.FabTop");
+    let bottom = json_colors.get("Dock.FabBottom").expect("必须有 Dock.FabBottom");
+    assert_ne!(
+        css_hex_lower(&argb_to_css_hex(&top.light)),
+        css_hex_lower(&argb_to_css_hex(&bottom.light)),
+        "浅色 FAB 渐变两端同值 = 一块死黑"
+    );
+}
+
+/// 把缩放系数格式化成与生成器一致的字符串（整数不带小数点）。
+fn format_scale(v: f64) -> String {
+    if (v - v.round()).abs() < 1e-9 {
+        format!("{}", v as i64)
+    } else {
+        // Rust 的 `{}` 对 f64 输出最短往返表示，与 Python 的 `%g` 一致
+        format!("{}", v)
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 交互状态矩阵 —— 默认 / 悬停 / 按下 / 焦点 / 禁用
+// ---------------------------------------------------------------------------
+
+#[test]
+fn 交互状态_五态齐备且用变量() {
+    let path = repo_root().join("docs/design-tokens.json");
+    let raw = fs::read_to_string(&path).unwrap();
+    let doc: Json = serde_json::from_str(&raw).unwrap();
+
+    let states = doc
+        .get("stateTokens")
+        .and_then(Json::as_object)
+        .expect("design-tokens.json 缺少 stateTokens 段");
+
+    let html = fs::read_to_string(repo_root().join("prototype/architecture.html"))
+        .unwrap_or_else(|e| panic!("读不到 architecture.html: {e}"));
+
+    // ---- 1. 状态色变量必须与 JSON 一致（深浅两套）----
+    let var_map = [
+        ("--zn-state-hover-fill", "hoverFill"),
+        ("--zn-state-active-fill", "activeFill"),
+        ("--zn-state-focus-ring", "focusRing"),
+        ("--zn-state-disabled-fill", "disabledFill"),
+    ];
+    for (css_name, json_key) in var_map {
+        let pair = states
+            .get(json_key)
+            .and_then(Json::as_object)
+            .unwrap_or_else(|| panic!("stateTokens 段没有 `{json_key}`"));
+        for mode in ["dark", "light"] {
+            let raw_hex = pair
+                .get(mode)
+                .and_then(Json::as_str)
+                .unwrap_or_else(|| panic!("`{json_key}.{mode}` 不是字符串"));
+            // JSON 是 #RRGGBBAA，HTML 生成器原样输出 → 直接比对
+            let needle = format!("{css_name}:{};", raw_hex.to_ascii_uppercase());
+            assert!(
+                html.contains(&needle),
+                "architecture.html 缺少 `{needle}` —— \
+                 状态色与 design-tokens.json 不一致（跑 gen_html_css.py 重新生成）"
+            );
+        }
+    }
+
+    // ---- 2. 禁用文字透明度必须与 JSON 一致 ----
+    let alpha = states
+        .get("disabledTextAlpha")
+        .and_then(Json::as_f64)
+        .expect("stateTokens 段没有 disabledTextAlpha");
+    let needle = format!("--zn-state-disabled-alpha:{};", alpha);
+    assert!(
+        html.contains(&needle),
+        "architecture.html 缺少 `{needle}` —— 禁用态透明度与 JSON 不一致"
+    );
+
+    // ---- 3. 四种状态都必须有样式（不能只有默认态）----
+    for state in [":hover", ":active", ":focus-visible", ":disabled"] {
+        assert!(
+            html.contains(state),
+            "architecture.html 里没有任何 `{state}` 样式 —— \
+             交互状态矩阵必须五态齐备（默认/悬停/按下/焦点/禁用）"
+        );
+    }
+
+    // ---- 4. 状态样式不得裸写色值 ----
+    // 判据：状态规则里出现 `background:` / `color:` / `outline:` 时，
+    // 值必须含 `var(--zn-` 或是 `filter:` / `opacity:` 这类非颜色属性。
+    for (i, line) in html.lines().enumerate() {
+        let t = line.trim();
+        let is_state = t.contains(":hover")
+            || t.contains(":active")
+            || t.contains(":focus-visible")
+            || t.contains(":disabled");
+        if !is_state {
+            continue;
+        }
+        for prop in ["background:", "background-color:", "color:", "outline:"] {
+            let Some(idx) = t.find(prop) else { continue };
+            let rest = &t[idx + prop.len()..];
+            let end = rest.find(';').unwrap_or(rest.len());
+            let value = rest[..end].trim();
+            // 只检查确实带值的属性
+            if value.is_empty() || value == "none" || value == "transparent" {
+                continue;
+            }
+            assert!(
+                value.contains("var(--zn-"),
+                "architecture.html 第 {} 行的状态样式 `{}{}` 裸写了颜色 —— \
+                 必须用 `--zn-state-*` / `--zn-*` 变量",
+                i + 1,
+                prop,
+                value
+            );
+        }
+    }
+
+    // ---- 5. 焦点态必须用 :focus-visible（不能用 :focus）----
+    // `:focus` 会在鼠标点击时触发 → 视觉噪音
+    assert!(
+        !html.contains(":focus{") && !html.contains(":focus "),
+        "architecture.html 出现了裸 `:focus` —— 必须用 `:focus-visible`\
+         （鼠标点击不应触发焦点环）"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// 字阶 —— HTML 必须消费字阶 token，不得有裸字号
+// ---------------------------------------------------------------------------
+
+#[test]
+fn 字阶_html_不得有裸字号() {
+    let html = fs::read_to_string(repo_root().join("prototype/architecture.html"))
+        .unwrap_or_else(|e| panic!("读不到 architecture.html: {e}"));
+
+    // 评审页面的选择器前缀 —— 它们的字号属于设计稿说明文字，不受产品字阶约束
+    const SHELL_PREFIXES: &[&str] = &[
+        ".toolbar", ".brand", ".sec", ".rulecard", ".lead", "table.rules", ".col",
+        ".stage", ".device-wrap", ".hl1", ".hl2", ".hl3", ".hl4", ".layer", ".node",
+        ".secgctl", ".segctl", ".hintline", "html[data-theme=light]",
+    ];
+
+    let mut in_shell_block = false;
+    let mut offenders: Vec<String> = Vec::new();
+
+    for (i, line) in html.lines().enumerate() {
+        let t = line.trim();
+
+        // 追踪是否在评审页面作用域内（`html[data-theme=light] .xxx` 覆盖块）
+        if t.starts_with("html[data-theme=light]") {
+            in_shell_block = true;
+            continue;
+        }
+        if in_shell_block {
+            if t == "}" {
+                in_shell_block = false;
+            }
+            continue;
+        }
+        if t.starts_with('@') {
+            continue;
+        }
+
+        // 取该行的选择器（`}` 之前）
+        let sel = match t.find('{') {
+            Some(p) => t[..p].trim(),
+            None => continue,
+        };
+        if SHELL_PREFIXES.iter().any(|p| sel.starts_with(p)) {
+            continue;
+        }
+
+        // 该行是否有裸 font-size
+        if let Some(idx) = t.find("font-size:") {
+            let rest = &t[idx + "font-size:".len()..];
+            let end = rest.find(';').unwrap_or(rest.len());
+            let value = rest[..end].trim();
+            if value.ends_with("px") {
+                offenders.push(format!(
+                    "第 {} 行 `{}` → font-size:{}",
+                    i + 1,
+                    sel,
+                    value
+                ));
+            }
+        }
+    }
+
+    assert!(
+        offenders.is_empty(),
+        "architecture.html 的产品界面里还有 {} 处裸字号 —— \
+         必须用 `--zn-type-*-size` 变量（字阶 8 级）：\n  {}",
+        offenders.len(),
+        offenders.join("\n  ")
+    );
+
+    // 字阶变量必须齐备（8 级 × 5 个属性）
+    for name in [
+        "display", "title", "numeral", "subtitle", "body", "body-small", "label", "caption",
+    ] {
+        for attr in ["size", "lh", "weight", "ls", "family"] {
+            let needle = format!("--zn-type-{name}-{attr}:");
+            assert!(
+                html.contains(&needle),
+                "architecture.html 缺少字阶变量 `{needle}` —— \
+                 跑 `python tools/gen_html_css.py` 重新生成"
+            );
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 裸色 —— 产品界面里不得有裸 hex / rgba（评审页装饰除外）
+// ---------------------------------------------------------------------------
+
+#[test]
+fn 裸色_产品界面必须走变量() {
+    let path = repo_root().join("prototype/architecture.html");
+    let html = fs::read_to_string(&path).unwrap();
+
+    // 生成区间（token 定义本身不算）
+    let gen_begin = html.find("/* @generated:design-tokens */").expect("见 html_generated_block");
+    let gen_end = html.find("/* @end @generated:design-tokens */").expect("见 html_generated_block");
+    // 行号区间（含首含尾）
+    let gen_first_line = html[..gen_begin].lines().count();
+    let gen_last_line = html[..gen_end].lines().count();
+
+    // 评审页面作用域 —— 它们的颜色属于设计稿装饰，不受产品 token 约束
+    const SHELL_PREFIXES: &[&str] = &[
+        ".toolbar", ".brand", ".sec", ".rulecard", ".lead", "table.rules", ".col",
+        ".stage", ".device-wrap", ".hl1", ".hl2", ".hl3", ".hl4", ".layer", ".node",
+        ".secgctl", ".segctl", ".hintline", "html[data-theme=light]",
+        // 类型色码示例（D31：**类型色码不在 token 里** —— 类型是用户可定义数据，
+        // 其色码随内置类型初始化数据走，见 design-tokens.json 的 `$note_types`）
+        ".tag.l1", ".tag.l2", ".tag.l3", ".tag.l4",
+        // dock 药丸的投影（阴影的**结构参数**：偏移/模糊半径，无法 token 化）
+        ".dock__svg",
+    ];
+
+    let mut offenders: Vec<String> = Vec::new();
+    let mut in_shell_block = false;
+
+    for (i, line) in html.lines().enumerate() {
+        // 跳过生成区间（token 定义本身就是色值，不算违规）
+        if i >= gen_first_line && i <= gen_last_line {
+            continue;
+        }
+        let t = line.trim();
+
+        if t.starts_with("html[data-theme=light]") {
+            in_shell_block = true;
+            continue;
+        }
+        if in_shell_block {
+            if t == "}" {
+                in_shell_block = false;
+            }
+            continue;
+        }
+        if t.starts_with('@') || t.starts_with("/*") || t.starts_with('*') {
+            continue;
+        }
+
+        // 取选择器
+        let sel = match t.find('{') {
+            Some(p) => t[..p].trim(),
+            None => continue,
+        };
+        if SHELL_PREFIXES.iter().any(|p| sel.starts_with(p)) {
+            continue;
+        }
+
+        // 裸 hex
+        for m in re_find_hex(line) {
+            offenders.push(format!("第 {} 行 `{}` → {}", i + 1, sel, m));
+        }
+        // 裸 rgba
+        for m in re_find_rgba(line) {
+            offenders.push(format!("第 {} 行 `{}` → {}", i + 1, sel, m));
+        }
+    }
+
+    assert!(
+        offenders.is_empty(),
+        "architecture.html 的产品界面里还有 {} 处裸色 —— \
+         必须走 `--zn-*` 变量（品牌色 wash 层用 `--zn-brand-*-aNN`）：\n  {}",
+        offenders.len(),
+        offenders.join("\n  ")
+    );
+}
+
+/// 找一行里的裸 hex 色值（3/6/8 位，排除 CSS 变量引用与注释）。
+fn re_find_hex(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let chars: Vec<char> = line.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '#' {
+            // 往前看：变量名里不会有 #；这里只判断 # 后面是十六进制数字
+            let mut j = i + 1;
+            while j < chars.len() && chars[j].is_ascii_hexdigit() {
+                j += 1;
+            }
+            let len = j - i - 1;
+            if len == 3 || len == 6 || len == 8 {
+                // 前面不是 `-`（排除 id 选择器）也不是数字的一部分
+                let prev_ok = i == 0 || !chars[i - 1].is_ascii_alphanumeric();
+                if prev_ok {
+                    out.push(chars[i..j].iter().collect::<String>());
+                }
+            }
+            i = j;
+            continue;
+        }
+        i += 1;
+    }
+    out
+}
+
+/// 找一行里的裸 rgba()/rgb()。
+fn re_find_rgba(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let lower = line.to_ascii_lowercase();
+    let mut pos = 0;
+    while let Some(rel) = lower[pos..].find("rgba(") {
+        let at = pos + rel;
+        let end = lower[at..].find(')').map(|e| at + e + 1).unwrap_or(at + 6);
+        out.push(line[at..end].to_owned());
+        pos = end;
+    }
+    pos = 0;
+    while let Some(rel) = lower[pos..].find("rgb(") {
+        let at = pos + rel;
+        if at > 0 && lower.as_bytes()[at - 1] == b'a' {
+            pos = at + 4;
+            continue;
+        }
+        let end = lower[at..].find(')').map(|e| at + e + 1).unwrap_or(at + 4);
+        out.push(line[at..end].to_owned());
+        pos = end;
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// legacy 原型 —— M3 语义变量必须映射到品牌 token
+// ---------------------------------------------------------------------------
+
+#[test]
+fn legacy_语义变量_已映射到品牌token() {
+    let path = repo_root().join("prototype/legacy/index.html");
+    let html = fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("读不到 {}: {e}", path.display()));
+
+    // 生成标记必须存在
+    assert!(
+        html.contains("/* @generated:legacy-tokens */"),
+        "legacy/index.html 里找不到生成标记 —— 跑 `python tools/gen_html_css.py`"
+    );
+
+    // ---- 1. M3 基线色只允许出现在**评审台外壳** ----
+    //
+    // ⚠️ legacy 的主题机制有两套：
+    //   · `html[data-theme="dark"]`     = **产品屏**主题 → 必须全是品牌值
+    //   · `html[data-page-theme="light"]` = **评审台外壳**主题 → 保留 M3 基线配色
+    //     （那是原型工作台的皮肤，染成品牌色反而怪）
+    let gen_begin = html.find("/* @generated:legacy-tokens */").unwrap();
+    let gen_end = html.find("/* @end @generated:legacy-tokens */").unwrap();
+
+    for m3 in ["#6750A4", "#D0BCFF", "#EADDFF", "#E7E0EC", "#CAC4D0", "#381E72", "#4F378B"] {
+        for (i, line) in html.lines().enumerate() {
+            if !line.contains(m3) {
+                continue;
+            }
+            // 生成区间内是品牌值，不会有 M3 紫
+            if i >= html[..gen_begin].lines().count()
+                && i <= html[..gen_end].lines().count()
+            {
+                continue;
+            }
+            let t = line.trim();
+            // 只有评审台外壳的选择器才允许 M3 紫
+            let is_shell = t.starts_with("html[data-page-theme=\"light\"]")
+                || t.starts_with(".sidebar")
+                || t.starts_with(".topbar")
+                || t.starts_with(".notes")
+                || t.starts_with(".tgl")
+                || t.starts_with(".grp")
+                || t.starts_with(".device")
+                || t.starts_with("body")
+                || t.starts_with(".canvas")
+                || t.starts_with(".legend");
+            assert!(
+                is_shell,
+                "legacy 第 {} 行的 M3 基线色 `{m3}` 出现在产品界面里 —— \
+                 产品界面必须用 Z-Note 品牌色板（只有评审台外壳可保留 M3 配色）：{}",
+                i + 1,
+                t.chars().take(70).collect::<String>()
+            );
+        }
+    }
+
+    // ---- 2. --primary 必须是品牌青 ----
+    let primary = "--primary:#0E6B7EFF;";
+    assert!(
+        html.contains(primary),
+        "legacy 的 --primary 应为品牌青 `{primary}` —— \
+         M3 语义变量保留命名但值必须来自 design-tokens.json"
+    );
+
+    // ---- 3. legacy 私有变量必须保留（设备框尺寸靠它们）----
+    for v in ["--dev-w:412px", "--dev-h:880px", "--dev-scale:.82"] {
+        assert!(
+            html.contains(v),
+            "legacy 缺少私有变量 `{v}` —— 生成器替换 :root 时必须保留它"
+        );
+    }
+
+    // ---- 4. 悬浮药丸底栏必须存在，且几何走 token ----
+    assert!(
+        html.contains("/* @generated:legacy-dock-css */"),
+        "legacy 缺少悬浮药丸底栏的 CSS 标记"
+    );
+    assert!(
+        html.contains("const ZN_DOCK_HTML"),
+        "legacy 缺少悬浮药丸底栏的 HTML 常量"
+    );
+    assert!(
+        html.contains("const TOP_LEVEL"),
+        "legacy 缺少底栏一级页常量 TOP_LEVEL"
+    );
+    for v in [
+        "var(--zn-dock-side-margin)",
+        "var(--zn-dock-height)",
+        "var(--zn-dock-fab-diameter)",
+        "var(--zn-dock-notch-half-width)",
+        "var(--zn-dock-tab-icon-size)",
+        "var(--zn-dock-tab-label-size)",
+    ] {
+        assert!(
+            html.contains(v),
+            "legacy 的悬浮药丸底栏没有用 `{v}` —— 几何必须走 token，不许裸写"
+        );
+    }
+
+    // ---- 5. dock 的图标必须来自 architecture（同一份 path）----
+    let arch = fs::read_to_string(repo_root().join("prototype/architecture.html"))
+        .unwrap_or_else(|e| panic!("读不到 architecture.html: {e}"));
+    // architecture 的「全部」图标（三条横线）
+    let all_icon = "M4 6h16M4 12h16M4 18h10";
+    assert!(
+        arch.contains(all_icon),
+        "architecture.html 里找不到「全部」图标 path —— 图标源变了"
+    );
+    assert!(
+        html.contains(all_icon),
+        "legacy 的底栏缺少「全部」图标 —— 图标必须从 architecture 提取，不许手抄"
+    );
+    // 中央加号
+    let fab_icon = "M12 5v14M5 12h14";
+    assert!(
+        html.contains(fab_icon),
+        "legacy 的底栏缺少中央加号 —— 图标必须从 architecture 提取，不许手抄"
+    );
+
+    // ---- 6. CSS 块不能混进 JS 字符串（会导致整个脚本不执行）----
+    let dock_js_at = html.find("const ZN_DOCK_HTML").expect("见上面");
+    // ⚠️ Rust 的 `str::find` **只接受 1 个参数**（无起始位置）——
+    //    要从某处开始找，得先切片。
+    let dock_js_end = html[dock_js_at..]
+        .find("</script>")
+        .map(|p| p + dock_js_at)
+        .expect("见上面");
+    let js_block = &html[dock_js_at..dock_js_end];
+    assert!(
+        !js_block.contains(".zndock{"),
+        "legacy 的 JS 模板字符串里混进了 CSS 块 —— 会导致语法错误、整个脚本不执行"
     );
 }

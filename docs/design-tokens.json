@@ -34,6 +34,10 @@
       "dark": "#201A10FF",
       "light": "#201A10FF"
     },
+    "Brand.AmberInk": {
+      "dark": "#F0D0A8FF",
+      "light": "#7A4A12FF"
+    },
     "Brand.CyanInk": {
       "dark": "#CDEBF2FF",
       "light": "#0E6B7EFF"
@@ -216,11 +220,11 @@
     },
     "Dock.FabTop": {
       "dark": "#F0C78EFF",
-      "light": "#1C1C1EFF"
+      "light": "#2A2F39FF"
     },
     "Dock.FabBottom": {
       "dark": "#E0A765FF",
-      "light": "#1C1C1EFF"
+      "light": "#15191FFF"
     },
     "Dock.FabLine": {
       "dark": "#7850144C",
@@ -273,9 +277,78 @@
     "Shadow.Level4": {
       "dark": "#0000009E",
       "light": "#26221C33"
+    },
+    "Brand.CyanA07": {
+      "dark": "#7FD7E812",
+      "light": "#0E6B7E12"
+    },
+    "Brand.CyanA12": {
+      "dark": "#7FD7E81F",
+      "light": "#0E6B7E1F"
+    },
+    "Brand.CyanA20": {
+      "dark": "#7FD7E833",
+      "light": "#0E6B7E33"
+    },
+    "Brand.CyanA28": {
+      "dark": "#7FD7E847",
+      "light": "#0E6B7E47"
+    },
+    "Brand.CyanA35": {
+      "dark": "#7FD7E859",
+      "light": "#0E6B7E59"
+    },
+    "Brand.CyanA50": {
+      "dark": "#7FD7E880",
+      "light": "#0E6B7E80"
+    },
+    "Brand.AmberA08": {
+      "dark": "#E8B87A14",
+      "light": "#8F5C1E14"
+    },
+    "Brand.AmberA22": {
+      "dark": "#E8B87A38",
+      "light": "#8F5C1E38"
+    },
+    "Brand.AmberA26": {
+      "dark": "#E8B87A42",
+      "light": "#8F5C1E42"
+    },
+    "Brand.AmberA38": {
+      "dark": "#E8B87A61",
+      "light": "#8F5C1E61"
+    },
+    "Brand.GreenA10": {
+      "dark": "#9CD5AE1A",
+      "light": "#2E6B4F1A"
+    },
+    "Brand.GreenA26": {
+      "dark": "#9CD5AE42",
+      "light": "#2E6B4F42"
+    },
+    "Brand.GreenA38": {
+      "dark": "#9CD5AE61",
+      "light": "#2E6B4F61"
+    },
+    "Brand.DangerA06": {
+      "dark": "#E0705A0F",
+      "light": "#A63A220F"
+    },
+    "Brand.DangerA10": {
+      "dark": "#E0705A1A",
+      "light": "#A63A221A"
+    },
+    "Brand.DangerA30": {
+      "dark": "#E0705A4C",
+      "light": "#A63A224C"
+    },
+    "Brand.DangerA48": {
+      "dark": "#E0705A7A",
+      "light": "#A63A227A"
     }
   },
   "typography": {
+    "$note": "字阶 —— **8 级**。设计稿（HTML）原先散落 15 种裸字号，收敛到这 8 级：语义相同、视觉差异微小的字号合并（否则规范失去约束力）。Android 侧由 `theme/Type.kt` 持有同值实现（由 `core-cli/tests/tokens.rs` 双向全集断言）。",
     "Display": {
       "sizeSp": 34,
       "lineHeightSp": 38,
@@ -285,16 +358,40 @@
       "uppercase": false
     },
     "Title": {
-      "sizeSp": 20,
+      "sizeSp": 19,
       "lineHeightSp": 28,
       "weight": 600,
       "family": "serif",
       "letterSpacingEm": 0.0,
       "uppercase": false
     },
+    "Numeral": {
+      "sizeSp": 24,
+      "lineHeightSp": 26,
+      "weight": 500,
+      "family": "mono",
+      "letterSpacingEm": 0.0,
+      "uppercase": false
+    },
+    "Subtitle": {
+      "sizeSp": 15,
+      "lineHeightSp": 22,
+      "weight": 600,
+      "family": "sans",
+      "letterSpacingEm": 0.0,
+      "uppercase": false
+    },
     "Body": {
-      "sizeSp": 14.5,
-      "lineHeightSp": 25,
+      "sizeSp": 14,
+      "lineHeightSp": 21,
+      "weight": 400,
+      "family": "sans",
+      "letterSpacingEm": 0.0,
+      "uppercase": false
+    },
+    "BodySmall": {
+      "sizeSp": 13,
+      "lineHeightSp": 19,
       "weight": 400,
       "family": "sans",
       "letterSpacingEm": 0.0,
@@ -308,11 +405,11 @@
       "letterSpacingEm": 0.18,
       "uppercase": true
     },
-    "Numeral": {
-      "sizeSp": 26,
-      "lineHeightSp": 26,
-      "weight": 500,
-      "family": "mono",
+    "Caption": {
+      "sizeSp": 11,
+      "lineHeightSp": 16,
+      "weight": 400,
+      "family": "sans",
       "letterSpacingEm": 0.0,
       "uppercase": false
     }
@@ -335,6 +432,61 @@
     "Dock.notchHalfWidth": 42,
     "Dock.notchDepth": 32,
     "Dock.sideMargin": 16,
-    "Dock.bottomMargin": 8
+    "Dock.bottomMargin": 8,
+    "Dock.tabPadding": 18,
+    "Dock.tabIconSize": 28,
+    "Dock.tabLabelSize": 11,
+    "Dock.tabDotSize": 3,
+    "Dock.fabIconSize": 26,
+    "Dock.pillRadius": 24
+  },
+  "dockMetrics": {
+    "$note": "Dock 的**非 dp 量** —— 单位各不相同（em / 无单位线宽），故不进 `dimensionsDp`（那一段全是 dp，门禁按 `.dp` 后缀解析）。这里用带单位的字符串表达，生成器按单位分派到 CSS / Kotlin。",
+    "tabIconStroke": "1.7",
+    "tabIconStrokeActive": "2.2",
+    "tabLabelSpacing": "0.10em",
+    "fabIconStroke": "2.2"
+  },
+  "stateTokens": {
+    "$note": "**交互状态 token** —— 每个组件的「默认 / 悬停 / 按下 / 焦点 / 禁用」必须写死数值，不能只说「换个颜色」。用途：① 让 HTML 设计稿与 Android 实现用同一套状态值；② 门禁可断言「状态样式必须引用这些变量，不得裸写色值」。",
+    "$semantics": {
+      "hover": "悬停 —— 轻微提亮（背景 +1 层 / 边框变亮），**不改变布局**（避免抖动）。",
+      "active": "按下 —— 背景再提亮一档 + 轻微缩放或位移。",
+      "focus": "焦点 —— **必须用 :focus-visible**（鼠标点击不触发，键盘 Tab 才触发），用强调色描边 2px。",
+      "disabled": "禁用 —— 背景与文字同时降对比（背景 Fill.Weak1、文字 opacity .38），**不可点击**（cursor:not-allowed）。"
+    },
+    "hoverFill": {
+      "dark": "#FFFFFF12",
+      "light": "#1212180D"
+    },
+    "activeFill": {
+      "dark": "#FFFFFF1C",
+      "light": "#12121816"
+    },
+    "focusRing": {
+      "dark": "#7FD7E8FF",
+      "light": "#0E6B7EFF"
+    },
+    "disabledTextAlpha": 0.38,
+    "disabledFill": {
+      "dark": "#FFFFFF08",
+      "light": "#1212180A"
+    }
+  },
+  "responsive": {
+    "$note": "**手机屏适配策略** —— 解决「绝对 dp 铺到窄屏 → 中央键过大、两侧显小」。数值与 Android 侧 `theme/Dock.kt` 的 `dockScale()` 同源（由 `core-cli/tests/tokens.rs` 断言）。",
+    "baseWidthDp": 412,
+    "scaleMin": 0.86,
+    "scaleMax": 1.12,
+    "$scale_rule": "scale = clamp(screenWidthDp / baseWidthDp, scaleMin, scaleMax)",
+    "$what_scales": "**随屏宽缩放**：中央键直径（fabDiameter）、上探距离（fabLift）、凹口半宽与深度（notch*）、药丸圆角（pillRadius）。",
+    "$what_not_scales": "**不缩放**：药丸高与离底（容器不该变形）、tab 图标、FAB 图标、tab 文字（可读性下限，缩了更糟）。",
+    "$breakpoints_note": "常见手机逻辑宽度（dp）。**断点只改缩放系数，不改设计本身**。",
+    "breakpoints": {
+      "compact": 360,
+      "standard": 393,
+      "reference": 412,
+      "large": 430
+    }
   }
 }

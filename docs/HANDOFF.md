@@ -26,7 +26,14 @@
 | 3 | `docs/DESIGN-decisions.md` | D1–D37 的理由与被否方案。**已定的不要再问** |
 | 4 | `docs/SPEC-screens.md` + `docs/SPEC-core-model.md` | 屏幕清单（注意：**尚未收录底栏结构**）/ 数据模型与仲裁 |
 
-> 版本历史 → `docs/CHANGELOG.md`（V1.0–V2.28）　·　设计探索过程 → `archive/design-2026-11/`　·　阶段 A 过程叙事 → `docs/archive/HANDOFF-steps-A.md`
+> **🔴 若你是接着做「设计规范收口 / 设计蓝本」这条线**：
+> **先读 `docs/HANDOFF-design-spec.md`**（2026-11-17 交接）—— 里面有
+> 两个文件的角色分工、13 项门禁清单、5 条关键决策、**10 个环境坑**
+> （cargo 守卫绕法 / PowerShell 改文件会损坏中文 / 生成器幂等性陷阱 …），
+> 以及 26 屏对照表 `docs/SCREEN-MAP.md` 的位置。
+> 接手第一步见该文件 §8。
+
+> 版本历史 → `docs/CHANGELOG.md`（V1.0–V2.38）　·　设计探索过程 → `archive/design-2026-11/`　·　阶段 A 过程叙事 → `docs/archive/HANDOFF-steps-A.md`
 
 ---
 

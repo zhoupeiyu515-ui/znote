@@ -47,15 +47,13 @@ import androidx.compose.ui.unit.sp
 
 /**
  * 定案画布的逻辑宽度 —— 对应 `prototype/architecture.html` 的 `--dev-w: 412px`。
- * 定案里所有尺寸（药丸 80 / 按键 70 / 凹口 42×32 / 图标 19·26）都是在这个宽度下量的。
+ * 定案里所有尺寸（药丸 68 / 按键 70 / 凹口 42×32 / 图标 28·26）都是在这个宽度下量的。
+ *
+ * ⚠️ 这些数字的**唯一数据源是 `docs/design-tokens.json`**（`Dock.*` 尺寸段）——
+ * HTML 设计稿的同名数值由 `tools/gen_html_css.py` 从同一份 JSON 生成，
+ * 三处（JSON / Kotlin / HTML）由 `core-cli/tests/tokens.rs` 断言一致。
  */
 private const val DOCK_BASE_WIDTH_DP = 412f
-
-/** 底栏 tab 图标尺寸 —— **不随屏宽缩放**（低于 24dp 就认不清，是可读性下限）。 */
-private val DockTabIconSize = 28.dp
-
-/** 中央键图标尺寸 —— 同上，不随屏宽缩放。 */
-private val DockFabIconSize = 26.dp
 
 /**
  * 底栏几何缩放 —— 按**当前屏幕宽度**相对定案画布（412dp）等比缩放。
@@ -85,10 +83,10 @@ private fun dockScale(): Float =
  *
  * ## 几何（来自参考图定稿，见 `prototype/architecture.html` 方案 A）
  *
- * - 药丸高 **68dp**、圆角 **34dp**（= 一半高，完全胶囊）
+ * - 药丸高 **68dp**、圆角 **24dp**（**小于高度一半 34dp** → 切角胶囊，非完全胶囊）
  * - 中央圆形按钮直径 **70dp**，**上探 26dp**（球底沉进药丸 44dp）
  * - 药丸顶边被按钮压出**马鞍凹口**：半宽 **42dp**、深 **32dp**
- * - 药丸左右各留 **35dp**、离底 **16dp**
+ * - 药丸左右各留 **16dp**、离底 **8dp**
  * - 4 个 tab 分 **2 + 2**（中间缺口 = 凹口全宽 84dp）
  *
  * ## 三条别改错的地方
@@ -115,6 +113,7 @@ fun ZNoteDock(
     val fabLift = Dock.fabLift * scale
     val notchHalf = Dock.notchHalfWidth * scale
     val notchDepth = Dock.notchDepth * scale
+    val cornerRadius = Dock.pillRadius * scale
 
     Box(modifier = modifier.fillMaxWidth()) {
         // ---- 药丸（不透明 + 1px 描边）----
@@ -128,6 +127,7 @@ fun ZNoteDock(
                 height = size.height,
                 notchHalf = notchHalf.toPx(),
                 notchDepth = notchDepth.toPx(),
+                cornerRadius = cornerRadius.toPx(),
             )
             drawPath(path = path, color = p.dockPill)
             drawPath(
@@ -142,7 +142,7 @@ fun ZNoteDock(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(Dock.height)
-                .padding(horizontal = 18.dp),
+                .padding(horizontal = Dock.tabPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             tabs.forEachIndexed { index, tab ->
@@ -166,7 +166,7 @@ fun ZNoteDock(
                         //    在 28dp 画布上实际渲染约 1.98/2.57dp —— 与定案的
                         //    `stroke-width:1.7`（选中 2.2）在 412dp 画布上的占比一致。
                         strokeWidth = if (active) 2.2.dp else 1.7.dp,
-                        size = DockTabIconSize,
+                        size = Dock.tabIconSize,
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -175,7 +175,10 @@ fun ZNoteDock(
                         //    在 68dp 高的药丸里文字比图标还抢眼 → 图标显得小（真机反馈）。
                         //    定案 `.docktabs a{font-size:10.5px}`；这里取 11sp + 0.10em，
                         //    让图标重新成为视觉主体。
-                        style = ZNoteType.Label.copy(fontSize = 11.sp, letterSpacing = 0.10.em),
+                        style = ZNoteType.Label.copy(
+                            fontSize = Dock.tabLabelSize.value.sp,
+                            letterSpacing = 0.10.em,
+                        ),
                         color = tint,
                         // ⚠️ 强制单行 —— 「待整理」3 个字在窄格里曾折成两行，
                         //    把该列顶高，Row 的 CenterVertically 让四个图标高低不齐。
@@ -186,7 +189,7 @@ fun ZNoteDock(
                     // 选中圆点 —— 始终占位（不选时全透明），避免切换 tab 时文字上下跳
                     Box(
                         modifier = Modifier
-                            .size(3.dp)
+                            .size(Dock.tabDotSize)
                             .clip(CircleShape)
                             .background(if (active) p.brandCyan else Color.Transparent),
                     )
@@ -228,7 +231,7 @@ fun ZNoteDock(
                 // 定案 `.dockfab svg{fill:none;stroke-width:2.2}` —— **描边，不是实心填充**。
                 // 24dp 实心剪贴板在真机上会糊成一团（用户反馈「看不清是什么」）。
                 strokeWidth = 2.2.dp,
-                size = DockFabIconSize,
+                size = Dock.fabIconSize,
             )
         }
     }
@@ -269,14 +272,18 @@ enum class DockTab(val label: String) {
  * （左入、凹底、右出、回到顶边）切线**全部水平** → 数学上不可能出现尖角。
  *
  * 凹口深度（32dp）小于球底（44dp），曲线下缘被圆形按钮盖住 → 不露背景月牙。
+ *
+ * @param cornerRadius 药丸圆角（`Dock.pillRadius` = 24dp）。
+ *   **不强制等于高度一半** —— 24 < 34（高的一半）→ **切角胶囊**，不是完全胶囊。
  */
 private fun dockPath(
     width: Float,
     height: Float,
     notchHalf: Float,
     notchDepth: Float,
+    cornerRadius: Float,
 ): Path {
-    val r = height / 2f
+    val r = cornerRadius.coerceAtMost(height / 2f)
     val cx = width / 2f
     // 控制点比例照 `prototype/architecture.html` 的方案 A 实测（15/49、20/49）
     val c1 = notchHalf * 0.306f
@@ -314,7 +321,7 @@ private fun DockIcon(
     tab: DockTab,
     tint: Color,
     strokeWidth: androidx.compose.ui.unit.Dp?,
-    size: androidx.compose.ui.unit.Dp = DockTabIconSize,
+    size: androidx.compose.ui.unit.Dp = Dock.tabIconSize,
 ) {
     Canvas(modifier = Modifier.size(size)) {
         // ⚠️ **必须缩放坐标系**（真机定位出来的坑）：

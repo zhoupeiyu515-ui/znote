@@ -47,3 +47,7 @@ archive/design-2026-11/screenshots/
 
 # Nuphus 应用数据（记忆 / 会话，不入库）
 .nuphus/
+
+# Python 工具缓存
+__pycache__/
+*.pyc

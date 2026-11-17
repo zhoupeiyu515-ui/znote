@@ -46,6 +46,10 @@ object ZNoteColor {
     val BrandOnAmber = Color(0xFF201A10)
     /** Brand.OnAmber · 浅色形态。 */
     val BrandOnAmberLight = Color(0xFF201A10)
+    /** Brand.AmberInk · 深色形态。 */
+    val BrandAmberInk = Color(0xFFF0D0A8)
+    /** Brand.AmberInk · 浅色形态。 */
+    val BrandAmberInkLight = Color(0xFF7A4A12)
     /** Brand.CyanInk · 深色形态。 */
     val BrandCyanInk = Color(0xFFCDEBF2)
     /** Brand.CyanInk · 浅色形态。 */
@@ -244,17 +248,11 @@ object ZNoteColor {
     val DockPillSocketLight = Color(0xFFEDEBE6)
     /** Dock.FabTop · 深色形态。 */
     val DockFabTop = Color(0xFFF0C78E)
-    /**
-     * Dock.FabTop · 浅色形态。
-     *
-     * ⚠️ **不是纯黑**：定案是 `2A2F39 → 15191F` 的**深板岩灰渐变**（见
-     * `prototype/architecture.html:265`）。曾误写成 `1C1C1E`，且上下两端同值 →
-     * 渐变退化成一块死黑，真观感「又黑又大又平」（用户实测反馈）。
-     */
+    /** Dock.FabTop · 浅色形态。 */
     val DockFabTopLight = Color(0xFF2A2F39)
     /** Dock.FabBottom · 深色形态。 */
     val DockFabBottom = Color(0xFFE0A765)
-    /** Dock.FabBottom · 浅色形态（定案渐变的下端，必须与 Top 不同值才有层次）。 */
+    /** Dock.FabBottom · 浅色形态。 */
     val DockFabBottomLight = Color(0xFF15191F)
     /** Dock.FabLine · 深色形态。 */
     val DockFabLine = Color(0x4C785014)
@@ -314,6 +312,76 @@ object ZNoteColor {
     val ShadowLevel4 = Color(0x9E000000)
     /** Shadow.Level4 · 浅色形态。 */
     val ShadowLevel4Light = Color(0x3326221C)
+
+    // ---- 品牌色板 ----
+    /** Brand.CyanA07 · 深色形态。 */
+    val BrandCyanA07 = Color(0x127FD7E8)
+    /** Brand.CyanA07 · 浅色形态。 */
+    val BrandCyanA07Light = Color(0x120E6B7E)
+    /** Brand.CyanA12 · 深色形态。 */
+    val BrandCyanA12 = Color(0x1F7FD7E8)
+    /** Brand.CyanA12 · 浅色形态。 */
+    val BrandCyanA12Light = Color(0x1F0E6B7E)
+    /** Brand.CyanA20 · 深色形态。 */
+    val BrandCyanA20 = Color(0x337FD7E8)
+    /** Brand.CyanA20 · 浅色形态。 */
+    val BrandCyanA20Light = Color(0x330E6B7E)
+    /** Brand.CyanA28 · 深色形态。 */
+    val BrandCyanA28 = Color(0x477FD7E8)
+    /** Brand.CyanA28 · 浅色形态。 */
+    val BrandCyanA28Light = Color(0x470E6B7E)
+    /** Brand.CyanA35 · 深色形态。 */
+    val BrandCyanA35 = Color(0x597FD7E8)
+    /** Brand.CyanA35 · 浅色形态。 */
+    val BrandCyanA35Light = Color(0x590E6B7E)
+    /** Brand.CyanA50 · 深色形态。 */
+    val BrandCyanA50 = Color(0x807FD7E8)
+    /** Brand.CyanA50 · 浅色形态。 */
+    val BrandCyanA50Light = Color(0x800E6B7E)
+    /** Brand.AmberA08 · 深色形态。 */
+    val BrandAmberA08 = Color(0x14E8B87A)
+    /** Brand.AmberA08 · 浅色形态。 */
+    val BrandAmberA08Light = Color(0x148F5C1E)
+    /** Brand.AmberA22 · 深色形态。 */
+    val BrandAmberA22 = Color(0x38E8B87A)
+    /** Brand.AmberA22 · 浅色形态。 */
+    val BrandAmberA22Light = Color(0x388F5C1E)
+    /** Brand.AmberA26 · 深色形态。 */
+    val BrandAmberA26 = Color(0x42E8B87A)
+    /** Brand.AmberA26 · 浅色形态。 */
+    val BrandAmberA26Light = Color(0x428F5C1E)
+    /** Brand.AmberA38 · 深色形态。 */
+    val BrandAmberA38 = Color(0x61E8B87A)
+    /** Brand.AmberA38 · 浅色形态。 */
+    val BrandAmberA38Light = Color(0x618F5C1E)
+    /** Brand.GreenA10 · 深色形态。 */
+    val BrandGreenA10 = Color(0x1A9CD5AE)
+    /** Brand.GreenA10 · 浅色形态。 */
+    val BrandGreenA10Light = Color(0x1A2E6B4F)
+    /** Brand.GreenA26 · 深色形态。 */
+    val BrandGreenA26 = Color(0x429CD5AE)
+    /** Brand.GreenA26 · 浅色形态。 */
+    val BrandGreenA26Light = Color(0x422E6B4F)
+    /** Brand.GreenA38 · 深色形态。 */
+    val BrandGreenA38 = Color(0x619CD5AE)
+    /** Brand.GreenA38 · 浅色形态。 */
+    val BrandGreenA38Light = Color(0x612E6B4F)
+    /** Brand.DangerA06 · 深色形态。 */
+    val BrandDangerA06 = Color(0x0FE0705A)
+    /** Brand.DangerA06 · 浅色形态。 */
+    val BrandDangerA06Light = Color(0x0FA63A22)
+    /** Brand.DangerA10 · 深色形态。 */
+    val BrandDangerA10 = Color(0x1AE0705A)
+    /** Brand.DangerA10 · 浅色形态。 */
+    val BrandDangerA10Light = Color(0x1AA63A22)
+    /** Brand.DangerA30 · 深色形态。 */
+    val BrandDangerA30 = Color(0x4CE0705A)
+    /** Brand.DangerA30 · 浅色形态。 */
+    val BrandDangerA30Light = Color(0x4CA63A22)
+    /** Brand.DangerA48 · 深色形态。 */
+    val BrandDangerA48 = Color(0x7AE0705A)
+    /** Brand.DangerA48 · 浅色形态。 */
+    val BrandDangerA48Light = Color(0x7AA63A22)
 }
 
 /**
@@ -333,6 +401,7 @@ data class ZNotePalette(
     val brandAmberFillTop: Color,
     val brandAmberFillBottom: Color,
     val brandOnAmber: Color,
+    val brandAmberInk: Color,
     val brandCyanInk: Color,
     val brandOnCyan: Color,
     val brandCyanWash1: Color,
@@ -393,9 +462,26 @@ data class ZNotePalette(
     val shadowLevel2: Color,
     val shadowLevel3: Color,
     val shadowLevel4: Color,
+    val brandCyanA07: Color,
+    val brandCyanA12: Color,
+    val brandCyanA20: Color,
+    val brandCyanA28: Color,
+    val brandCyanA35: Color,
+    val brandCyanA50: Color,
+    val brandAmberA08: Color,
+    val brandAmberA22: Color,
+    val brandAmberA26: Color,
+    val brandAmberA38: Color,
+    val brandGreenA10: Color,
+    val brandGreenA26: Color,
+    val brandGreenA38: Color,
+    val brandDangerA06: Color,
+    val brandDangerA10: Color,
+    val brandDangerA30: Color,
+    val brandDangerA48: Color,
 )
 
-/** 深色形态（默认） —— 全部 67 个 token 的取值。 */
+/** 深色形态（默认） —— 全部 85 个 token 的取值。 */
 val DarkPalette = ZNotePalette(
     brandAmber = ZNoteColor.BrandAmber,
     brandCyan = ZNoteColor.BrandCyan,
@@ -404,6 +490,7 @@ val DarkPalette = ZNotePalette(
     brandAmberFillTop = ZNoteColor.BrandAmberFillTop,
     brandAmberFillBottom = ZNoteColor.BrandAmberFillBottom,
     brandOnAmber = ZNoteColor.BrandOnAmber,
+    brandAmberInk = ZNoteColor.BrandAmberInk,
     brandCyanInk = ZNoteColor.BrandCyanInk,
     brandOnCyan = ZNoteColor.BrandOnCyan,
     brandCyanWash1 = ZNoteColor.BrandCyanWash1,
@@ -464,9 +551,26 @@ val DarkPalette = ZNotePalette(
     shadowLevel2 = ZNoteColor.ShadowLevel2,
     shadowLevel3 = ZNoteColor.ShadowLevel3,
     shadowLevel4 = ZNoteColor.ShadowLevel4,
+    brandCyanA07 = ZNoteColor.BrandCyanA07,
+    brandCyanA12 = ZNoteColor.BrandCyanA12,
+    brandCyanA20 = ZNoteColor.BrandCyanA20,
+    brandCyanA28 = ZNoteColor.BrandCyanA28,
+    brandCyanA35 = ZNoteColor.BrandCyanA35,
+    brandCyanA50 = ZNoteColor.BrandCyanA50,
+    brandAmberA08 = ZNoteColor.BrandAmberA08,
+    brandAmberA22 = ZNoteColor.BrandAmberA22,
+    brandAmberA26 = ZNoteColor.BrandAmberA26,
+    brandAmberA38 = ZNoteColor.BrandAmberA38,
+    brandGreenA10 = ZNoteColor.BrandGreenA10,
+    brandGreenA26 = ZNoteColor.BrandGreenA26,
+    brandGreenA38 = ZNoteColor.BrandGreenA38,
+    brandDangerA06 = ZNoteColor.BrandDangerA06,
+    brandDangerA10 = ZNoteColor.BrandDangerA10,
+    brandDangerA30 = ZNoteColor.BrandDangerA30,
+    brandDangerA48 = ZNoteColor.BrandDangerA48,
 )
 
-/** 浅色形态 —— 全部 67 个 token 的取值。 */
+/** 浅色形态 —— 全部 85 个 token 的取值。 */
 val LightPalette = ZNotePalette(
     brandAmber = ZNoteColor.BrandAmberLight,
     brandCyan = ZNoteColor.BrandCyanLight,
@@ -475,6 +579,7 @@ val LightPalette = ZNotePalette(
     brandAmberFillTop = ZNoteColor.BrandAmberFillTopLight,
     brandAmberFillBottom = ZNoteColor.BrandAmberFillBottomLight,
     brandOnAmber = ZNoteColor.BrandOnAmberLight,
+    brandAmberInk = ZNoteColor.BrandAmberInkLight,
     brandCyanInk = ZNoteColor.BrandCyanInkLight,
     brandOnCyan = ZNoteColor.BrandOnCyanLight,
     brandCyanWash1 = ZNoteColor.BrandCyanWash1Light,
@@ -535,4 +640,21 @@ val LightPalette = ZNotePalette(
     shadowLevel2 = ZNoteColor.ShadowLevel2Light,
     shadowLevel3 = ZNoteColor.ShadowLevel3Light,
     shadowLevel4 = ZNoteColor.ShadowLevel4Light,
+    brandCyanA07 = ZNoteColor.BrandCyanA07Light,
+    brandCyanA12 = ZNoteColor.BrandCyanA12Light,
+    brandCyanA20 = ZNoteColor.BrandCyanA20Light,
+    brandCyanA28 = ZNoteColor.BrandCyanA28Light,
+    brandCyanA35 = ZNoteColor.BrandCyanA35Light,
+    brandCyanA50 = ZNoteColor.BrandCyanA50Light,
+    brandAmberA08 = ZNoteColor.BrandAmberA08Light,
+    brandAmberA22 = ZNoteColor.BrandAmberA22Light,
+    brandAmberA26 = ZNoteColor.BrandAmberA26Light,
+    brandAmberA38 = ZNoteColor.BrandAmberA38Light,
+    brandGreenA10 = ZNoteColor.BrandGreenA10Light,
+    brandGreenA26 = ZNoteColor.BrandGreenA26Light,
+    brandGreenA38 = ZNoteColor.BrandGreenA38Light,
+    brandDangerA06 = ZNoteColor.BrandDangerA06Light,
+    brandDangerA10 = ZNoteColor.BrandDangerA10Light,
+    brandDangerA30 = ZNoteColor.BrandDangerA30Light,
+    brandDangerA48 = ZNoteColor.BrandDangerA48Light,
 )

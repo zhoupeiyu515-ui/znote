@@ -45,7 +45,7 @@
 15. **威胁模型已定档 T3**：中继侧校验**可被绕过**（平台被攻破）→ **客户端必须自己验签 + 验签名链**，任何一层都不得只依赖中继的校验结果。签名链（`sign_msg` 末尾加 32 字节 `prev_hash`）是必做项。见 `docs/SPEC-core-crypto.md` §0.1 / §0.2 / §3.6。
 16. **视觉层优先用自建组件**（D35）：**放弃 Material You 动态取色与 M3 视觉规范**（颜色 / 组件 / 排版全部自建）—— 决定性论据是**动态取色与玻璃材质原理互斥**（动态取色把界面染成壁纸色 → 背后无可折射内容 → 玻璃退化成"带壁纸色的模糊糊"）。**交互模型仍是 M3**（手势 / 导航语义 / 返回行为不变，D30 保留）。自建组件清单与材质配方见 `docs/DESIGN-ui.md` §3–§4。仍在用 M3 组件的过渡界面**必须**走固定色板（`MaterialTheme.colorScheme` 由 `ZNotePalette` 构造），**不得再引入动态取色**。
 17. **设计体系 = 固定品牌色板 + 全自建组件 + 自建字阶 + 玻璃材质**（D35，取代 D30 的**视觉层**；D30 的交互层仍有效）：**不使用** Fluent UI（桌面平台语言，与手机捕获场景错配）；**不采用** Apple HIG 作当前规范（Android 无系统对应物；iOS 将来做时视觉与交互均另定）。**深浅两套并行**（深色为默认形态）—— 浅色版**不是反色**，约一半 token 语义方向翻转（亮边 → 暗边、强调色整体加深）。**不做逐像素折射**（需 AGSL + API 33 + 降级分支）。**不打包字体**（衬线用系统 Noto Serif CJK）。
-18. **全部颜色都是固定值**（D35 起不再有任何"随壁纸变"的颜色），**状态色尤其必须固定**（"完成"不能变红）。跨端 token 唯一数据源 = `docs/design-tokens.json`（**67 个色 token × 深浅 2 套 + 5 级字阶 + 16 个尺寸**），Android 侧 Kotlin token 与之同值（由 `core-cli/tests/tokens.rs` **双向全集断言**）。**改 token 的顺序固定**：改 JSON → 跑 `python tools/gen_color_kt.py` → 跑 `cargo test` —— **禁止手改 Kotlin 常量**。
+18. **全部颜色都是固定值**（D35 起不再有任何"随壁纸变"的颜色），**状态色尤其必须固定**（"完成"不能变红）。跨端 token 唯一数据源 = `docs/design-tokens.json`（**85 个色 token × 深浅 2 套 + 8 级字阶 + 27 个尺寸 + 交互状态 + 响应式**），动效另立 `docs/design-motion.json`（**与 token 并列但独立** —— SPEC-ui §5 明文决策，时长跨端不共享）。Android 侧 Kotlin token 与之同值、HTML 设计稿与 legacy 原型与之同源（均由 `core-cli/tests/tokens.rs` **双向全集断言**，共 13 项）。**改 token 的顺序固定**：改 JSON → 跑 `python tools/gen_color_kt.py` → 跑 `python tools/gen_html_css.py` → 跑 `cargo test` —— **禁止手改 Kotlin 常量、禁止手改 HTML 的 `@generated` 区块**。
 19. **差异化共存模型**：多种记录范式 / 人群垂直 / 价值链路的差异**必须落在 `type_def`（数据）层** —— 差异落在数据里 = 新增形态只需插数据 + 加渲染器；差异落在代码里 = 每加一种形态多一份发版成本，"共存"变成负债。**不得为某类人群或某条范式新建独立的架构分支或独立数据模型**。见 `docs/PRODUCT-plan.md` §5.7 与 `docs/DESIGN-decisions.md` D31。
 20. **应用更新的信任根 = Android 签名验证（独立于中继）**：更新通道（局域网 / 中继）**一律视为不可信**，客户端**必须**校验 APK 的**签名证书指纹**与**已安装版本**一致（动态读取，不硬编码），并**本地记录已安装过的最高 `versionCode`** 以防降级。**release 必须用专用 keystore**（不得依赖 SDK 自动生成的公开 debug keystore）。**禁止静默安装**（平台不允许，也不需要）。见 `docs/SPEC-update.md` 与 D34。
 
@@ -261,10 +261,13 @@ Z-Note/
 | `docs/SPEC-update.md` | 应用内更新规格（版本清单协议 / 信任根 / 安装路径 / 失败文案 / 发版流程） | **改规格先改文档** |
 | `docs/archive/AUDIT-stageA.md` | 阶段 A 审查报告（规格逐条对照 / 21 项发现 / 本次改动 / 剩余待办） | 阶段变更时更新 |
 | `docs/DESIGN-ui.md` | 设计系统（**D35：固定品牌色板 + 全自建组件 + 自建字阶 + 玻璃材质，深浅两套**） | 追加不删改 |
-| `docs/design-tokens.json` | 跨端 token 唯一数据源（**67 色 token × 深浅 2 套 + 5 级字阶 + 16 尺寸**） | 与 `DESIGN-ui.md` 同步 |
+| `docs/design-tokens.json` | 跨端 token 唯一数据源（**85 色 token × 深浅 2 套 + 8 级字阶 + 27 尺寸 + 交互状态 + 响应式**） | 与 `DESIGN-ui.md` 同步 |
+| `docs/design-motion.json` | 动效 token（**与 token 并列但独立** —— 时长跨端不共享，SPEC-ui §5 决策） | 与 `SPEC-ui.md` §3.2 同步 |
+| `docs/SCREEN-MAP.md` | **26 屏对照表**（legacy 现状 / 定案 / SPEC 条目 / 状态）—— 改 legacy 前必查 | 逐屏核对时更新 |
 | `docs/DESIGN-decisions.md` | 决策史（定了什么 / 为什么 / 否决了什么） | 追加不删改 |
 | `docs/RESEARCH-competitors.md` | 竞品借鉴清单 | 追加不删改 |
-| `docs/HANDOFF.md` | 交接说明 | 每次阶段变更更新 |
+| `docs/HANDOFF.md` | 交接说明（主入口） | 每次阶段变更更新 |
+| `docs/HANDOFF-design-spec.md` | **设计规范线交接**（角色分工 / 13 项门禁 / 关键决策 / 环境坑） | 该线变更时更新 |
 | `README.md` | 简介与快速开始 | 随代码更新 |
 
 ### 6.2 交付物清单

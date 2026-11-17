@@ -13,52 +13,197 @@
    ============================================================ */
 
 /* ---------- 1. M3 基线色板（Material 3 baseline） ---------- */
+/* @generated:legacy-tokens */
+/* ---- M3 语义变量 → Z-Note 品牌 token（保留 M3 命名）----
+   主操作色单独用 --zn-action（琥珀）；--primary 作高亮色（青）。 */
 :root{
-  /* 语义色 —— Material You 动态取色的基线表现（浅色） */
-  --primary:#6750A4; --on-primary:#FFFFFF; --primary-container:#EADDFF; --on-primary-container:#21005D;
-  --secondary:#625B71; --on-secondary:#FFFFFF; --secondary-container:#E8DEF8; --on-secondary-container:#1D192B;
-  --tertiary:#7D5260; --on-tertiary:#FFFFFF; --tertiary-container:#FFD8E4; --on-tertiary-container:#31111D;
-  --error:#B3261E; --on-error:#FFFFFF; --error-container:#F9DEDC; --on-error-container:#410E0B;
-  --background:#FFFBFE; --on-background:#1C1B1F;
-  --surface:#FFFBFE; --on-surface:#1C1B1F;
-  --surface-variant:#E7E0EC; --on-surface-variant:#49454F;
-  --outline:#79747E; --outline-variant:#CAC4D0;
-  --sc-lowest:#FFFFFF; --sc-low:#F7F2FA; --sc:#F3EDF7; --sc-high:#ECE6F0; --sc-highest:#E6E0E9;
-  --inverse-surface:#313033; --inverse-on-surface:#F4EFF4; --inverse-primary:#D0BCFF;
+  --primary:#0E6B7EFF;
+  --on-primary:#FFFFFFFF;
+  --primary-container:#FFFFFF9E;
+  --on-primary-container:#1A1A1CFF;
+  --inverse-primary:#0E6B7EFF;
+  --secondary:#000000A8;
+  --on-secondary:#F2F1EEFF;
+  --secondary-container:#FFFFFF8C;
+  --on-secondary-container:#1A1A1CFF;
+  --tertiary:#00000094;
+  --on-tertiary:#F2F1EEFF;
+  --tertiary-container:#FFFFFF8C;
+  --on-tertiary-container:#1A1A1CFF;
+  --error:#A63A22FF;
+  --on-error:#F2F1EEFF;
+  --error-container:#FFFFFF8C;
+  --on-error-container:#A63A22FF;
+  --background:#F2F1EEFF;
+  --on-background:#1A1A1CFF;
+  --surface:#F2F1EEFF;
+  --on-surface:#1A1A1CFF;
+  --surface-variant:#FFFFFF8C;
+  --on-surface-variant:#00000094;
+  --outline:#00000094;
+  --outline-variant:#1212181F;
+  --sc-lowest:#F2F1EEFF;
+  --sc-low:#FFFFFF8C;
+  --sc:#FFFFFF8C;
+  --sc-high:#FFFFFF9E;
+  --sc-highest:#FFFFFFEB;
+  --inverse-surface:#1A1A1CFF;
+  --inverse-on-surface:#F2F1EEFF;
+  --status-done:#2E6B4FFF;
   --scrim:rgba(0,0,0,.32);
-
-  /* 状态语义色 —— design-tokens.json（不随动态取色变化） */
-  --status-done:#2E6B4F;
-
-  /* 间距 token —— design-tokens.json */
-  --space-xs:4px; --space-sm:8px; --space-md:12px; --space-lg:16px; --space-xl:24px; --space-xxl:32px;
-
-  /* 形状 —— M3 Shapes */
-  --shape-xs:4px; --shape-sm:8px; --shape-md:12px; --shape-lg:16px; --shape-xl:28px; --shape-full:999px;
-
-  /* 动效 token —— SPEC-ui.md §3.2 */
-  --dur-xs:100ms; --dur-sm:150ms; --dur-md:250ms; --dur-std:300ms; --dur-lg:400ms;
-  --ease-standard:cubic-bezier(.2,0,0,1);
+  --space-xs:4px;
+  --space-sm:8px;
+  --space-md:12px;
+  --space-lg:16px;
+  --space-xl:24px;
+  --space-xxl:32px;
+  --dur-xs:100ms;
+  --dur-sm:150ms;
+  --dur-md:250ms;
+  --dur-std:300ms;
+  --dur-lg:400ms;
+  --ease-standard:cubic-bezier(0.2,0,0,1);
   --ease-decelerate:cubic-bezier(0,0,0,1);
-  --ease-accelerate:cubic-bezier(.3,0,1,1);
+  --ease-accelerate:cubic-bezier(0.3,0,1,1);
+  --ease-linear:cubic-bezier(0,0,1,1);
 
-  /* 设备 */
+  /* ---- --zn-* 品牌 token（与 architecture.html 同源）---- */
+  --zn-bg:#F2F1EEFF;
+  --zn-text:#1A1A1CFF;
+  --zn-text-2:#000000A8;
+  --zn-text-3:#00000094;
+  --zn-hair:#1212181F;
+  --zn-accent:#0E6B7EFF;
+  --zn-accent-ink:#0E6B7EFF;
+  --zn-on-accent:#FFFFFFFF;
+  --zn-action:#8F5C1EFF;
+  --zn-action-ink:#201A10FF;
+  --zn-amber-ink:#7A4A12FF;
+  --zn-done:#2E6B4FFF;
+  --zn-danger:#A63A22FF;
+  --zn-glass:#FFFFFF8C;
+  --zn-glass-2:#FFFFFF9E;
+  --zn-glass-line:#12121821;
+  --zn-glass-top:#FFFFFFEB;
+  --zn-dock-fill:#FFFFFFFF;
+  --zn-dock-line:#1212181A;
+  --zn-shadow:#26221C2E;
+  --zn-shadow-1:#26221C24;
+  --zn-shadow-2:#26221C29;
+  --zn-shadow-4:#26221C33;
+  --zn-overlay-scrim:#2E2A2466;
+  --zn-overlay-sheet:#FFFFFFFF;
+  --zn-overlay-fade:#F2F1EEDB;
+  --zn-overlay-dock:#FAF9F6D6;
+  --zn-input-bg:#00000009;
+  --zn-glass-hair-strong:#12121833;
+  --zn-dock-fab-top:#2A2F39FF;
+  --zn-dock-fab-bottom:#15191FFF;
+  --zn-dock-fab-line:#00000080;
+  --zn-dock-fab-ink:#FFFFFFFF;
+  --zn-dock-fab-inner:#FFFFFFEB;
+  --zn-dock-fab-shadow:#26221C29;
+  --zn-s-xs:4px;
+  --zn-s-sm:8px;
+  --zn-s-md:12px;
+  --zn-s-lg:16px;
+  --zn-s-xl:24px;
+  --zn-s-xxl:32px;
+  --zn-dock-height:68px;
+  --zn-dock-side-margin:16px;
+  --zn-dock-bottom-margin:8px;
+  --zn-dock-tab-padding:18px;
+  --zn-dock-tab-icon-size:28px;
+  --zn-dock-tab-label-size:11px;
+  --zn-dock-tab-dot-size:3px;
+  --zn-dock-fab-diameter:70px;
+  --zn-dock-fab-lift:26px;
+  --zn-dock-fab-icon-size:26px;
+  --zn-dock-pill-radius:24px;
+  --zn-dock-notch-half-width:42px;
+  --zn-dock-notch-depth:32px;
+  --zn-dock-tab-icon-stroke:1.7;
+  --zn-dock-tab-icon-stroke-active:2.2;
+  --zn-dock-tab-label-spacing:0.10em;
+  --zn-dock-fab-icon-stroke:2.2;
+
+  /* ---- 设备框（legacy 私有，不属于产品 token）---- */
   --dev-w:412px; --dev-h:880px; --dev-scale:.82;
 }
+
 html[data-theme="dark"]{
-  --primary:#D0BCFF; --on-primary:#381E72; --primary-container:#4F378B; --on-primary-container:#EADDFF;
-  --secondary:#CCC2DC; --on-secondary:#332D41; --secondary-container:#4A4458; --on-secondary-container:#E8DEF8;
-  --tertiary:#EFB8C8; --on-tertiary:#492532; --tertiary-container:#633B48; --on-tertiary-container:#FFD8E4;
-  --error:#F2B8B5; --on-error:#601410; --error-container:#8C1D18; --on-error-container:#F9DEDC;
-  --background:#1C1B1F; --on-background:#E6E1E5;
-  --surface:#1C1B1F; --on-surface:#E6E1E5;
-  --surface-variant:#49454F; --on-surface-variant:#CAC4D0;
-  --outline:#938F99; --outline-variant:#49454F;
-  --sc-lowest:#0F0E11; --sc-low:#1D1B20; --sc:#211F26; --sc-high:#2B2930; --sc-highest:#36343B;
-  --inverse-surface:#E6E1E5; --inverse-on-surface:#313033; --inverse-primary:#6750A4;
-  --scrim:rgba(0,0,0,.55);
-  --status-done:#9CD5AE;
-}
+  --primary:#7FD7E8FF;
+  --on-primary:#06222AFF;
+  --primary-container:#FFFFFF0D;
+  --on-primary-container:#F2F2F4FF;
+  --inverse-primary:#7FD7E8FF;
+  --secondary:#FFFFFFA8;
+  --on-secondary:#07070AFF;
+  --secondary-container:#FFFFFF0A;
+  --on-secondary-container:#F2F2F4FF;
+  --tertiary:#FFFFFF85;
+  --on-tertiary:#07070AFF;
+  --tertiary-container:#FFFFFF0A;
+  --on-tertiary-container:#F2F2F4FF;
+  --error:#E0705AFF;
+  --on-error:#07070AFF;
+  --error-container:#FFFFFF0A;
+  --on-error-container:#E0705AFF;
+  --background:#07070AFF;
+  --on-background:#F2F2F4FF;
+  --surface:#07070AFF;
+  --on-surface:#F2F2F4FF;
+  --surface-variant:#FFFFFF0A;
+  --on-surface-variant:#FFFFFF85;
+  --outline:#FFFFFF85;
+  --outline-variant:#FFFFFF17;
+  --sc-lowest:#07070AFF;
+  --sc-low:#FFFFFF0A;
+  --sc:#FFFFFF0A;
+  --sc-high:#FFFFFF0D;
+  --sc-highest:#FFFFFF66;
+  --inverse-surface:#F2F2F4FF;
+  --inverse-on-surface:#07070AFF;
+  --status-done:#9CD5AEFF;
+
+  /* ---- --zn-* 品牌 token（深色）---- */
+  --zn-bg:#07070AFF;
+  --zn-text:#F2F2F4FF;
+  --zn-text-2:#FFFFFFA8;
+  --zn-text-3:#FFFFFF85;
+  --zn-hair:#FFFFFF17;
+  --zn-accent:#7FD7E8FF;
+  --zn-accent-ink:#CDEBF2FF;
+  --zn-on-accent:#06222AFF;
+  --zn-action:#E8B87AFF;
+  --zn-action-ink:#201A10FF;
+  --zn-amber-ink:#F0D0A8FF;
+  --zn-done:#9CD5AEFF;
+  --zn-danger:#E0705AFF;
+  --zn-glass:#FFFFFF0A;
+  --zn-glass-2:#FFFFFF0D;
+  --zn-glass-line:#FFFFFF24;
+  --zn-glass-top:#FFFFFF66;
+  --zn-dock-fill:#20232EFF;
+  --zn-dock-line:#FFFFFF38;
+  --zn-shadow:#0000008C;
+  --zn-shadow-1:#00000073;
+  --zn-shadow-2:#00000080;
+  --zn-shadow-4:#0000009E;
+  --zn-overlay-scrim:#030408A8;
+  --zn-overlay-sheet:#121218FF;
+  --zn-overlay-fade:#0A0A10CC;
+  --zn-overlay-dock:#0A0A10C7;
+  --zn-input-bg:#00000047;
+  --zn-glass-hair-strong:#FFFFFF29;
+  --zn-dock-fab-top:#F0C78EFF;
+  --zn-dock-fab-bottom:#E0A765FF;
+  --zn-dock-fab-line:#7850144C;
+  --zn-dock-fab-ink:#201A10FF;
+  --zn-dock-fab-inner:#FFFFFF52;
+  --zn-dock-fab-shadow:#00000080;
+}/* @end @generated:legacy-tokens */
+
 
 /* ---------- 2. 页面外壳（评审台） ---------- */
 *{box-sizing:border-box;margin:0;padding:0}
@@ -150,6 +295,58 @@ html[data-page-theme="light"] .notes code{background:#F3EDF7;color:#1C1B1F}
 /* ---------- 3. M3 组件 ---------- */
 svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;height:20px}
 .tag svg{width:13px;height:13px;vertical-align:-2px}
+/* ---------- 刊头（mast）---------- */
+/* 依据 architecture.html 今日屏定案：眉标 + 主标题 + 摘要 */
+/* ---------- 待整理（S29）---------- */
+/* 定案：捕获的固定落点 —— 每条给三个快捷动作（→待办 / 笔记 / 丢弃） */
+.tidyfilters{display:flex;gap:8px;padding:0 var(--space-lg) 10px}
+.tidyfilters span{
+  font-size:12.5px;padding:5px 11px;border-radius:999px;cursor:pointer;
+  border:1px solid var(--outline-variant);color:var(--on-surface-variant);
+}
+.tidyfilters span.on{background:var(--primary-container);color:var(--on-primary-container);border-color:transparent;font-weight:500}
+.tidystrip{
+  padding:12px 14px;border-radius:12px;margin-bottom:8px;
+  background:var(--sc-low);border:1px solid var(--outline-variant);
+}
+.tidystrip .st{display:flex;align-items:center;gap:8px}
+.tidystrip .st b{
+  font-size:10.5px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--primary);
+}
+.tidystrip .st em{font-style:normal;font-size:12px;color:var(--on-surface-variant)}
+.tidystrip .sh{font-size:14px;line-height:1.45;color:var(--on-surface);margin-top:6px}
+.tidystrip .sf{display:flex;align-items:center;gap:8px;margin-top:9px}
+.tidystrip .sf .tm{font-family:var(--font-mono);font-size:11px;color:var(--outline)}
+.tidystrip .acts{display:flex;gap:6px;margin-top:9px}
+.tidystrip .acts button{
+  font:inherit;font-size:12.5px;font-weight:500;padding:5px 12px;border-radius:8px;cursor:pointer;
+  border:1px solid var(--outline-variant);background:transparent;color:var(--on-surface-variant);
+}
+.tidystrip .acts button.pri{background:var(--primary);color:var(--on-primary);border-color:transparent}
+.tidystrip .acts button:active{background:var(--surface-variant)}
+.tidystrip .acts button.danger{color:var(--error)}
+
+.mast{padding:var(--space-lg) var(--space-lg) var(--space-sm)}
+.mast .head{display:flex;align-items:flex-start;gap:8px}
+.mast .head .k{
+  font-family:var(--font-mono);font-size:10.5px;letter-spacing:.14em;
+  color:var(--on-surface-variant);text-transform:uppercase;
+}
+.mast .head .k b{font-weight:600;color:var(--primary)}
+.mast h1{
+  font-family:var(--font-serif);font-size:26px;font-weight:600;line-height:1.2;
+  color:var(--on-surface);margin-top:6px;letter-spacing:-.2px;
+}
+.mast .s{font-size:12.5px;color:var(--on-surface-variant);margin-top:5px}
+.mast .bell{
+  width:34px;height:34px;border-radius:var(--shape-full);
+  display:flex;align-items:center;justify-content:center;
+  background:var(--surface-variant);color:var(--on-surface-variant);
+  flex:none;
+}
+.mast .bell svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
 .appbar{
   flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 4px;min-height:56px;
   background:var(--surface);color:var(--on-surface);
@@ -388,6 +585,41 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 /* 减弱动效 —— SPEC-ui §3.6 */
 html[data-motion="reduced"] *{animation-duration:.05ms !important;transition-duration:.05ms !important}
 html[data-motion="reduced"] .screen.enter{opacity:1}
+/* @generated:legacy-dock-css */
+/* ---- 悬浮药丸底栏（Z-Note 方案 A 定案）----
+   几何取自 design-tokens.json 的 Dock.* 段，与 architecture.html 同源。
+   四格 tab（今日/待整理/全部/我的）+ 中央记录键。 */
+.zndock{
+  position:absolute;left:var(--zn-dock-side-margin);right:var(--zn-dock-side-margin);
+  bottom:var(--zn-dock-bottom-margin);height:var(--zn-dock-height);z-index:9;
+  pointer-events:none;
+}
+.zndock__pill{position:absolute;inset:0;width:100%;height:100%;overflow:visible;
+  filter:drop-shadow(0 10px 22px rgba(0,0,0,.30));}
+.zndock__tabs{position:absolute;inset:0;display:flex;align-items:center;
+  padding:0 var(--zn-dock-tab-padding);pointer-events:auto;}
+.zndock__tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;
+  color:var(--zn-text-2);text-decoration:none;
+  font-size:var(--zn-dock-tab-label-size);letter-spacing:var(--zn-dock-tab-label-spacing);}
+.zndock__tabs a.on{color:var(--zn-accent);}
+.zndock__tabs a svg{width:var(--zn-dock-tab-icon-size);height:var(--zn-dock-tab-icon-size);
+  fill:none;stroke:currentColor;stroke-width:var(--zn-dock-tab-icon-stroke);
+  stroke-linecap:round;stroke-linejoin:round;}
+.zndock__tabs a.on svg{stroke-width:var(--zn-dock-tab-icon-stroke-active);}
+.zndock__tabs a.on::after{content:"";width:var(--zn-dock-tab-dot-size);
+  height:var(--zn-dock-tab-dot-size);border-radius:50%;background:var(--zn-accent);margin-top:1px;}
+.zndock__gap{flex:none;width:calc(var(--zn-dock-notch-half-width) * 2);}
+.zndock__fab{
+  position:absolute;left:50%;top:calc(-1 * var(--zn-dock-fab-lift));
+  width:var(--zn-dock-fab-diameter);height:var(--zn-dock-fab-diameter);
+  margin-left:calc(-1 * var(--zn-dock-fab-diameter) / 2);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;
+  background:linear-gradient(180deg,var(--zn-dock-fab-top),var(--zn-dock-fab-bottom));
+  color:var(--zn-dock-fab-ink);
+  box-shadow:0 6px 16px var(--zn-dock-fab-shadow), inset 0 1px 0 var(--zn-dock-fab-inner);
+}
+.zndock__fab svg{width:var(--zn-dock-fab-icon-size);height:var(--zn-dock-fab-icon-size);
+  fill:none;stroke:currentColor;stroke-width:var(--zn-dock-fab-icon-stroke);stroke-linecap:round;}/* @end @generated:legacy-dock-css */
 </style>
 </head>
 <body>
@@ -668,9 +900,9 @@ function doDelete(id){
   setTimeout(()=>snack("已移入回收站","撤销","undoDelete('"+id+"')"),120);
 }
 function undoDelete(id){
-  const i = TRASH.findIndex(b=>b.id===id);
-  if(i<0) return;
-  BLOCKS.unshift(TRASH.splice(i,1)[0]);
+  const b = BLOCKS.find(x=>x.id===id);
+  if(!b) return;
+  b.status = "inbox";
   go("#/home");
 }
 
@@ -736,6 +968,25 @@ function buildIndex(){
 function markIndex(hash){
   document.querySelectorAll("#index a").forEach(a=>a.classList.toggle("on", a.dataset.h===hash));
 }
+/* @generated:legacy-dock-html */
+/* 底栏一级页（悬浮药丸底栏只在这些页显示）—— D38 导航定案 */
+const TOP_LEVEL = {home:1,today:1,tidy:1,view:1,settings:1};
+const ZN_DOCK_HTML = `<div class="zndock">
+  <svg class="zndock__pill" viewBox="0 0 364 68">
+    <path d="M24,0 H140 C152.85,0 164.86,32 182,32 C199.14,32 211.15,0 224,0 H340 A24,24 0 0 1 364,24 V44 A24,24 0 0 1 340,68 H24 A24,24 0 0 1 0,44 V24 A24,24 0 0 1 24,0 Z" style="fill:var(--zn-dock-fill);stroke:var(--zn-dock-line)" stroke-width="1"/>
+  </svg>
+  <div class="zndock__tabs">
+    <a href="#/today"><svg viewBox="0 0 24 24"><path d="M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>今日</a>
+    <a href="#/view/inbox"><svg viewBox="0 0 24 24"><path d="M4 5h16v10l-3 4H7l-3-4z"/><path d="M4 15h4l1 2h6l1-2h4"/></svg>待整理</a>
+    <div class="zndock__gap"></div>
+    <a href="#/view"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>全部</a>
+    <a href="#/settings"><svg viewBox="0 0 24 24"><path d="M4.8 20.5c.6-4 3.5-6.4 7.2-6.4s6.6 2.4 7.2 6.4"/></svg>我的</a>
+  </div>
+  <div class="zndock__fab" onclick="location.hash='#/capture'">
+    <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+  </div>
+</div>`;
+/* @end @generated:legacy-dock-html */
 function render(){
   const hash = location.hash || "#/home";
   const key = hash.replace(/^#\//,"");
@@ -743,7 +994,7 @@ function render(){
   let id = "S01", fn = SCREENS.home, trans = "";
   const map = {
     "home":"S01","search":"S02","today":"S03","view":"S04","block":"S05","canvas":"S06","capture":"S07",
-    "attachment":"S08","types":"S09","type":"S10","prop":"S11","trash":"S12","settings":"S13",
+    "attachment":"S08","types":"S09","type":"S10","prop":"S11","trash":"S12","settings":"S13","tidy":"S29",
     "settings/capture":"S14","settings/wakeup":"S15","settings/appearance":"S16","settings/privacy":"S17",
     "settings/export":"S18","settings/sync":"S19","settings/about":"S20","update":"S21","onboarding":"S22",
     "transfer":"S23","error":"S25","settings/storage":"S26"
@@ -757,6 +1008,8 @@ function render(){
      否则从弹层里跳转会残留旧弹层 —— 与真机「返回即 dismiss」语义一致 */
   document.querySelectorAll("#device > .scrim, #device > .sheet, #device > .dialog").forEach(e=>e.remove());
   screen.innerHTML = fn(parts);
+  /* 悬浮药丸底栏（Z-Note 方案 A）：底栏 4 个 tab 是一级，全屏页不显示 */
+  if(TOP_LEVEL[norm]){ screen.insertAdjacentHTML('beforeend', ZN_DOCK_HTML); }
   screen.className = "screen enter"+(trans?" "+trans:"");
   if(POST){ const hook=POST; POST=null; setTimeout(hook,40); }
   CUR = hash; CURID = id;
@@ -989,38 +1242,137 @@ function todayQueueTab(){
     ? grp("到期",due)+grp("复习",review)+grp("待整理",tidy)
     : emptyState("today","今天没有要做的事","捕获到的东西会自动出现在这里");
 }
-function todayPlanTab(){
+function todayDayTab(){
   const list = planItems();
   const done = list.filter(b=>b.status==="done").length;
   const est = list.filter(b=>b.status!=="done").reduce((s,b)=>s+(b.est||0),0);
-  const s = reviewStats();
-  if(!list.length){
-    return emptyState("today","今天还没安排","从「队列」页签添加，或在条目里把「计划日期」设成今天");
-  }
   const stat = '<div class="pad" style="padding-top:6px;padding-bottom:12px;display:flex;gap:20px;font-size:13px;color:var(--on-surface-variant)">'+
     '<span><b style="color:var(--on-surface);font-weight:500">'+list.length+'</b> 项</span>'+
     '<span><b style="color:var(--on-surface);font-weight:500">'+done+'</b> 已完成</span>'+
     '<span>预计 <b style="color:var(--on-surface);font-weight:500">'+fmtEst(est)+'</b></span>'+
   '</div>';
+  return stat+list.map(b=>blockCard(b)).join("");
+}
+
+/* 复盘页签（定案的第三页签）：完成情况 / 延期 / 实际耗时 */
+function todayReviewTab(){
+  const s = reviewStats();
+  /* 定案：复盘页签**只放复盘内容**（完成情况 / 延期 / 实际耗时 / 生成笔记）；
+     计划列表与统计属于「今日」页签，不在这里重复。 */
   const reviewCard = '<div class="card" style="margin-top:4px;background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
       '<div style="font-size:14px;font-weight:500;margin-bottom:4px">今日完成 '+s.done.length+' / '+s.list.length+' · 延期 '+s.late.length+'</div>'+
       '<div style="font-size:12.5px;line-height:1.6;margin-bottom:10px">预计 '+fmtEst(s.est)+' · 实际 '+(s.actual?fmtEst(s.actual):"未填")+
         '（在生成的笔记里手填）</div>'+
       '<button class="btn" style="width:100%" onclick="genReview()">'+svg("edit")+'生成复盘笔记</button>'+
     '</div>';
-  return stat + list.map(planCard).join("") + reviewCard;
+  const late = s.late.length
+    ? sectionLabel("延期", s.late.length)+s.late.map(b=>planCard(b)).join("")
+    : "";
+  return reviewCard + late;
 }
 SCREENS.today = function(){
   const tab = STATE.todayTab || "queue";
+  /* 定案（architecture.html 今日屏）：刊头 + 三页签「队列 / 今日 / 复盘」 */
+  const due = BLOCKS.filter(b=>b.due && b.status!=="done").length;
+  const tidy = BLOCKS.filter(b=>b.status==="inbox").length;
+  const mast = '<div class="mast"><div class="head">'+
+      '<div style="flex:1">'+
+        '<div class="k">Z-NOTE / TODAY <b>01 / 04</b></div>'+
+        '<h1>今日</h1>'+
+        '<div class="s">'+due+' 项今天到期 · '+tidy+' 条待整理</div>'+
+      '</div>'+
+      '<div class="bell">'+svg("bell")+'</div>'+
+    '</div></div>';
   const seg = '<div class="seg">'+
       '<span class="'+(tab==="queue"?"on":"")+'" onclick="setTodayTab(\'queue\')">队列</span>'+
-      '<span class="'+(tab==="plan"?"on":"")+'" onclick="setTodayTab(\'plan\')">计划</span>'+
+      '<span class="'+(tab==="day"?"on":"")+'" onclick="setTodayTab(\'day\')">今日</span>'+
+      '<span class="'+(tab==="review"?"on":"")+'" onclick="setTodayTab(\'review\')">复盘</span>'+
     '</div>';
-  return appbar("今日",{back:true,center:true})+
-    '<div class="body">'+seg+
-      (tab==="queue" ? todayQueueTab() : todayPlanTab())+
-    '</div>';
+  const body = tab==="queue" ? todayQueueTab()
+            : tab==="day"   ? todayDayTab()
+            :                 todayReviewTab();
+  return mast+'<div class="body">'+seg+body+'</div>';
 };
+
+/* ============================================================
+   S29 · 待整理（捕获的固定落点 · INV-N1）
+   ============================================================ */
+/** 归类动作：→待办 / 笔记 / 丢弃。**单次写入 + 可撤销，不弹确认框**。 */
+function tidyAct(id, act){
+  const b = BLOCKS.find(x=>x.id===id);
+  if(!b) return;
+  const oldType = b.type, oldStatus = b.status;
+  if(act==="todo"){ b.type="todo"; b.status="open"; }
+  else if(act==="note"){ b.type="note"; b.status="open"; }
+  else if(act==="drop"){ b.status="trash"; }
+  render();
+  const label = {todo:"已转为待办",note:"已转为笔记",drop:"已丢弃"}[act];
+  setTimeout(()=>snack(label,"撤销","tidyUndo('"+id+"','"+oldType+"','"+oldStatus+"')"),80);
+}
+/** 撤销归类：还原类型与状态。 */
+function tidyUndo(id, type, status){
+  const b = BLOCKS.find(x=>x.id===id);
+  if(!b) return;
+  b.type = type; b.status = status;
+  render();
+}
+/** 超过 3 天未整理的条数（定案：超过 3 天未整理的单独计数）。 */
+function tidyOverdueCount(){
+  const t = new Date("2026-11-17T00:00:00");
+  return BLOCKS.filter(b=>{
+    if(b.status!=="inbox") return false;
+    const m = /(\d+)\s*天前/.exec(b.ts||"");
+    if(m) return parseInt(m[1],10) >= 3;
+    const hm = /(\d+)\s*小时前/.exec(b.ts||"");
+    if(hm) return false;
+    const mm = /(\d+)\s*分钟前/.exec(b.ts||"");
+    if(mm) return false;
+    return (b.ts||"").indexOf("昨天")>=0 || (b.ts||"").indexOf("前")>=0;
+  }).length;
+}
+
+SCREENS.tidy = function(){
+  const list = BLOCKS.filter(b=>b.status==="inbox");
+  const over = tidyOverdueCount();
+  const filter = STATE.tidyFilter || "all";
+  const shown = filter==="over" ? list.filter(b=>{
+      const m = /(\d+)\s*天前/.exec(b.ts||"");
+      return m ? parseInt(m[1],10) >= 3 : (b.ts||"").indexOf("昨天")>=0;
+    }) : list;
+
+  const oldest = list.length ? (list[list.length-1].ts||"") : "";
+  const mast = '<div class="mast"><div class="head">'+
+      '<div style="flex:1">'+
+        '<div class="k">Z-NOTE / INBOX <b>02 / 04</b></div>'+
+        '<h1>待整理</h1>'+
+        '<div class="s">'+list.length+' 条未分类'+(oldest?' · 最早的 '+oldest:'')+'</div>'+
+      '</div>'+
+      '<div class="bell">'+svg("bell")+'</div>'+
+    '</div></div>';
+
+  const filters = '<div class="tidyfilters">'+
+      '<span class="'+(filter==="all"?"on":"")+'" onclick="setTidyFilter(\'all\')">全部 '+list.length+'</span>'+
+      '<span class="'+(filter==="over"?"on":"")+'" onclick="setTidyFilter(\'over\')">超过 3 天 · '+over+'</span>'+
+    '</div>';
+
+  const rows = shown.map(b=>
+      '<div class="tidystrip">'+
+        '<div class="st"><b>未分类</b><em>'+(b.src||"捕获")+'</em></div>'+
+        '<div class="sh">'+b.title+'</div>'+
+        '<div class="sf"><span class="tm">'+(b.ts||"")+'</span></div>'+
+        '<div class="acts">'+
+          '<button class="pri" onclick="tidyAct(\''+b.id+'\',\'todo\')">→ 待办</button>'+
+          '<button onclick="tidyAct(\''+b.id+'\',\'note\')">笔记</button>'+
+          '<button class="danger" onclick="tidyAct(\''+b.id+'\',\'drop\')">丢弃</button>'+
+        '</div>'+
+      '</div>').join("");
+
+  const body = shown.length ? rows
+    : emptyState("inbox", filter==="over"?"没有超过 3 天的条目":"没有待整理的条目","捕获到的东西会先落在这里");
+  return mast+'<div class="body">'+filters+body+'</div>';
+};
+
+function setTidyFilter(f){ STATE.tidyFilter = f; render(); }
 
 /* ============================================================
    S04 · 视图页
@@ -1294,7 +1646,7 @@ SCREENS.prop = function(parts){
    S12 · 回收站
    ============================================================ */
 SCREENS.trash = function(){
-  const rows = TRASH.map(b=>{
+  const rows = BLOCKS.filter(b=>b.status==="trash").map(b=>{
     const faded = b.left==="已淡出";
     return '<div class="card" style="'+(faded?"opacity:.45":"")+'">'+
       '<div class="hd">'+b.title+'</div>'+
