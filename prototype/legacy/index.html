@@ -1263,7 +1263,9 @@ const STATE = { view:"recent", query:"", trash:[], toast:null, settings:{wakeLoc
 /* ---------- 通用组件 ---------- */
 function appbar(title, o){
   o = o || {};
-  const left = o.back ? '<div class="ic" onclick="go(\''+(o.backHash||'#/home')+'\')" role="button">'+svg("back")+'</div>' : '';
+  /* 返回箭头：优先回真实上一级（见 navBack），无历史时才用本屏声明的上级 */
+  const backArg = o.backHash ? "'" + o.backHash + "'" : "";
+  const left = o.back ? '<div class="ic" onclick="navBack(' + backArg + ')" role="button">'+svg("back")+'</div>' : '';
   const right = (o.right||"") + (o.more ? '<div class="ic" onclick="openMenu()" role="button">'+svg("more")+'</div>' : "");
   return '<div class="appbar'+(o.sub?" sub":"")+'">'+left+
     '<div class="title'+(o.center?" center":"")+'">'+(o.title||title)+'</div>'+right+'</div>';
@@ -1451,9 +1453,23 @@ const NOTES = {
   "S26":"**只允许清理「缓存」与「已上传成功的云端副本」** —— 本地正本不可一键清除（否则违反「数据是用户的」与「捕获永不失败」）。<br>**清理不删条目** —— 删条目走回收站（D27）。<br>不提供「清空全部」。"
 };
 let CUR = "#/home", CURID = "S01";
+/* 本站内导航层数 —— 用于「返回上一级」：
+ * 优先走**真实来源**（今日 → 卡片 → 返回就回今日，而不是回首页）；
+ * 无历史可用（直接打开某个子页链接）时，才回落到该屏声明的上级 `backHash`。
+ * ⚠️ 之前所有子页都回 `#/home`（appbar 的默认值写死），层级语义全丢 —— 2026-11-19 修。 */
+let NAVN = 0, GOING_BACK = false;
 function go(hash){
   if(location.hash === hash){ render(); return; }
   location.hash = hash;
+}
+function navBack(fallback){
+  if(NAVN > 0){
+    GOING_BACK = true;      // 标记本次 hash 变化来自「返回」，不算新的一层
+    NAVN--;
+    history.back();
+    return;
+  }
+  go(fallback || '#/home');
 }
 function buildIndex(){
   const el = document.getElementById("index");
@@ -1534,7 +1550,11 @@ function screenTitle(id){
     S26:"存储管理"};
   return m[id]||"";
 }
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange", function(){
+  /* 返回（history.back）不增加层级；其它任何 hash 变化都算前进一层 */
+  if(GOING_BACK){ GOING_BACK = false; } else { NAVN++; }
+  render();
+});
 
 /* ============================================================
    模式开关 —— **默认档已定案（2026-11-19）**
@@ -1657,7 +1677,10 @@ function openViews(){
 SCREENS.search = function(){
   const q = STATE.query;
   const res = BLOCKS.filter(b=>matchQuery(b,q));
-  return appbar("搜索",{back:true,center:true,right:'<div class="ic sm" onclick="go(\'#/home\')">'+svg("close")+'</div>'})+
+  /* ⚠️ 原来右侧还有一个 ✕（go('#/home')）—— 与左侧返回**功能完全重复**，
+     且它硬编码回首页，会丢掉真实来源（从今日进入搜索时返回就跳错了）。
+     2026-11-19：删掉 ✕，只留 ← 返回（走 navBack 回真实上一级）。 */
+  return appbar("搜索",{back:true,backHash:'#/home',center:true})+
     '<div class="body">'+
       '<div class="searchbar"><div class="searchfield">'+svg("search")+
         '<input placeholder="搜索…" value="'+q+'" oninput="onSearch(this.value)"/></div></div>'+
@@ -1997,7 +2020,7 @@ function promoteAI(e){ e.stopPropagation(); snack("已转为你的标签","撤�
 function ignoreAI(e){ e.stopPropagation(); snack("已忽略这条建议","撤销","void 0"); }
 SCREENS.block = function(parts){
   const b = BLOCKS.find(x=>x.id===parts[1]);
-  if(!b) return appbar("条目",{back:true})+"<div class='body'>"+emptyState("error","条目不存在或已被删除","它可能在回收站里")+"</div>";
+  if(!b) return appbar("条目",{back:true,backHash:'#/today'})+"<div class='body'>"+emptyState("error","条目不存在或已被删除","它可能在回收站里")+"</div>";
   const t = TYPEMAP[b.type];
   const st = [
     '<span class="chip'+(b.status==="inbox"?" on":"")+'" onclick="setStatus(\''+b.id+'\',\'inbox\')">收集箱</span>',
@@ -2015,7 +2038,7 @@ SCREENS.block = function(parts){
         '<span class="chip'+(demo===x[0]?" on":"")+'" onclick="STATE.blockDemo=\''+x[0]+'\';render()">'+x[1]+'</span>'
       ).join("")+'</div>';
   if(demo==="sensitive"){
-    return appbar(t.label,{back:true})+
+    return appbar(t.label,{back:true,backHash:'#/today'})+
       '<div class="body" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:var(--space-xl);gap:6px">'+
         '<div style="width:44px;height:44px;color:var(--on-surface-variant)">'+svg("lock")+'</div>'+
         '<div style="font-size:calc(15px * var(--zn-fs-scale));margin-top:10px">这是敏感类型</div>'+
@@ -2023,7 +2046,7 @@ SCREENS.block = function(parts){
         '<button class="btn" style="margin-top:12px" onclick="snack(\'已通过设备认证\')">验证设备身份</button>'+
         proto+'</div>';
   }
-  return appbar(t.label,{back:true,right:'<div class="ic sm" onclick="openBlockMenu(\''+b.id+'\')">'+svg("more")+'</div>'})+
+  return appbar(t.label,{back:true,backHash:'#/today',right:'<div class="ic sm" onclick="openBlockMenu(\''+b.id+'\')">'+svg("more")+'</div>'})+
     '<div class="body">'+
       (demo==="overridden"
         ? '<div style="background:var(--secondary-container);color:var(--on-secondary-container);font-size:calc(12.5px * var(--zn-fs-scale));line-height:1.5;padding:10px var(--space-lg)">此条在「Pixel 7」被另一台设备修改过 · 已按 last-write-wins 合并，本地旧版本在修改历史里</div>'
@@ -2129,7 +2152,10 @@ SCREENS.canvas = function(){
     {id:"b1",x:60,y:70,w:150,h:78},{id:"b2",x:250,y:130,w:150,h:78},{id:"b3",x:110,y:230,w:170,h:90},{id:"b12",x:300,y:300,w:150,h:78}
   ];
   const unplaced = BLOCKS.filter(b=>b.type==="todo").length - cards.length;
-  return appbar("画布 · 待办",{back:true,right:'<div class="ic sm" onclick="go(\'#/view/todo\')">'+svg("folder")+'</div>'})+
+  /* ⚠️ 原来右侧的 folder 图标（go('#/view/todo')）与左侧返回**目标完全相同**
+     —— 两个控件做同一件事，用户会以为其中一个是「另一个视图」。
+     2026-11-19：删掉，只留 ← 返回。 */
+  return appbar("画布 · 待办",{back:true,backHash:'#/view/todo'})+
     '<div class="body" style="padding:0;display:flex">'+
       '<div class="canvas">'+
         cards.map(c=>{ const b=BLOCKS.find(x=>x.id===c.id); return b?
@@ -2179,7 +2205,7 @@ SCREENS.capture = function(){
    S08 · 附件预览
    ============================================================ */
 SCREENS.attachment = function(){
-  return appbar("附件",{back:true,center:true,right:'<div class="ic sm" onclick="snack(\'已用其他应用打开\')">'+svg("open_new")+'</div>'})+
+  return appbar("附件",{back:true,backHash:'#/today',center:true,right:'<div class="ic sm" onclick="snack(\'已用其他应用打开\')">'+svg("open_new")+'</div>'})+
     '<div class="body" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:var(--space-lg)">'+
       '<div style="width:100%;aspect-ratio:4/3;border-radius:var(--shape-md);background:linear-gradient(135deg,var(--sc-high) 0%,var(--surface-variant) 100%);display:flex;align-items:center;justify-content:center;color:var(--on-surface-variant)">'+svg("image")+'</div>'+
       '<div style="margin-top:14px;font-size:calc(15px * var(--zn-fs-scale))">screenshot-2026-11-05.png</div>'+
@@ -2204,7 +2230,7 @@ SCREENS.types = function(){
       '<span style="font-size:calc(11px * var(--zn-fs-scale));color:var(--on-surface-variant)">原型态</span>'+
       '<span class="chip'+(empty?"":" on")+'" onclick="STATE.typesEmpty=false;render()">列表</span>'+
       '<span class="chip'+(empty?" on":"")+'" onclick="STATE.typesEmpty=true;render()">空态</span></div>';
-  return appbar("类型管理",{back:true,center:true})+
+  return appbar("类型管理",{back:true,backHash:'#/settings',center:true})+
     '<div class="body">'+
       (empty
         ? emptyState("category","还没有类型，先用默认的收集箱","新建一个类型 = 一组属性，改数据不发版")
@@ -2223,7 +2249,7 @@ SCREENS.types = function(){
 /* ============================================================
    S10 · 类型编辑
    ============================================================ */
-SCREENS.type = function(parts){
+SCREENS.type = function(parts, backHash){
   const t = TYPEMAP[parts[1]]||TYPES[0];
   const rows = t.props.map(p=>
     '<div class="prop prop-row" onclick="openProp(\''+t.id+'\',\''+p.key+'\',\'def\')">'+
@@ -2232,7 +2258,7 @@ SCREENS.type = function(parts){
       '<span class="ic sm" style="color:var(--outline)" onclick="event.stopPropagation();delPropConfirm(\''+t.id+'\',\''+p.key+'\')">'+svg("trash")+'</span>'+
       svg("chevron",'chev')+'</div>'
   ).join("");
-  return appbar(t.label,{back:true,center:true,right:'<div class="ic sm" onclick="snack(\'已保存\')">'+svg("check")+'</div>'})+
+  return appbar(t.label,{back:true,backHash:backHash||'#/types',center:true,right:'<div class="ic sm" onclick="snack(\'已保存\')">'+svg("check")+'</div>'})+
     '<div class="body">'+
       '<div class="pad" style="padding-top:14px">'+
         kv("类型 ID",'<code style="font-size:calc(12px * var(--zn-fs-scale))">'+t.id+'</code>')+
@@ -2275,7 +2301,8 @@ let POST = null;
 SCREENS.prop = function(parts){
   /* S11 是「属性定义编辑」：底屏 = 类型编辑（S10），上层 = 属性编辑弹层 */
   POST = function(){ openProp(parts[1],parts[2],"def"); };
-  return SCREENS.type(["type",parts[1]]);
+  /* 返回目标必须回到底屏 S10（类型编辑），而不是越级回 S09 类型管理 */
+  return SCREENS.type(["type",parts[1]], "#/type/"+parts[1]);
 };
 
 /* ============================================================
@@ -2296,7 +2323,7 @@ SCREENS.trash = function(){
         '<span style="color:var(--outline);font-size:calc(12.5px * var(--zn-fs-scale));cursor:pointer" onclick="snack(\'超期后只能淡出，不能物理删除\')">删除</span>'+
       '</span></div></div>';
   }).join("");
-  return appbar("回收站",{back:true,center:true})+
+  return appbar("回收站",{back:true,backHash:'#/settings',center:true})+
     '<div class="body">'+
       '<div style="padding:0 var(--space-lg) 12px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6">'+
         '回收站是墓碑的<b>可见视图</b>，可见期 3 天。超期只淡出，<b>数据永不物理删除</b>。</div>'+
@@ -2363,7 +2390,7 @@ SCREENS["settings/capture"] = function(){
       (r[3]?'<div style="margin-top:6px"><span class="tag duedate">'+r[3]+' · 点此修复</span></div>':"")+
       '</div>'+switchEl(fixed,"void 0")+'</div>';
   }).join("");
-  return appbar("捕获入口",{back:true,center:true})+
+  return appbar("捕获入口",{back:true,backHash:'#/settings',center:true})+
     '<div class="body">'+
       '<div style="padding:0 var(--space-lg) 12px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6">'+
         '不可用的入口<b>不隐藏</b> —— 全部列出并给一键修复。</div>'+rows+
@@ -2379,7 +2406,7 @@ SCREENS["settings/capture"] = function(){
    ============================================================ */
 SCREENS["settings/wakeup"] = function(){
   const s = STATE.settings;
-  return appbar("唤醒与提醒",{back:true,center:true})+
+  return appbar("唤醒与提醒",{back:true,backHash:'#/settings',center:true})+
     '<div class="body">'+
       sectionLabel("唤醒层")+
       '<div class="listrow" style="align-items:center">'+
@@ -2412,7 +2439,7 @@ function toggleWake(k){ STATE.settings[k] = !STATE.settings[k]; render(); }
    ============================================================ */
 SCREENS["settings/appearance"] = function(){
   const s = STATE.settings;
-  return appbar("外观与动效",{back:true,center:true})+
+  return appbar("外观与动效",{back:true,backHash:'#/settings',center:true})+
     '<div class="body">'+
       sectionLabel("主题")+
       '<div class="listrow" onclick="setTheme(\'light\')">'+
@@ -2451,7 +2478,7 @@ function toggleReduced(){
    ============================================================ */
 SCREENS["settings/privacy"] = function(){
   const s = STATE.settings;
-  return appbar("隐私与明文窗口",{back:true,center:true})+
+  return appbar("隐私与明文窗口",{back:true,backHash:'#/settings',center:true})+
     '<div class="body">'+
       sectionLabel("明文出设备 · 两档")+
       '<div class="listrow" style="align-items:flex-start">'+
@@ -2488,7 +2515,7 @@ function toggleAi(k){ STATE.settings[k] = !STATE.settings[k]; render(); }
    S18 · 导出
    ============================================================ */
 SCREENS["settings/export"] = function(){
-  return appbar("导出",{back:true,center:true})+
+  return appbar("导出",{back:true,backHash:'#/settings',center:true})+
     '<div class="body">'+
       sectionLabel("格式")+
       '<div class="pad"><div style="display:flex;gap:8px;flex-wrap:wrap">'+
@@ -2512,7 +2539,7 @@ SCREENS["settings/export"] = function(){
    S19 · 同步与加密（阶段 C 占位）
    ============================================================ */
 SCREENS["settings/sync"] = function(){
-  return appbar("同步与加密",{back:true,center:true})+
+  return appbar("同步与加密",{back:true,backHash:'#/settings',center:true})+
     '<div class="body">'+
       '<div class="card" style="background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
         '<div style="font-size:calc(16px * var(--zn-fs-scale));font-weight:500;margin-bottom:6px">阶段 C 启用</div>'+
@@ -2531,7 +2558,7 @@ SCREENS["settings/sync"] = function(){
    S20 · 关于与更新
    ============================================================ */
 SCREENS["settings/about"] = function(){
-  return appbar("关于与更新",{back:true,center:true})+
+  return appbar("关于与更新",{back:true,backHash:'#/settings',center:true})+
     '<div class="body">'+
       '<div class="pad" style="text-align:center;padding-top:24px;padding-bottom:18px">'+
         '<div style="font-size:calc(22px * var(--zn-fs-scale));font-weight:500">Z-Note</div>'+
@@ -2599,7 +2626,7 @@ SCREENS.update = function(){
       '<span style="font-size:calc(11px * var(--zn-fs-scale));color:var(--on-surface-variant)">原型状态 '+st+' / 7</span>'+
       '<span class="chip" onclick="setUpdateStep(Math.max(0,'+(st-1)+'))">上一态</span>'+
       '<span class="chip" onclick="setUpdateStep(Math.min(7,'+(st+1)+'))">下一态</span></div>';
-  return appbar("应用内更新",{back:true,center:true})+
+  return appbar("应用内更新",{back:true,backHash:'#/settings/about',center:true})+
     '<div class="body">'+body+protoBar+'</div>'+actions;
 };
 function setUpdateStep(n){ STATE.updateStep=n; render(); }
@@ -2655,7 +2682,7 @@ function obStep(d){
    S23 · 换机向导（阶段 C）
    ============================================================ */
 SCREENS.transfer = function(){
-  return appbar("换机",{back:true,center:true})+
+  return appbar("换机",{back:true,backHash:'#/settings',center:true})+
     '<div class="body">'+
       '<div class="card" style="background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
         '<div style="font-size:calc(15px * var(--zn-fs-scale));font-weight:500;margin-bottom:6px">阶段 C 启用</div>'+
@@ -2750,7 +2777,7 @@ SCREENS["settings/storage"] = function(){
       '<span style="flex:0 0 68px;text-align:right;font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant)">'+kb(x.v)+'</span>'+
     '</div>';
   }).join("");
-  return appbar("存储管理",{back:true,center:true})+
+  return appbar("存储管理",{back:true,backHash:'#/settings',center:true})+
     '<div class="body">'+
       '<div class="pad" style="padding-top:10px">'+
         '<div style="font-size:calc(26px * var(--zn-fs-scale));font-weight:400;color:var(--on-surface)">'+kb(total)+'</div>'+

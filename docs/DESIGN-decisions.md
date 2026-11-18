@@ -1258,6 +1258,42 @@ FAB 阴影 `Shadow.Level2` → **`Shadow.Level1`**。
 
 ---
 
+### D42 · 导航返回栈修复 + 去掉「一屏两个回退出口」
+
+**日期**：2026-11-19 · 来源：用户实测反馈（「我的 → 子功能区 → 返回直接回到今日」/「这里有两个返回」）
+
+#### 一、三个真实缺陷（均为代码级事实）
+
+| # | 缺陷 | 证据 |
+|---|---|---|
+| 1 | **所有子屏返回都回 `#/home`** | `appbar()` 的默认值写死 `o.backHash||'#/home'`；19 处 `appbar(...,{back:true})` 全都没传 `backHash` → 「我的 → 设置子页 → 返回」直接跳回主干，层级语义丢失 |
+| 2 | **同一屏两个回退出口** | S02 搜索：`←`(`go('#/home')`) + `✕`(`go('#/home')`) —— 功能完全重复；S06 画布：`←`(`go('#/view/todo')`) + folder 图标(`go('#/view/todo')`) —— 目标相同 |
+| 3 | **S11 属性编辑返回越级** | `SCREENS.prop` 复用 `SCREENS.type`，其 `backHash` 是 `#/types`(S09)，但 S11 的底屏是 `#/type/:id`(S10) |
+
+#### 二、修法
+
+- 新增 `navBack(fallback)`：**优先 `history.back()`**（用 `NAVN` 计数跟踪站内层数，`GOING_BACK` 标记区分返回与前进），
+  无历史可用（直接打开子页链接）时才用该屏声明的 `backHash`。
+- `appbar` 的返回从 `go(backHash||'#/home')` 改为 `navBack(backHash)`。
+- 19 处屏补 `backHash` 作为 fallback（settings/\* → `#/settings`、type → `#/types`、update → `#/settings/about` 等）。
+- 删除 S02 的 `✕`、S06 的 folder 图标（两者与返回重复且硬编码目标，会丢真实来源）。
+- `SCREENS.type(parts, backHash)` 支持覆盖，`SCREENS.prop` 传 `'#/type/'+id`。
+- 保留 S24 冲突屏的手写 appbar（它是向导步进语义，不是层级返回）。
+
+#### 三、验证（桌面 Chromium，逐路径实测）
+
+| 路径 | 期望 | 实测 |
+|---|---|---|
+| `#/settings` → 捕获入口 → 返回 | `#/settings` | ✅ `#/settings`（NAVN 1→0） |
+| `#/today` → 卡片 → 返回 | `#/today` | ✅ `#/today`（不再回 `#/home`） |
+| 直开 `#/settings/export` → 返回 | `#/settings`（fallback） | ✅ `#/settings` |
+| 直开 `#/prop/todo/tags` → 返回 | `#/type/todo`（而非越级 `#/types`） | ✅ `#/type/todo` |
+| 26 屏扫描「同一屏 ≥2 个回退出口」 | 0 处 | ✅ 0 处（修复前 2 处） |
+
+> 未验证：浏览器前进/后退按钮与 `NAVN` 计数的一致性只做了推理，未逐键实测。
+
+---
+
 ## 3. 被否决的方案
 
 | 方案 | 否决理由 |
