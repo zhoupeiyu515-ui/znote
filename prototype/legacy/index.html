@@ -544,6 +544,114 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 .sheet .st{font-size:calc(16px * var(--zn-fs-scale));font-weight:500;padding:8px var(--space-lg) 12px;color:var(--on-surface)}
 .sheet .sc{overflow-y:auto;padding-bottom:8px}
 
+/* ============================================================
+   玻璃体系（可选 · `?glass=1` 开启）—— D35 定案语言
+   ============================================================
+   ⚠️ **默认关闭**：不带 `?glass=1` 时上面所有规则原样生效，**行为零变化**。
+   ⚠️ 开启方式是给 `<html>` 加 `data-glass` 属性（脚本读 URL 参数后设置）。
+
+   为什么做成「可选开关」而不是直接换掉：
+   两套视觉语言（浅色卡片 vs 玻璃）**并存待选**，用户看完对比再定 ——
+   在定案前，两套都能一键切换；定案后删掉没选中的那套即可。
+
+   配方（与 architecture.html 同源）：
+   · 背景 = 多层径向渐变光斑（玻璃要有东西可透，否则退化成白底）
+   · 卡片 = 半透明 + backdrop-blur + 顶缘高光 + 柔和投影
+   · 刊头 = 衬线大标题 + 等宽小标签（architecture 的 `font-serif` / `font-mono`）
+   · 铃铛 = 玻璃圆钮
+   · 底栏 = 玻璃药丸
+   · 半屏 sheet = 玻璃 + 顶缘亮边
+   ============================================================ */
+html[data-glass] .screen{
+  background:
+    radial-gradient(120% 80% at 6% 0%, rgba(14,107,126,.13) 0%, rgba(14,107,126,0) 58%),
+    radial-gradient(100% 70% at 100% 10%, rgba(255,196,140,.20) 0%, rgba(255,196,140,0) 62%),
+    radial-gradient(130% 90% at 46% 108%, rgba(143,92,30,.11) 0%, rgba(143,92,30,0) 64%),
+    linear-gradient(180deg,#FBF9F5 0%,#F6F3ED 56%,#F0EDE6 100%)!important;
+}
+html[data-glass] .card{
+  background:rgba(255,255,255,.55)!important;
+  border:1px solid rgba(18,18,24,.13)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(1.5)!important;
+  backdrop-filter:blur(18px) saturate(1.5)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.92), 0 6px 18px rgba(38,34,28,.10)!important;
+}
+html[data-glass] .card:active{background:rgba(255,255,255,.72)!important}
+html[data-glass] .mast h1{
+  font-family:Georgia,"Noto Serif CJK","Songti SC",serif!important;
+  /* ⚠️ 字号必须走 `--zn-fs-scale`（系统字体放大时不跟 → 层级塌）
+   *    —— 门禁 `legacy_字号_走字体倍率变量` 会拦裸 px。 */
+  font-size:calc(29px * var(--zn-fs-scale))!important;
+  font-weight:600!important;letter-spacing:-.3px!important;
+}
+html[data-glass] .mast .k{
+  font-family:ui-monospace,Menlo,Consolas,"Droid Sans Mono",monospace!important;
+  font-size:calc(11px * var(--zn-fs-scale))!important;
+  letter-spacing:.16em!important;color:#575A62!important;
+}
+html[data-glass] .mast .k b{color:#0E6B7E!important}
+html[data-glass] .mast .bell{
+  width:38px!important;height:38px!important;border-radius:19px!important;
+  background:rgba(255,255,255,.55)!important;border:1px solid rgba(18,18,24,.13)!important;
+  -webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.92), 0 3px 10px rgba(38,34,28,.10)!important;
+  color:#3A3D44!important;
+}
+html[data-glass] .seg{
+  background:rgba(255,255,255,.42)!important;border:1px solid rgba(18,18,24,.10)!important;
+  -webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;
+}
+html[data-glass] .seg span.on{
+  background:rgba(255,255,255,.80)!important;
+  -webkit-backdrop-filter:blur(18px)!important;backdrop-filter:blur(18px)!important;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95), 0 2px 8px rgba(38,34,28,.13)!important;
+  color:#0E6B7E!important;
+}
+html[data-glass] .searchfield{
+  background:rgba(255,255,255,.48)!important;border:1px solid rgba(18,18,24,.13)!important;
+  -webkit-backdrop-filter:blur(16px)!important;backdrop-filter:blur(16px)!important;
+  box-shadow:inset 0 1px 2px rgba(38,34,28,.05)!important;
+}
+html[data-glass] .chip{
+  background:rgba(255,255,255,.44)!important;border:1px solid rgba(18,18,24,.13)!important;
+  -webkit-backdrop-filter:blur(14px)!important;backdrop-filter:blur(14px)!important;
+  color:#3A3D44!important;
+}
+html[data-glass] .chip.on{
+  background:rgba(14,107,126,.16)!important;border-color:rgba(14,107,126,.36)!important;
+  color:#0E6B7E!important;
+}
+html[data-glass] .sheet{
+  background:rgba(252,251,248,.82)!important;
+  -webkit-backdrop-filter:blur(26px) saturate(1.6)!important;
+  backdrop-filter:blur(26px) saturate(1.6)!important;
+  border-top:1px solid rgba(255,255,255,.85)!important;
+  box-shadow:0 -18px 50px rgba(38,34,28,.16)!important;
+}
+html[data-glass] .zndock{
+  background:rgba(252,251,248,.74)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(1.6)!important;
+  backdrop-filter:blur(24px) saturate(1.6)!important;
+  box-shadow:0 8px 28px rgba(38,34,28,.14)!important;
+}
+/* 元信息对比度（vision 反馈：正文/元信息过淡） */
+html[data-glass] .card .bd{color:#3A3D44!important}
+html[data-glass] .dot,html[data-glass] .tag{color:#575A62!important}
+
+/* ============================================================
+   裸屏模式（可选 · `?bare=1`）—— 只留手机画面
+   ============================================================
+   给「效果预览页」用：隐藏评审台外壳（左侧菜单 + 顶栏 + 说明区），
+   只显示 .device。⚠️ 默认关闭，不带参数时行为零变化。
+   ============================================================ */
+html[data-bare] .sidebar,
+html[data-bare] .topbar,
+html[data-bare] .notes{display:none!important}
+html[data-bare] body{background:#EDEAE5}
+html[data-bare] .stage{padding:0!important;display:flex!important;
+  justify-content:center!important;align-items:flex-start!important}
+html[data-bare] .canvas{display:none!important}
+
 /* 对话框 */
 .dialog{
   position:absolute;z-index:22;left:50%;top:50%;transform:translate(-50%,-50%) scale(.9);
@@ -1150,6 +1258,31 @@ function screenTitle(id){
   return m[id]||"";
 }
 window.addEventListener("hashchange", render);
+
+/* ============================================================
+   玻璃体系开关（可选 · `?glass=1`）+ 裸屏开关（`?bare=1`）
+   ============================================================
+   两套视觉语言并存待选：
+     · 默认（无参数）   = 浅色卡片版（本轮已交付）
+     · `?glass=1`      = 玻璃体系版（D35 定案语言）
+   定案后删掉没选中的那套即可。
+
+   `?bare=1` = **只显示手机画面**，隐藏评审台外壳（左侧菜单 + 顶栏）
+   —— 给「效果预览页」用（`tools/gen_glass_preview.py` 生成并排对比图）。
+
+   ⚠️ 用 query 参数而不是 hash（`#/today` 是路由）——
+      hash 一改就会触发 render()，用 query 参数做「模式开关」不干扰路由。
+   ============================================================ */
+(function(){
+  var q = location.search;
+  if(/(?:^|[?&])glass=1(?:&|$)/.test(q)){
+    document.documentElement.setAttribute("data-glass","");
+  }
+  if(/(?:^|[?&])bare=1(?:&|$)/.test(q)){
+    // 只设属性 —— 具体样式交给 CSS（`html[data-bare] ...`），避免 JS 与 CSS 两处维护
+    document.documentElement.setAttribute("data-bare","");
+  }
+})();
 
 /* ============================================================
    S01 · 首屏·工作区
