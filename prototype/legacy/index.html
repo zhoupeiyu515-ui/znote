@@ -19,13 +19,13 @@
 :root{
   --primary:#0E6B7EFF;
   --on-primary:#FFFFFFFF;
-  --primary-container:#FFFFFF9E;
-  --on-primary-container:#1A1A1CFF;
+  --primary-container:#0E6B7E4C;
+  --on-primary-container:#0E6B7EFF;
   --inverse-primary:#0E6B7EFF;
   --secondary:#000000A8;
   --on-secondary:#F2F1EEFF;
-  --secondary-container:#FFFFFF8C;
-  --on-secondary-container:#1A1A1CFF;
+  --secondary-container:#0E6B7E4C;
+  --on-secondary-container:#0E6B7EFF;
   --tertiary:#00000094;
   --on-tertiary:#F2F1EEFF;
   --tertiary-container:#FFFFFF8C;
@@ -57,6 +57,11 @@
   --space-lg:16px;
   --space-xl:24px;
   --space-xxl:32px;
+  --shape-xs:12px;
+  --shape-sm:12px;
+  --shape-md:16px;
+  --shape-lg:28px;
+  --shape-full:9999px;
   --dur-xs:100ms;
   --dur-sm:150ms;
   --dur-md:250ms;
@@ -76,6 +81,7 @@
   --zn-accent:#0E6B7EFF;
   --zn-accent-ink:#0E6B7EFF;
   --zn-on-accent:#FFFFFFFF;
+  --zn-cyan-swatch:#0E6B7E4C;
   --zn-action:#8F5C1EFF;
   --zn-action-ink:#201A10FF;
   --zn-amber-ink:#7A4A12FF;
@@ -102,7 +108,7 @@
   --zn-dock-fab-line:#00000080;
   --zn-dock-fab-ink:#FFFFFFFF;
   --zn-dock-fab-inner:#FFFFFFEB;
-  --zn-dock-fab-shadow:#26221C29;
+  --zn-dock-fab-shadow:#26221C24;
   --zn-s-xs:4px;
   --zn-s-sm:8px;
   --zn-s-md:12px;
@@ -149,13 +155,13 @@ html[data-font="fs130"]{--zn-fs-scale:1.3}
 html[data-theme="dark"]{
   --primary:#7FD7E8FF;
   --on-primary:#06222AFF;
-  --primary-container:#FFFFFF0D;
-  --on-primary-container:#F2F2F4FF;
+  --primary-container:#7FD7E859;
+  --on-primary-container:#CDEBF2FF;
   --inverse-primary:#7FD7E8FF;
   --secondary:#FFFFFFA8;
   --on-secondary:#07070AFF;
-  --secondary-container:#FFFFFF0A;
-  --on-secondary-container:#F2F2F4FF;
+  --secondary-container:#7FD7E859;
+  --on-secondary-container:#CDEBF2FF;
   --tertiary:#FFFFFF85;
   --on-tertiary:#07070AFF;
   --tertiary-container:#FFFFFF0A;
@@ -190,6 +196,7 @@ html[data-theme="dark"]{
   --zn-accent:#7FD7E8FF;
   --zn-accent-ink:#CDEBF2FF;
   --zn-on-accent:#06222AFF;
+  --zn-cyan-swatch:#7FD7E859;
   --zn-action:#E8B87AFF;
   --zn-action-ink:#201A10FF;
   --zn-amber-ink:#F0D0A8FF;
@@ -216,7 +223,7 @@ html[data-theme="dark"]{
   --zn-dock-fab-line:#7850144C;
   --zn-dock-fab-ink:#201A10FF;
   --zn-dock-fab-inner:#FFFFFF52;
-  --zn-dock-fab-shadow:#00000080;
+  --zn-dock-fab-shadow:#00000073;
 }/* @end @generated:legacy-tokens */
 
 
@@ -383,7 +390,17 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 .body{flex:1;overflow-y:auto;overflow-x:hidden;padding-bottom:24px;scrollbar-width:thin}
 /* 底栏是浮层（.zndock 绝对定位在 .screen 上），挂底栏的屏其滚动内容必须让出底栏高度，
    否则最后一张卡被压住。定案是静态稿、内容不滚动 → 这条约束只能在这里表达。 */
-.screen:has(> .zndock) .body{padding-bottom:calc(var(--zn-dock-height) + var(--zn-dock-bottom-margin) + var(--zn-s-xl))}
+/* 挂底栏的屏：内容必须让出底栏 **+ 中央键的上探量**。
+ *
+ * ⚠️ **2026-11-18 修**：此前只让出 `dock-height + bottom-margin + s-xl`，
+ * **漏了 FAB 的上探量**（`Dock.fabLift` = 26dp）—— 中央键是**浮在底栏之上**的，
+ * 它实际占用的高度 = 底栏高 + 上探量。
+ * 实测：最后一张卡片底 881px vs FAB 底 756px → **遮挡 125px**。
+ *
+ * 现在全部由 token 推导（改 token 即自动跟随，不许写死像素）：
+ *   底栏高 + 离底边距 + **中央键上探量** + 一档呼吸
+ */
+.screen:has(> .zndock) .body{padding-bottom:calc(var(--zn-dock-height) + var(--zn-dock-bottom-margin) + var(--zn-dock-fab-lift) + var(--zn-s-xl))}
 .body::-webkit-scrollbar{width:4px}
 .body::-webkit-scrollbar-thumb{background:var(--outline-variant);border-radius:2px}
 
@@ -414,10 +431,32 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 .chip.on{background:var(--secondary-container);border-color:transparent;color:var(--on-secondary-container)}
 .chip svg{width:16px;height:16px;fill:currentColor}
 .chiprow.tight{gap:var(--space-xs)}
-/* segmented control —— S03 今日的「计划 / 队列」两页签 */
-.seg{display:flex;margin:0 var(--space-lg) var(--space-sm);border:1px solid var(--outline-variant);border-radius:var(--shape-full);overflow:hidden}
-.seg span{flex:1;text-align:center;font-size:calc(13.5px * var(--zn-fs-scale));padding:8px 0;color:var(--on-surface-variant);cursor:pointer;transition:background var(--dur-sm) var(--ease-standard)}
-.seg span.on{background:var(--secondary-container);color:var(--on-secondary-container);font-weight:500}
+/* segmented control —— S03 今日的「队列 / 今日」两页签
+ * ⚠️ 原三页签（队列 / 今日 / 复盘），「复盘」已删除（2026-11-18）。
+ *
+ * ⚠️ **iOS 语义**（2026-11-18 改）：**灰轨道 + 白色圆角凸起块**
+ * —— 此前是「外框 + 直角内块」，选中块没有圆角、且与轨道同色系
+ * → 选中态像「一块色板」而不是「一个被选中的项」。
+ *
+ * 关键点：
+ * ① 轨道 = `--sc-low`（弱化填充），**不是描边** —— iOS 无边框分段控件
+ * ② 选中块 = `--sc-highest`（最亮层）+ **内缩 2px** 的圆角块 → 凸起感
+ * ③ 文字色用品牌青（`--primary`）而不是「容器色」—— 选中块的底已是白色，
+ *    再叠青底会糊成一片
+ */
+.seg{
+  display:flex;gap:2px;margin:0 var(--space-lg) var(--space-sm);
+  background:var(--sc-low);border-radius:var(--shape-full);padding:2px;
+}
+.seg span{
+  flex:1;text-align:center;font-size:calc(13.5px * var(--zn-fs-scale));padding:7px 0;
+  border-radius:var(--shape-full);color:var(--on-surface-variant);cursor:pointer;
+  transition:background var(--dur-sm) var(--ease-standard),color var(--dur-sm) var(--ease-standard);
+}
+.seg span.on{
+  background:var(--sc-highest);color:var(--primary);font-weight:500;
+  box-shadow:0 1px 3px var(--shadow-1);
+}
 
 /* 卡片 */
 .card{
@@ -830,8 +869,10 @@ const TYPES = [
     {key:"title",label:"标题",hint:"Title",type:"Text"},
     {key:"date",label:"日期",hint:"Row",type:"Date"},
     {key:"goal",label:"今日目标",hint:"Body",type:"Text"},
-    {key:"tasks",label:"任务清单",hint:"Row",type:"Ref"},
-    {key:"review",label:"复盘区",hint:"Body",type:"Text"}]},
+    {key:"tasks",label:"任务清单",hint:"Row",type:"Ref"}]},
+  /* ⚠️ `review`（复盘区）属性已删（2026-11-18）—— 复盘功能整体移除后，
+   *    没有任何代码会填这个字段 → 留着一个恒空字段 = 永久噪音。
+   *    ⚠️ 这是**数据层**改动（type_def）→ 符合 D31「差异落在数据层」。 */
 ];
 const TYPEMAP = {}; TYPES.forEach(t=>TYPEMAP[t.id]=t);
 
@@ -843,7 +884,7 @@ const BLOCKS = [
   {id:"b5",type:"todo",title:"改掉那个「收藏箱统计是死按钮」",body:"要么不可点，要么并入今日区块。",status:"done",tags:["UI"],due:"",ts:"3 天前",src:"手写",att:0,est:25,prio:"中",plan:true},
   {id:"b6",type:"note",title:"搜索降级路径的教训",body:"Android 12/13 的系统 SQLite 是 3.32a，没有 trigram。启动路径里建 FTS 表失败会连带整库回滚 → 点图标闪退。修法是运行期探测 + LIKE 降级。",status:"done",tags:["踩坑","SQLite"],ts:"2 天前",src:"手写",att:0},
   {id:"b7",type:"note",title:"per-device 信封不是解药",body:"多端共享全量数据 → 每台设备都有全库解密能力 → 攻击者拿到已解锁设备时本地已有一份完整数据。epoch 轮换只保护未来。真正有效的是 Keystore 密钥绑定 user-auth + 敏感类型独立密钥。",status:"done",tags:["安全","决策"],ts:"2 天前",src:"手写",att:0},
-  {id:"b8",type:"idea",title:"「今天该看什么」比「我记了什么」更接近需求",body:"唤醒层的队列如果只放到期提醒，用户还是会自己翻列表。如果放「待整理 + 该复习 + 该回顾」，打开 App 才有价值。",status:"open",tags:["产品"],ts:"3 天前",src:"分享",att:0},
+  {id:"b8",type:"idea",title:"「今天该看什么」比「我记了什么」更接近需求",body:"唤醒层的队列如果只放到期提醒，用户还是会自己翻列表。如果放「待整理 + 该回顾」，打开 App 才有价值。",status:"open",tags:["产品"],ts:"3 天前",src:"分享",att:0},
   {id:"b9",type:"idea",title:"差异必须落在数据层",body:"创作者 / 学生 / 技术人 / 设计师 = 四组 type_id，结构免费，但渲染器要写代码。",status:"open",tags:["产品","架构"],ts:"4 天前",src:"分享",att:0},
   {id:"b10",type:"snippet",title:"Rust: 仲裁比较器",body:"fn cmp(a: &OpMeta, b: &OpMeta) -> Ordering {\n    a.lamport.cmp(&b.lamport)\n        .then_with(|| a.device_id.cmp(&b.device_id))\n        .then_with(|| a.instance.cmp(&b.instance))\n}",lang:"rust",ts:"5 天前",src:"手写",att:0},
   {id:"b11",type:"note",title:"Android 12/13 = SQLite 3.32a（无 trigram）",body:"AOSP external/sqlite 的 README.version 实际值。平台能力门槛不能靠推算，必须查源码。",status:"done",tags:["踩坑","Android"],ts:"6 天前",src:"手写",att:1},
@@ -859,7 +900,7 @@ let TRASH = [
   {id:"t3",type:"idea",title:"试过但不适用的想法",status:"inbox",tags:[],ts:"8 天前删除",left:"已淡出"},
 ];
 
-const STATE = { view:"recent", query:"", trash:[], toast:null, settings:{wakeLocal:true,wakeCloud:false,aiA:false,aiB:false,reduced:false}, onboarding:0, recoveryOk:false, updateStep:0, canvasZoom:1, planOrder:[], actual:{}, todayTab:"queue" };
+const STATE = { view:"recent", query:"", trash:[], toast:null, settings:{wakeLocal:true,wakeCloud:false,aiA:false,aiB:false,reduced:false}, onboarding:0, recoveryOk:false, updateStep:0, canvasZoom:1, planOrder:[], todayTab:"queue" };
 
 /* ---------- 通用组件 ---------- */
 function appbar(title, o){
@@ -1000,7 +1041,7 @@ const PAGES = [
 const NOTES = {
   "S01":"**首屏 = 搜索 + 今日 + 列表**。<br>无功能宫格（`RESEARCH` §8.9 避坑项）。统计**不做成可点按钮**（现状是死交互）。<br>「今日」区块队列为空时**整块不渲染**。<br><span class='k'>试试</span> 搜索框打字 → 列表实时过滤；点 chip 换视图；点 FAB 进捕获；点 ⋮ 打开菜单。",
   "S02":"痛点 #2 的唯一解法。<br>覆盖**正文 / 标题 / 标签 / 类型名**；<b>离线可用</b>（本地 FTS）。<br>结果**淡入淡出不位移**，滚动位置不跳回顶部。<br><span class='k'>试试</span> 输入 <code>trigram</code> 或 <code>安全</code> 看命中。",
-  "S03":"唤醒层的**完整出口** + **今日计划**（v1.1 改造：两个页签）。<br>〔队列〕= <b>系统生成</b>，分组固定顺序：到期 → 复习 → 回顾 → 待整理。<br>〔计划〕= <b>用户编排</b>，拖拽排序 + 预估耗时统计。<br>两种来源、<b>共用一个数据源</b>（条目上的 plan/date）—— 所以合成一屏，不拆两屏。<br><span class='k'>试试</span> 切到「计划」页签 → 点左侧把手调顺序 · 点右侧状态点标记完成 · 底部「生成复盘笔记」。",
+  "S03":"唤醒层的**完整出口** + **今日计划**（v1.1 改造：两个页签）。<br>〔队列〕= <b>系统生成</b>，分组固定顺序：到期 → 待整理。<br>〔计划〕= <b>用户编排</b>，拖拽排序 + 预估耗时统计。<br>两种来源、<b>共用一个数据源</b>（条目上的 plan/date）—— 所以合成一屏，不拆两屏。<br><span class='k'>试试</span> 切到「今日」页签 → 点左侧把手调顺序 · 点右侧状态点标记完成。",
   "S04":"视图 = 同一批块的另一种排布，**不新增数据源**。<br>固定视图 + 组合视图（本周到期 / 已逾期 / 标签组合）。",
   "S05":"**顶栏放类型名，不放条目标题**；状态流转**固定在底部**；删除走 ⋮ 菜单，**不做滑动删除**。<br>AI 属性用**虚线淡色**区分，可「转正 / 忽略」。<br><span class='k'>试试</span> 底部改状态 → Snackbar 撤销；⋮ → 删除 → Snackbar 撤销 / 去回收站。",
   "S06":"某 type 的专属画布，**有边界**（4000×4000，缩放 [0.5, 2.0]）。<br>卡片与列表**同一渲染器**；照常进 FTS；必须有**等价列表导航**（a11y）。",
@@ -1139,6 +1180,9 @@ SCREENS.home = function(){
   const q = STATE.query;
   let list = viewList(STATE.view).filter(b=>matchQuery(b,q));
   const queue = BLOCKS.filter(b=>b.due && b.status!=="done");
+  /* ⚠️ 「1 张卡片该复习」已删除（2026-11-18）—— 复习功能整体移除，
+   *    这一行改成「待整理」计数（待整理是捕获的固定落点，永远有数据）。 */
+  const inboxCount = BLOCKS.filter(b=>b.status==="inbox").length;
   const viewChips = [
     chip("收集箱", STATE.view==="inbox", "setView('inbox')"),
     chip("最近", STATE.view==="recent", "setView('recent')"),
@@ -1151,7 +1195,7 @@ SCREENS.home = function(){
         svg("today")+'<span>今日</span><span style="margin-left:auto;font-size:calc(12px * var(--zn-fs-scale));font-weight:400">还有 '+queue.length+' 条 →</span></div>'+
       '<div style="display:flex;align-items:center;gap:16px;font-size:calc(13px * var(--zn-fs-scale));line-height:1.6">'+
         '<span style="display:inline-flex;align-items:center;gap:5px">'+svg("bell")+'有 '+queue.length+' 项到期</span>'+
-        '<span style="display:inline-flex;align-items:center;gap:5px">'+svg("refresh")+'1 张卡片该复习</span>'+
+        '<span style="display:inline-flex;align-items:center;gap:5px">'+svg("inbox")+'有 '+inboxCount+' 条待整理</span>'+
       '</div>'+
     '</div>') : "";
   const body = todayBlock +
@@ -1272,55 +1316,44 @@ function planMove(id,d){
   closeSheet(); render();
   snack("顺序已更新 · 仅本机，不跨端同步");
 }
-function reviewStats(){
-  const list = planItems();
-  const done = list.filter(b=>b.status==="done");
-  const open = list.filter(b=>b.status!=="done");
-  const late = list.filter(b=>b.due && b.due<"2026-11-11");
-  const est = open.reduce((s,b)=>s+(b.est||0),0);
-  const actual = done.reduce((s,b)=>s+(STATE.actual[b.id]||0),0);
-  return {list:list, done:done, open:open, late:late, est:est, actual:actual};
-}
-function genReview(){
-  const s = reviewStats();
-  const preview =
-    '<div style="text-align:left">'+
-      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface);margin-bottom:6px">日期 &nbsp;2026-11-11</div>'+
-      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface);margin-bottom:6px">今日目标 &nbsp;完成 '+s.done.length+' / '+s.list.length+' 项</div>'+
-      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface);margin-bottom:6px">任务清单 &nbsp;'+(s.done.map(b=>b.title).join("、")||"（无）")+'</div>'+
-      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface);margin-bottom:6px">时间轴 &nbsp;预计 '+fmtEst(s.est)+' · 实际 '+(s.actual?fmtEst(s.actual):"未填")+'</div>'+
-      '<div style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface);margin-bottom:10px">复盘区 &nbsp;（空）</div>'+
-      '<div style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7">按「每日计划」模板填充 —— 仍是<b>普通块</b>，不是独立实体。<br>实际耗时<b>在生成的笔记里手填</b>（v1 不做自动计时）。</div>'+
-    '</div>';
-  openDialog("生成复盘笔记", preview,
-    '<button class="btn text" onclick="closeDialog()">取消</button>'+
-    '<button class="btn full" onclick="closeDialog();doGenReview()">生成并继续编辑</button>');
-}
-function doGenReview(){
-  const s = reviewStats();
-  const id = "rv"+(BLOCKS.length+1)+"x";
-  BLOCKS.unshift({
-    id:id, type:"daily", title:"复盘 · 2026-11-11",
-    body:"今日目标：完成 "+s.done.length+" / "+s.list.length+" 项\n任务清单："+(s.done.map(b=>b.title).join("、")||"（无）")+
-         "\n时间轴：预计 "+fmtEst(s.est)+" · 实际 "+(s.actual?fmtEst(s.actual):"未填")+"\n复盘区：",
-    status:"inbox", tags:["复盘"], ts:"刚刚", src:"手写", att:0
-  });
-  go("#/block/"+id);
-  setTimeout(()=>snack("已生成复盘笔记草稿（模板填充）","撤销","delReview('"+id+"')"),120);
-}
-function delReview(id){
-  const i = BLOCKS.findIndex(b=>b.id===id);
-  if(i>=0) BLOCKS.splice(i,1);
-  go("#/today");
-}
+/* ⚠️ **「复盘」功能已删除**（2026-11-18，用户拍板「这个也不需要」）。
+ *
+ * 删除范围（连根拔，不留孤儿函数）：
+ *   · `reviewStats()`    —— 复盘统计
+ *   · `genReview()`      —— 生成复盘笔记的弹窗
+ *   · `doGenReview()`    —— 真正写入块
+ *   · `delReview()`      —— 撤销
+ *   · `todayReviewTab()` —— 今日屏的第三页签
+ *   · `STATE.actual`     —— 实际耗时（仅复盘用）
+ *
+ * 今日屏从三页签「队列 / 今日 / 复盘」改为**两页签「队列 / 今日」**。
+ *
+ * ⚠️ **「复盘」≠「复习」** —— 两者都删了，但理由不同：
+ *   · **复习** = 间隔重复（`type=card` + `interval`）→ **从未实现**，删的是规划项
+ *   · **复盘** = 完成情况 + 延期 + 生成复盘笔记 → **已在原型里实现**，本次是主动砍掉
+ */
 function setTodayTab(t){ STATE.todayTab = t; render(); }
 function todayQueueTab(){
   const due = BLOCKS.filter(b=>b.due && b.status!=="done");
-  const review = BLOCKS.filter(b=>b.type==="note" && b.status==="done").slice(0,2);
   const tidy = BLOCKS.filter(b=>b.status==="inbox");
   const grp = (label, list)=> list.length ? sectionLabel(label, list.length)+list.map(b=>blockCard(b)).join("") : "";
-  return (due.length||review.length||tidy.length)
-    ? grp("到期",due)+grp("复习",review)+grp("待整理",tidy)
+  /* ⚠️ **「复习」分组已删除**（2026-11-18，用户拍板「这个功能不要了」）。
+   *
+   * 理由（不是「砍功能」，是「消灭一个从未实现的规划项」）：
+   *   ① **代码里从没实现过** —— Android 端 grep `interval|ease|复习` 零命中；
+   *      `core-model` 同样零命中 → 阶段 D 规划项，从未落地。
+   *   ② **永久空分组** —— 没有 `type=card` + `interval` 属性 → 队列里恒为 0 条
+   *      → 用户每次开 App 都看到一个空标题 = 永久性视觉噪音。
+   *   ③ **与核心律冲突** —— D31「差异必须落在 type_def（数据）层」；
+   *      间隔重复需要新数据模型分支（`type=card` + 调度 + 反馈逻辑），不是插数据。
+   *   ④ **与定位冲突** —— Z-Note 是「低成本捕获 → 自动整理 → 到期待办」，
+   *      不是 Anki 式记忆训练工具。
+   *
+   * ⚠️ **「复盘」是另一个功能，保留**（它是「计划/队列」的第三页签，做的是
+   *    完成情况 + 延期 + 生成复盘笔记，与间隔重复无关）。
+   */
+  return (due.length||tidy.length)
+    ? grp("到期",due)+grp("待整理",tidy)
     : emptyState("today","今天没有要做的事","捕获到的东西会自动出现在这里");
 }
 function todayDayTab(){
@@ -1335,25 +1368,10 @@ function todayDayTab(){
   return stat+list.map(b=>blockCard(b)).join("");
 }
 
-/* 复盘页签（定案的第三页签）：完成情况 / 延期 / 实际耗时 */
-function todayReviewTab(){
-  const s = reviewStats();
-  /* 定案：复盘页签**只放复盘内容**（完成情况 / 延期 / 实际耗时 / 生成笔记）；
-     计划列表与统计属于「今日」页签，不在这里重复。 */
-  const reviewCard = '<div class="card" style="margin-top:4px;background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
-      '<div style="font-size:calc(14px * var(--zn-fs-scale));font-weight:500;margin-bottom:4px">今日完成 '+s.done.length+' / '+s.list.length+' · 延期 '+s.late.length+'</div>'+
-      '<div style="font-size:calc(12.5px * var(--zn-fs-scale));line-height:1.6;margin-bottom:10px">预计 '+fmtEst(s.est)+' · 实际 '+(s.actual?fmtEst(s.actual):"未填")+
-        '（在生成的笔记里手填）</div>'+
-      '<button class="btn" style="width:100%" onclick="genReview()">'+svg("edit")+'生成复盘笔记</button>'+
-    '</div>';
-  const late = s.late.length
-    ? sectionLabel("延期", s.late.length)+s.late.map(b=>planCard(b)).join("")
-    : "";
-  return reviewCard + late;
-}
 SCREENS.today = function(){
   const tab = STATE.todayTab || "queue";
-  /* 定案（architecture.html 今日屏）：刊头 + 三页签「队列 / 今日 / 复盘」 */
+  /* 定案（architecture.html 今日屏）：刊头 + **两页签「队列 / 今日」**
+   * ⚠️ 第三页签「复盘」已删除（2026-11-18）。 */
   const due = BLOCKS.filter(b=>b.due && b.status!=="done").length;
   const tidy = BLOCKS.filter(b=>b.status==="inbox").length;
   const mast = '<div class="mast"><div class="head">'+
@@ -1367,11 +1385,8 @@ SCREENS.today = function(){
   const seg = '<div class="seg">'+
       '<span class="'+(tab==="queue"?"on":"")+'" onclick="setTodayTab(\'queue\')">队列</span>'+
       '<span class="'+(tab==="day"?"on":"")+'" onclick="setTodayTab(\'day\')">今日</span>'+
-      '<span class="'+(tab==="review"?"on":"")+'" onclick="setTodayTab(\'review\')">复盘</span>'+
     '</div>';
-  const body = tab==="queue" ? todayQueueTab()
-            : tab==="day"   ? todayDayTab()
-            :                 todayReviewTab();
+  const body = tab==="day" ? todayDayTab() : todayQueueTab();
   return mast+'<div class="body">'+seg+body+'</div>';
 };
 

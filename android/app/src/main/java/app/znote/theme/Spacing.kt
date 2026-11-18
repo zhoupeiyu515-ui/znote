@@ -39,14 +39,14 @@ object IconSize {
  * M3 有形状层级，但 D35 已放弃 M3 视觉规范，因此圆角改由本项目自己定义。
  */
 object Radius {
-    /** 10dp —— 输入框、按钮等控件。 */
-    val control = 10.dp
+    /** 12dp —— 输入框、按钮等控件。 */
+    val control = 12.dp
 
-    /** 12dp —— 玻璃卡片、列表条。 */
-    val card = 12.dp
+    /** 16dp —— 玻璃卡片、列表条。 */
+    val card = 16.dp
 
-    /** 20dp —— 底部弹层。 */
-    val sheet = 20.dp
+    /** 28dp —— 底部弹层。 */
+    val sheet = 28.dp
 
     /** 34dp —— 底部悬浮药丸（= 高 68dp 的一半，即完全胶囊）。 */
     val pill = 34.dp

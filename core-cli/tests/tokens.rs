@@ -1953,6 +1953,21 @@ fn legacy_浮层底栏_滚动内容让出底部() {
         derived,
         "底部留白必须由 `--zn-dock-height` 推导（不许写死像素，否则改 token 后遮挡又回来）"
     );
+
+    // ⚠️ **必须让出中央键的上探量**（2026-11-18 新增）
+    //
+    // 中央键是**浮在底栏之上**的（`top: calc(-1 * --zn-dock-fab-lift * scale)`），
+    // 它实际占用的高度 = 底栏高 **+ 上探量**。
+    // 此前 padding 只算 `dock-height + bottom-margin + s-xl` → **漏了上探量**
+    // → 实测最后一张卡片底 881px vs FAB 底 756px → **遮挡 125px**。
+    let includes_lift = html.lines().any(|l| {
+        l.contains(":has(> .zndock)") && l.contains("padding-bottom") && l.contains("--zn-dock-fab-lift")
+    });
+    assert!(
+        includes_lift,
+        "底部留白必须含 `--zn-dock-fab-lift`（中央键浮在底栏之上，上探量也要让出来）—— \
+         否则列表最后一项会被中央键压住"
+    );
 }
 
 #[test]
@@ -2167,6 +2182,109 @@ fn legacy_安全区_三档与token一致() {
         assert!(
             html.contains(needle),
             "{what} 必须由安全区变量推导（`{needle}`），不许写死像素"
+        );
+    }
+}
+
+/// **圆角必须真的落到 CSS 变量上**（2026-11-18 新增）。
+///
+/// ## 为什么需要这条
+///
+/// 生成器此前只映射了 `--space-*`，**漏了 `--shape-*`** → legacy 里所有
+/// `border-radius: var(--shape-*)` 解析失败 → 降级 `0px`
+/// → **所有卡片 / chip / 输入框 / 分段控件全是直角** → 「组件不统一」。
+///
+/// ## 为什么会漏
+///
+/// 门禁只断言「颜色 / 字阶 / 尺寸 / 动效」四段，**圆角从来没被断言过**
+/// —— 于是「变量没定义」这件事没有任何一层会报警。
+///
+/// 这条断言卡两件事：
+/// ① `--shape-*` 5 档必须**有定义**（不能是空值）
+/// ② 每档的值必须与 `design-tokens.json` 的 `Radius.*` 同值
+#[test]
+fn legacy_圆角_已映射到token且与json一致() {
+    let html = read_legacy_html();
+    let raw = fs::read_to_string(repo_root().join("docs/design-tokens.json"))
+        .expect("读不到 docs/design-tokens.json");
+    let doc: Json = serde_json::from_str(&raw).expect("design-tokens.json 不是合法 JSON");
+
+    let dims = doc["dimensionsDp"]
+        .as_object()
+        .expect("design-tokens.json 缺 dimensionsDp 段");
+
+    // CSS 变量名 → JSON token 名（与生成器 LEGACY_SHAPE_MAP 一致）
+    let mapping = [
+        ("--shape-xs", "Radius.control"),
+        ("--shape-sm", "Radius.control"),
+        ("--shape-md", "Radius.card"),
+        ("--shape-lg", "Radius.sheet"),
+    ];
+
+    for (css_name, token_name) in mapping {
+        let want = dims
+            .get(token_name)
+            .and_then(|v| v.as_f64())
+            .unwrap_or_else(|| panic!("design-tokens.json 的 dimensionsDp 缺 `{token_name}`"));
+
+        let needle = format!("{css_name}:{}px;", want as i64);
+        assert!(
+            html.contains(needle.as_str()),
+            "legacy 的 `{css_name}` 应为 `{needle}`（来自 token `{token_name}` = {want}dp）—— \
+             圆角变量缺失会让所有 border-radius 降级成 0px（全站直角）；\
+             跑 `python tools/gen_html_css.py`"
+        );
+    }
+
+    // `--shape-full` = 完全圆（iOS 胶囊语义），不是「pill 档」
+    //
+    // ⚠️ `Radius.pill` = 34dp 是**底栏药丸的几何半径**（= 高 68dp 的一半），
+    //    与 CSS 胶囊无关 —— 用它会让头像 / 圆形按钮变成 34px 小圆角。
+    assert!(
+        html.contains("--shape-full:9999px;"),
+        "legacy 的 `--shape-full` 应为 `9999px`（CSS 完全圆 = iOS/Material CircleShape）—— \
+         不能用 `Radius.pill`（那是底栏药丸的几何量，不是胶囊半径）"
+    );
+
+    // 反向断言：不允许任何 `--shape-*` 为空值
+    for css_name in ["--shape-xs", "--shape-sm", "--shape-md", "--shape-lg", "--shape-full"] {
+        assert!(
+            !html.contains(&format!("{css_name}:;")),
+            "legacy 的 `{css_name}` 是空值 —— border-radius 会降级成 0px"
+        );
+    }
+}
+
+/// **容器色不能是玻璃白**（2026-11-18 新增）。
+///
+/// ## 为什么需要这条
+///
+/// `--primary-container` / `--secondary-container` 此前映射到**玻璃白**
+/// （`glass` / `glass-2`）→ 浅色底（`Surface.Base` = #F2F1EE）上
+/// **容器色 ≈ 背景色** → **全站选中态失效**：
+/// `.chip.on` / `.seg span.on` / `.tidyfilters span.on` / `.btn.tonal` … 共 8 处
+/// 「选中」与「未选中」视觉权重等同甚至倒挂。
+///
+/// M3 的 `secondaryContainer` 语义本就是**带色相的低饱和容器**，
+/// 不是中性白 —— 必须映射到品牌青淡色（`Brand.CyanSwatch`）。
+#[test]
+fn legacy_容器色_必须与背景可区分() {
+    let html = read_legacy_html();
+    let raw = fs::read_to_string(repo_root().join("docs/design-tokens.json"))
+        .expect("读不到 docs/design-tokens.json");
+    let doc: Json = serde_json::from_str(&raw).expect("design-tokens.json 不是合法 JSON");
+
+    let swatch = doc["colors"]["Brand.CyanSwatch"]["light"]
+        .as_str()
+        .expect("design-tokens.json 缺 colors.Brand.CyanSwatch.light");
+    // JSON 值自带 `#`（格式 #RRGGBBAA），CSS 变量里 alpha 同样在后 → 直接同格式
+    let want = format!("{};", swatch.to_uppercase());
+
+    for name in ["--primary-container", "--secondary-container"] {
+        assert!(
+            html.contains(&format!("{name}:{want}")),
+            "legacy 的 `{name}` 应为品牌青淡色 `{want}`（Brand.CyanSwatch）—— \
+             玻璃白在浅色底上 ≈ 背景色 → 选中态失效（8 处组件受影响）"
         );
     }
 }

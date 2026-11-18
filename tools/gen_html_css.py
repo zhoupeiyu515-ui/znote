@@ -88,6 +88,10 @@ COLOR_MAP = {
     "accent": "Brand.Cyan",
     "accent-ink": "Brand.CyanInk",
     "on-accent": "Brand.OnCyan",
+    # ⚠️ **容器色**（M3 `secondaryContainer` 语义）——
+    # 品牌青的低饱和淡色，浅色底上也能与背景拉开。
+    # ⚠️ **不是玻璃白** —— 玻璃白在浅色底上 ≈ 背景色 → 选中态失效（2026-11-18 修）。
+    "cyan-swatch": "Brand.CyanSwatch",
     "action": "Brand.Amber",
     "action-ink": "Brand.OnAmber",
     "amber-ink": "Brand.AmberInk",
@@ -114,7 +118,7 @@ COLOR_MAP = {
     "dock-fab-line": "Dock.FabLine",
     "dock-fab-ink": "Dock.FabInk",
     "dock-fab-inner": "Edge.FabInner",
-    "dock-fab-shadow": "Shadow.Level2",
+    "dock-fab-shadow": "Shadow.Level1",
 }
 
 # 尺寸：HTML 变量名 → JSON dimensionsDp 段 token 名
@@ -626,14 +630,24 @@ LEGACY_COLOR_MAP = {
     "--primary": "accent",
     # 高亮面上的文字 → **深墨**（青底要深字，不是琥珀的墨）
     "--on-primary": "on-accent",
-    "--primary-container": "glass-2",
-    "--on-primary-container": "text",
+    # ⚠️ **容器色改用品牌青淡色（2026-11-18 修）**——
+    #
+    # 此前 `--primary-container` / `--secondary-container` 都映射到**玻璃白**
+    # （`glass` / `glass-2`）→ 浅色底（`Surface.Base` = #F2F1EE）上
+    # **容器色 ≈ 背景色** → **全站选中态失效**：
+    #   `.chip.on` / `.seg span.on` / `.tidyfilters span.on` / `.btn.tonal` … 共 8 处
+    #   「选中」与「未选中」视觉权重倒挂或等同。
+    #
+    # M3 的 `secondaryContainer` 语义本就是**带色相的低饱和容器**，
+    # 不是中性白 —— 映射到 `Brand.CyanSwatch`（青 30% 淡色）才符合语义。
+    "--primary-container": "cyan-swatch",
+    "--on-primary-container": "accent-ink",
     "--inverse-primary": "accent",
     # —— 次级 / 第三色 → 品牌中性色 ——
     "--secondary": "text-2",
     "--on-secondary": "bg",
-    "--secondary-container": "glass",
-    "--on-secondary-container": "text",
+    "--secondary-container": "cyan-swatch",
+    "--on-secondary-container": "accent-ink",
     "--tertiary": "text-3",
     "--on-tertiary": "bg",
     "--tertiary-container": "glass",
@@ -683,6 +697,40 @@ LEGACY_SIZE_MAP = {
     "--space-xxl": "Space.xxl",
 }
 
+# ⚠️ **圆角必须映射**（2026-11-18 修）——
+#
+# 此前只映射了 `--space-*`，**漏了 `--shape-*`** → legacy 里所有
+# `border-radius: var(--shape-*)` 全部解析失败 → 降级成 `0px`
+# → **所有卡片 / chip / 输入框 / 分段控件全是直角** → 「组件不统一」。
+#
+# legacy 用 5 档（xs / sm / md / lg / full），token 侧只有 4 档
+# `Radius.*` → 映射关系：
+#   xs    → 控件内嵌（tag / 小徽标）
+#   sm    → 控件（chip / 输入框）
+#   md    → 卡片（card / list item）
+#   lg    → 浮层按钮（FAB / Extended FAB）
+#   full  → 完全圆（头像 / 圆形按钮 / 分段控件）
+#
+# ⚠️ **圆角值走 token，不在生成器里写死** —— 改 JSON 即全站生效，
+#    门禁 `tokens.rs` 断言 legacy 的 `--shape-*` 与 JSON 同值。
+LEGACY_SHAPE_MAP = {
+    "--shape-xs": "Radius.control",
+    "--shape-sm": "Radius.control",
+    "--shape-md": "Radius.card",
+    "--shape-lg": "Radius.sheet",
+    "--shape-full": "Radius.pill",
+}
+
+# ⚠️ **`--shape-full` 不是「pill 档」而是「完全圆」**（iOS 胶囊语义）。
+#
+# `Radius.pill` = 34dp 是**底栏药丸的几何半径**（= 药丸高 68dp 的一半），
+# 它有真实几何含义，**不能拿来当 CSS 胶囊半径**——否则头像 / 圆形按钮 /
+# 分段控件会变成 34px 的小圆角而不是正圆。
+#
+# CSS 里「完全圆」的写法是 `border-radius: 9999px`（> 任何可能尺寸），
+# 与 iOS / Material 的 `CircleShape` 等价。
+LEGACY_SHAPE_FULL_CSS = "9999px"
+
 
 def build_legacy_css(doc: dict, motion: dict) -> str:
     """生成 legacy 的 M3 语义变量块（保留命名，换成品牌值）。
@@ -720,6 +768,11 @@ def build_legacy_css(doc: dict, motion: dict) -> str:
         w("  %s:%s;" % (legacy_name, value))
     for legacy_name, token in LEGACY_SIZE_MAP.items():
         w("  %s:%s;" % (legacy_name, pick_size(token)))
+    for legacy_name, token in LEGACY_SHAPE_MAP.items():
+        if legacy_name == "--shape-full":
+            w("  %s:%s;" % (legacy_name, LEGACY_SHAPE_FULL_CSS))
+        else:
+            w("  %s:%s;" % (legacy_name, pick_size(token)))
     # 动效（来自 design-motion.json）
     for css_name, ref in motion.get("cssVariables", {}).items():
         if css_name.startswith("$"):
