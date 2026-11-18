@@ -341,6 +341,20 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 .tidystrip .sf{display:flex;align-items:center;gap:8px;margin-top:9px}
 .tidystrip .sf .tm{font-family:var(--font-mono);font-size:calc(11px * var(--zn-fs-scale));color:var(--outline)}
 .tidystrip .acts{display:flex;gap:6px;margin-top:9px}
+/* 待整理 · 多选（批量归档半屏的入口，2026-11-19） */
+.tidystrip{position:relative;cursor:pointer}
+.tidystrip .st{padding-right:30px}
+.tidystrip .sel{
+  position:absolute;top:12px;right:12px;width:20px;height:20px;border-radius:50%;
+  border:1.5px solid var(--outline-variant);
+}
+.tidystrip.on{border-color:var(--primary);background:var(--secondary-container)}
+.tidystrip.on .sel{
+  background:var(--primary);border-color:var(--primary);
+  box-shadow:inset 0 0 0 2px var(--sc-low);
+}
+/* 卡片长按（预览半屏）—— 避免长按选中文字/拖拽图片 */
+.card{-webkit-user-select:none;user-select:none}
 .tidystrip .acts button{
   font:inherit;font-size:calc(12.5px * var(--zn-fs-scale));font-weight:500;padding:5px 12px;border-radius:8px;cursor:pointer;
   border:1px solid var(--outline-variant);background:transparent;color:var(--on-surface-variant);
@@ -414,7 +428,7 @@ html[data-v="tabbar"] .screen:has(> .zndock) .body{
 
 .pad{padding-left:var(--space-lg);padding-right:var(--space-lg)}
 .divider{height:1px;background:var(--outline-variant);margin:var(--space-md) 0}
-.sectionlabel{font-size:calc(16px * var(--zn-fs-scale));font-weight:500;color:var(--on-surface);padding:var(--space-lg) var(--space-lg) var(--space-sm)}
+.sectionlabel{font-size:calc(16px * var(--zn-fs-scale));font-weight:500;color:var(--on-surface);padding:var(--space-xl) var(--space-lg) var(--space-sm)}
 .sectionlabel .count{font-size:calc(12px * var(--zn-fs-scale));color:var(--outline);margin-left:var(--space-sm);font-weight:400}
 
 /* 搜索框 */
@@ -457,7 +471,9 @@ html[data-v="tabbar"] .screen:has(> .zndock) .body{
   background:var(--sc-low);border-radius:var(--shape-full);padding:2px;
 }
 .seg span{
-  flex:1;text-align:center;font-size:calc(13.5px * var(--zn-fs-scale));padding:7px 0;
+  /* 2026-11-19：padding 7 → 12。实测原来整块只有 32dp 高，低于 40dp 触控基线
+     —— 而它是「队列 / 今日」的主导航，点错页签的代价高于视觉收益。 */
+  flex:1;text-align:center;font-size:calc(13.5px * var(--zn-fs-scale));padding:12px 0;
   border-radius:var(--shape-full);color:var(--on-surface-variant);cursor:pointer;
   transition:background var(--dur-sm) var(--ease-standard),color var(--dur-sm) var(--ease-standard);
 }
@@ -468,7 +484,7 @@ html[data-v="tabbar"] .screen:has(> .zndock) .body{
 
 /* 卡片 */
 .card{
-  background:var(--sc-low);border-radius:var(--shape-md);margin:0 var(--space-lg) var(--space-sm);
+  background:var(--sc-low);border-radius:var(--shape-md);margin:0 var(--space-lg) var(--space-xs);
   padding:var(--space-md) var(--space-lg);cursor:pointer;
   transition:background var(--dur-sm) var(--ease-standard);
 }
@@ -691,14 +707,19 @@ html[data-glass] .screen{
    */
   background:
     /* ① 右上暖杏光斑 —— 明确、局部、低饱和（vision：「光斑更像渐变不像局部光源」）*/
-    radial-gradient(52% 34% at 100% 2%, rgba(255,178,110,.30) 0%, rgba(255,178,110,0) 70%),
+    radial-gradient(56% 38% at 100% 0%, rgba(255,178,110,.40) 0%, rgba(255,178,110,0) 70%),
     /* ② 左上冷青光斑 */
-    radial-gradient(48% 30% at -4% 0%, rgba(14,107,126,.22) 0%, rgba(14,107,126,0) 72%),
+    radial-gradient(52% 34% at -4% -2%, rgba(14,107,126,.28) 0%, rgba(14,107,126,0) 72%),
     /* ③ 右下灰紫（玻璃的冷调折射） */
-    radial-gradient(58% 36% at 104% 70%, rgba(132,116,178,.16) 0%, rgba(132,116,178,0) 72%),
+    radial-gradient(62% 40% at 104% 72%, rgba(132,116,178,.22) 0%, rgba(132,116,178,0) 72%),
     /* ④ 左下暖棕（与底栏的冷调拉开） */
-    radial-gradient(54% 32% at -6% 96%, rgba(160,110,45,.15) 0%, rgba(160,110,45,0) 70%),
-    /* ⑤ 纵向基调 */
+    radial-gradient(58% 36% at -6% 98%, rgba(160,110,45,.20) 0%, rgba(160,110,45,0) 70%),
+    /* ⑤ 中部暖雾（2026-11-19 加）
+     * ⚠️ 这是「玻璃感」的真正瓶颈所在：四角光斑都在边缘，而**列表主区域正好是最淡的中段**
+     *    → 半透明卡片背后是白色渐变，叠再多层也只会更白（vision 连续两轮：「像实心白卡」）。
+     *    在这一带补一层极低饱和暖雾，卡片才有东西可透。仍是静态渐变 → GPU 零成本。 */
+    radial-gradient(80% 54% at 44% 52%, rgba(255,206,164,.34) 0%, rgba(255,212,176,0) 74%),
+    /* ⑥ 纵向基调 */
     linear-gradient(180deg,#FBF9F5 0%,#F5F2EB 52%,#EFEBE3 100%)!important;
 }
 html[data-glass] .card{
@@ -732,14 +753,19 @@ html[data-glass] .card{
      * ⚠️ **不用 backdrop-filter 也能透色** —— 半透明 + 背景渐变即足够；
      *    真正的 blur 会让文字发虚（vision：「可读性变好」是去掉 blur 后的收益）。
      */
-  background:linear-gradient(160deg, rgba(255,255,255,.58) 0%, rgba(255,255,255,.26) 46%, rgba(255,255,255,.42) 100%)!important;
+  /* 2026-11-19 续：vision 两轮都指出「卡片看起来像实心白卡」——
+   * 根因不是材质参数，是背景光斑集中在右上/左上，卡片中段正好最淡。
+   * 零成本补一个「角部受光」：左上一块局部白色高光（静态渐变，无 GPU 代价）。 */
+  background:
+    radial-gradient(120% 90% at 4% -14%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 56%),
+    linear-gradient(160deg, rgba(255,255,255,.58) 0%, rgba(255,255,255,.26) 46%, rgba(255,255,255,.42) 100%)!important;
   border:1px solid rgba(18,18,24,.10)!important;
   box-shadow:
     inset 0 1.5px 0 rgba(255,255,255,.98),
     inset 1.5px 0 0 rgba(255,255,255,.62),
-    inset -1px -1px 0 rgba(120,140,170,.16),
+    inset 0 -1.5px 0 rgba(96,116,150,.20),
     0 1px 2px rgba(38,34,28,.04),
-    0 8px 18px rgba(70,84,110,.11)!important;
+    0 10px 26px rgba(70,84,110,.10)!important;
 }
 html[data-glass] .card:active{background:rgba(255,255,255,.72)!important}
 html[data-glass] .mast h1{
@@ -1258,7 +1284,7 @@ let TRASH = [
   {id:"t3",type:"idea",title:"试过但不适用的想法",status:"inbox",tags:[],ts:"8 天前删除",left:"已淡出"},
 ];
 
-const STATE = { view:"recent", query:"", trash:[], toast:null, settings:{wakeLocal:true,wakeCloud:false,aiA:false,aiB:false,reduced:false}, onboarding:0, recoveryOk:false, updateStep:0, canvasZoom:1, planOrder:[], todayTab:"queue" };
+const STATE = { view:"recent", query:"", trash:[], toast:null, settings:{wakeLocal:true,wakeCloud:false,aiA:false,aiB:false,reduced:false}, onboarding:0, recoveryOk:false, updateStep:0, canvasZoom:1, planOrder:[], todayTab:"queue", tidySel:[] };
 
 /* ---------- 通用组件 ---------- */
 function appbar(title, o){
@@ -1282,7 +1308,7 @@ function blockCard(b, extra){
   const t = TYPEMAP[b.type];
   const due = b.due ? '<span class="tag duedate">'+svg("calendar")+' '+b.due.slice(5).replace("-","/")+'</span>' : "";
   const tags = (b.tags||[]).map(x=>'<span class="tag">'+x+'</span>').join("");
-  return '<div class="card" onclick="go(\'#/block/'+b.id+'\')">'+
+  return '<div class="card" onclick="openCard(\''+b.id+'\')" onpointerdown="pressStart(event,\''+b.id+'\')" onpointerup="pressEnd()" onpointerleave="pressEnd()" onpointercancel="pressEnd()">'+
     '<div class="hd">'+b.title+'</div>'+
     (b.body?'<div class="bd">'+b.body+'</div>':"")+
     '<div class="meta">'+statusDot(b.status)+'<span class="tag">'+t.label+'</span>'+tags+due+'</div>'+
@@ -1341,6 +1367,82 @@ function openCaptureSheet(){
     '<button class="primary" onclick="closeSheet();snack(\'已存入待整理\',\'撤销\',\'\');">保存</button></div>';
   openSheet("记一条", body, actions, "随手记一条，之后再整理");
 }
+/**
+ * 提醒中心（半屏）—— mast 铃铛的出口。
+ * 之前铃铛是个**没有 onclick 的死按钮**（点了什么都不发生，用户看到的就是「空状态」）。
+ * 形态选半屏的三条判据：一句话能说完（今天有什么事）· 需要看见背后的今日列表 · 滑掉即取消。
+ */
+function openBell(){
+  const t = "2026-11-19";                        /* 原型的「今天」（BLOCKS 的时间基准）*/
+  const live = BLOCKS.filter(b=>b.status!=="done");
+  const over = live.filter(b=>b.due && b.due <  t);
+  const due  = live.filter(b=>b.due && b.due === t);
+  const soon = live.filter(b=>b.due && b.due >  t && b.due <= "2026-11-22");
+  const inbox= live.filter(b=>b.status==="inbox");
+  const row = b => listRow("today", b.title, (b.due?"到期 "+b.due:"待整理"), "",
+    "closeSheet();go('#/block/"+b.id+"')");
+  const grp = (label,list)=> list.length ? sectionLabel(label, list.length+" 条")+list.map(row).join("") : "";
+  const body = grp("已逾期",over)+grp("今天到期",due)+grp("本周到期",soon)+grp("待整理",inbox) ||
+    emptyState("bell","今天没有提醒","到期与待整理都会出现在这里");
+  openSheet("提醒", body,
+    '<div class="pad" style="display:flex;gap:10px;padding-top:8px">'+
+      '<button class="btn text" onclick="closeSheet();go(\'#/settings/wakeup\')">提醒设置</button>'+
+      '<button class="btn full" onclick="closeSheet()">知道了</button></div>',
+    "到期 · 逾期 · 待整理 —— 全部在本机算，不上传");
+}
+
+/** 状态快改（半屏）—— S05 状态行的出口。
+ *  为什么不是三个等宽按钮：底部并排时「当前状态」会被高亮成主色，
+ *  按下去没有任何变化，用户会以为按钮坏了。半屏里一眼看到「当前」标记。 */
+function openStatusSheet(id){
+  const b = BLOCKS.find(x=>x.id===id);
+  if(!b) return;
+  const opt = (k, ico, label, hint) =>
+    listRow(ico, label, hint, b.status===k?"当前":"",
+      "setStatus('"+id+"','"+k+"');closeSheet()");
+  openSheet("状态",
+    opt("inbox","inbox","收集箱","先放着，之后整理")+
+    opt("open","today","进行中","正在做")+
+    opt("done","check","完成","做完了"),
+    "", "改动即时生效，可撤销");
+}
+
+/** 卡片预览（半屏）—— 列表卡片**长按**的出口。
+ *  点卡片仍然进 S05 全屏；长按只给「看一眼 + 一个动作」，不离开列表（判据 ②）。 */
+function openPreviewSheet(id){
+  const b = BLOCKS.find(x=>x.id===id);
+  if(!b) return;
+  const t = TYPEMAP[b.type];
+  const body =
+    '<div class="pad" style="padding-bottom:10px">'+
+      '<div style="font-size:calc(16px * var(--zn-fs-scale));font-weight:500;line-height:1.45">'+b.title+'</div>'+
+      (b.body?'<div style="font-size:calc(13px * var(--zn-fs-scale));line-height:1.6;color:var(--on-surface-variant);margin-top:8px;max-height:120px;overflow:hidden">'+b.body+'</div>':'')+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'+
+        statusDot(b.status)+'<span class="tag">'+t.label+'</span>'+
+        (b.due?'<span class="tag duedate">'+svg("calendar")+' '+b.due+'</span>':'')+
+      '</div>'+
+    '</div>'+
+    '<div class="divider"></div>'+
+    listRow("check","标记完成","","", "setStatus('"+id+"','done');closeSheet()")+
+    listRow("calendar","改到期","","", "closeSheet();go('#/block/"+id+"')")+
+    listRow("edit","打开完整条目","","", "closeSheet();go('#/block/"+id+"')");
+  openSheet("预览", body, "", "长按卡片出现 · 点卡片进入完整条目");
+}
+
+/* 长按 vs 点击：按下 420ms 内抬起 = 点击进详情；超过 = 预览半屏，并吞掉随后的 click。 */
+let __pressTimer = null, __pressFired = false;
+function pressStart(e, id){
+  if(e && e.button === 2) return;
+  __pressFired = false;
+  clearTimeout(__pressTimer);
+  __pressTimer = setTimeout(()=>{ __pressFired = true; openPreviewSheet(id); }, 420);
+}
+function pressEnd(){ clearTimeout(__pressTimer); }
+function openCard(id){
+  if(__pressFired){ __pressFired = false; return; }
+  go('#/block/'+id);
+}
+
 function closeSheet(){
   const d = document.getElementById("device");
   const scrim = d.querySelector(".scrim"), sh = d.querySelector(".sheet");
@@ -1386,6 +1488,8 @@ function openMenu(){
 function openBlockMenu(id){
   openSheet("", [
     listRow("edit","编辑","", "", "closeSheet()"),
+    listRow("inbox","退回收集箱","先放着，之后整理","", "setStatus('"+id+"','inbox');closeSheet()"),
+    listRow("check","标记进行中","","", "setStatus('"+id+"','open');closeSheet()"),
     listRow("share","分享","", "", "closeSheet()"),
     listRow("copy","复制","", "", "closeSheet()"),
     listRow("trash","删除","移入回收站","", "doDelete('"+id+"');closeSheet()")
@@ -1410,7 +1514,7 @@ function undoDelete(id){
 const SCREENS = {};
 const PAGES = [
   {g:"A 组 · 主干（捕获 → 找回 → 消费）", items:[
-    ["S01","首屏·工作区","#/home"],["S02","搜索结果","#/search"],["S03","今日（计划/队列）","#/today"],
+    ["S01","今日（首屏 · 计划/队列）","#/home"],["S02","搜索结果","#/search"],
     ["S04","视图页","#/view"],["S05","条目详情","#/block/b1"],["S06","画布视图","#/canvas/todo"]]},
   {g:"B 组 · 捕获面", items:[
     ["S07","捕获页（App 内）","#/capture"],["S08","附件预览","#/attachment/b11"]]},
@@ -1425,9 +1529,8 @@ const PAGES = [
     ["S22","首次设置向导","#/onboarding"],["S23","换机向导（C）","#/transfer"],["S24","冲突旧值（C）","#/block/b1/history"],["S25","错误页","#/error"]]},
 ];
 const NOTES = {
-  "S01":"**首屏 = 搜索 + 今日 + 列表**。<br>无功能宫格（`RESEARCH` §8.9 避坑项）。统计**不做成可点按钮**（现状是死交互）。<br>「今日」区块队列为空时**整块不渲染**。<br><span class='k'>试试</span> 搜索框打字 → 列表实时过滤；点 chip 换视图；点 FAB 进捕获；点 ⋮ 打开菜单。",
+  "S01":"**首屏 = 今日**（与 SPEC-screens S01 一致）。唤醒层的完整出口 + 今日计划（两页签）。<br>〔队列〕= <b>系统生成</b>，分组固定顺序：到期 → 待整理。<br>〔计划〕= <b>用户编排</b>，拖拽排序 + 预估耗时统计。<br>**铃铛 = 提醒中心（半屏）**；底栏 4 格唯一高亮。<br><span class='k'>试试</span> 点右上铃铛看提醒 · 切到「今日」页签调顺序 · <b>长按任意卡片</b>看预览半屏。",
   "S02":"痛点 #2 的唯一解法。<br>覆盖**正文 / 标题 / 标签 / 类型名**；<b>离线可用</b>（本地 FTS）。<br>结果**淡入淡出不位移**，滚动位置不跳回顶部。<br><span class='k'>试试</span> 输入 <code>trigram</code> 或 <code>安全</code> 看命中。",
-  "S03":"唤醒层的**完整出口** + **今日计划**（v1.1 改造：两个页签）。<br>〔队列〕= <b>系统生成</b>，分组固定顺序：到期 → 待整理。<br>〔计划〕= <b>用户编排</b>，拖拽排序 + 预估耗时统计。<br>两种来源、<b>共用一个数据源</b>（条目上的 plan/date）—— 所以合成一屏，不拆两屏。<br><span class='k'>试试</span> 切到「今日」页签 → 点左侧把手调顺序 · 点右侧状态点标记完成。",
   "S04":"视图 = 同一批块的另一种排布，**不新增数据源**。<br>固定视图 + 组合视图（本周到期 / 已逾期 / 标签组合）。",
   "S05":"**顶栏放类型名，不放条目标题**；状态流转**固定在底部**；删除走 ⋮ 菜单，**不做滑动删除**。<br>AI 属性用**虚线淡色**区分，可「转正 / 忽略」。<br><span class='k'>试试</span> 底部改状态 → Snackbar 撤销；⋮ → 删除 → Snackbar 撤销 / 去回收站。",
   "S06":"某 type 的专属画布，**有边界**（4000×4000，缩放 [0.5, 2.0]）。<br>卡片与列表**同一渲染器**；照常进 FTS；必须有**等价列表导航**（a11y）。",
@@ -1452,7 +1555,7 @@ const NOTES = {
   "S25":"**不闪退**。SQLite 版本 + trigram 状态 + 堆栈 → **用户截图即可定位**，不需要 adb。",
   "S26":"**只允许清理「缓存」与「已上传成功的云端副本」** —— 本地正本不可一键清除（否则违反「数据是用户的」与「捕获永不失败」）。<br>**清理不删条目** —— 删条目走回收站（D27）。<br>不提供「清空全部」。"
 };
-let CUR = "#/home", CURID = "S01";
+let CUR = "#/today", CURID = "S03";
 /* 本站内导航层数 —— 用于「返回上一级」：
  * 优先走**真实来源**（今日 → 卡片 → 返回就回今日，而不是回首页）；
  * 无历史可用（直接打开某个子页链接）时，才回落到该屏声明的上级 `backHash`。
@@ -1484,7 +1587,7 @@ function markIndex(hash){
 }
 /* @generated:legacy-dock-html */
 /* 底栏一级页（悬浮药丸底栏只在这些页显示）—— D38 导航定案 */
-const TOP_LEVEL = {home:1,today:1,tidy:1,view:1,settings:1};
+const TOP_LEVEL = {today:1,tidy:1,view:1,settings:1};
 const ZN_DOCK_HTML = `<div class="zndock">
   <div class="zndock__fade"></div>
   <svg class="zndock__pill" viewBox="0 0 364 68">
@@ -1506,18 +1609,20 @@ function render(){
   const hash = location.hash || "#/home";
   const key = hash.replace(/^#\//,"");
   const parts = key.split("/");
-  let id = "S01", fn = SCREENS.home, trans = "";
+  let id = "S01", fn = SCREENS.today, trans = "";
   const map = {
-    "home":"S01","search":"S02","today":"S03","view":"S04","block":"S05","canvas":"S06","capture":"S07",
+    "today":"S01","search":"S02","view":"S04","block":"S05","canvas":"S06","capture":"S07",
     "attachment":"S08","types":"S09","type":"S10","prop":"S11","trash":"S12","settings":"S13","tidy":"S29",
     "settings/capture":"S14","settings/wakeup":"S15","settings/appearance":"S16","settings/privacy":"S17",
     "settings/export":"S18","settings/sync":"S19","settings/about":"S20","update":"S21","onboarding":"S22",
     "transfer":"S23","error":"S25","settings/storage":"S26"
   };
-  const norm = parts[0]==="settings" ? (parts[1] ? "settings/"+parts[1] : "settings") : parts[0];
+  /* D43：首屏 = 今日。`#/home` 归一成 today —— 深链不断，但没有任何独立的首屏形态。 */
+  const rawNorm = parts[0]==="settings" ? (parts[1] ? "settings/"+parts[1] : "settings") : parts[0];
+  const norm = rawNorm === "home" ? "today" : rawNorm;
   if(norm==="block" && parts[2]==="history"){ id="S24"; fn=SCREENS.conflict; trans="fade"; }
   else if(map[norm]){ id=map[norm]; fn=SCREENS[norm]; }
-  if(!fn){ fn=SCREENS.home; id="S01"; }
+  if(!fn){ fn=SCREENS.today; id="S01"; }
   const screen = document.getElementById("screen");
   /* 弹层/对话框挂在 #device 上（需盖住整个设备框），导航时必须显式清掉，
      否则从弹层里跳转会残留旧弹层 —— 与真机「返回即 dismiss」语义一致 */
@@ -1543,7 +1648,7 @@ function render(){
   const b = screen.querySelector(".body"); if(b) b.scrollTop = 0;
 }
 function screenTitle(id){
-  const m={S01:"首屏·工作区",S02:"搜索结果",S03:"今日",S04:"视图页",S05:"条目详情",S06:"画布视图",S07:"捕获页（App 内）",
+  const m={S01:"今日（首屏）",S03:"（已并入 S01）",S02:"搜索结果",S03:"今日",S04:"视图页",S05:"条目详情",S06:"画布视图",S07:"捕获页（App 内）",
     S08:"附件预览",S09:"类型管理",S10:"类型编辑",S11:"属性编辑",S12:"回收站",S13:"设置主页",S14:"捕获入口设置",
     S15:"唤醒与提醒",S16:"外观与动效",S17:"隐私与明文窗口",S18:"导出",S19:"同步与加密",S20:"关于与更新",
     S21:"更新流程",S22:"首次设置向导",S23:"换机向导",S24:"冲突旧值",S25:"错误页",
@@ -1625,40 +1730,11 @@ function onSearch(v){
   const ni = document.querySelector(".searchfield input");
   if(ni){ ni.focus(); try{ ni.setSelectionRange(pos,pos); }catch(e){} }
 }
-SCREENS.home = function(){
-  const q = STATE.query;
-  let list = viewList(STATE.view).filter(b=>matchQuery(b,q));
-  const queue = BLOCKS.filter(b=>b.due && b.status!=="done");
-  /* ⚠️ 「1 张卡片该复习」已删除（2026-11-18）—— 复习功能整体移除，
-   *    这一行改成「待整理」计数（待整理是捕获的固定落点，永远有数据）。 */
-  const inboxCount = BLOCKS.filter(b=>b.status==="inbox").length;
-  const viewChips = [
-    chip("收集箱", STATE.view==="inbox", "setView('inbox')"),
-    chip("最近", STATE.view==="recent", "setView('recent')"),
-    chip("按类型", STATE.view==="todo", "setView('todo')"),
-    chip("更多", false, "openViews()")
-  ].join("");
-  const todayBlock = queue.length ? (
-    '<div class="card" style="margin-left:var(--space-lg);margin-right:var(--space-lg);background:var(--secondary-container);color:var(--on-secondary-container);cursor:default">'+
-      '<div style="display:flex;align-items:center;gap:8px;font-size:calc(16px * var(--zn-fs-scale));font-weight:500;margin-bottom:6px">'+
-        svg("today")+'<span>今日</span><span style="margin-left:auto;font-size:calc(12px * var(--zn-fs-scale));font-weight:400">还有 '+queue.length+' 条 →</span></div>'+
-      '<div style="display:flex;align-items:center;gap:16px;font-size:calc(13px * var(--zn-fs-scale));line-height:1.6">'+
-        '<span style="display:inline-flex;align-items:center;gap:5px">'+svg("bell")+'有 '+queue.length+' 项到期</span>'+
-        '<span style="display:inline-flex;align-items:center;gap:5px">'+svg("inbox")+'有 '+inboxCount+' 条待整理</span>'+
-      '</div>'+
-    '</div>') : "";
-  const body = todayBlock +
-    (list.length ? list.map(b=>blockCard(b)).join("")
-      : (q ? emptyState("search","没找到匹配的内容","试试更短的关键词，或按类型筛选")
-            : emptyState("inbox","还没有条目","从任意 App 里分享一段文字，或点右下角的按钮记一条"))) ;
-  return appbar("Z-Note",{more:true,right:'<div class="ic sm" onclick="snack(\'设置在下方 ⋮ 菜单里\')">'+svg("search")+'</div>'})+
-    '<div class="body">'+
-      '<div class="searchbar"><div class="searchfield">'+svg("search")+
-        '<input placeholder="搜索…" value="'+STATE.query+'" oninput="onSearch(this.value)"/></div></div>'+
-      '<div class="chiprow">'+viewChips+'</div>'+
-      body+
-    '</div>'+fab("记一条");
-};
+/* ⚠️ S01「首屏·工作区」已删除（D43，2026-11-19）：
+ * 它的内容（搜索 + 今日摘要卡 + 视图 chips）被 S03 今日 与 S04 视图页完全覆盖，
+ * 而且它是唯一不在底栏四格里的「一级页」—— 会导致底栏四格全灰、且从底栏到不了。
+ * `#/home` 深链仍可用（render 归一成 today）。
+ * 下面 setView / openViews 目前无调用者，保留作「视图切换」的现成实现。 */
 function setView(v){ STATE.view=v; render(); }
 function openViews(){
   openSheet("视图",[
@@ -1832,7 +1908,7 @@ SCREENS.today = function(){
         '<h1>今日</h1>'+
         '<div class="s">'+due+' 项今天到期 · '+tidy+' 条待整理</div>'+
       '</div>'+
-      '<div class="bell">'+svg("bell")+'</div>'+
+      '<div class="bell" onclick="openBell()">'+svg("bell")+'</div>'+
     '</div></div>';
   const seg = '<div class="seg">'+
       '<span class="'+(tab==="queue"?"on":"")+'" onclick="setTodayTab(\'queue\')">队列</span>'+
@@ -1895,7 +1971,7 @@ SCREENS.tidy = function(){
         '<h1>待整理</h1>'+
         '<div class="s">'+list.length+' 条未分类'+(oldest?' · 最早的 '+oldest:'')+'</div>'+
       '</div>'+
-      '<div class="bell">'+svg("bell")+'</div>'+
+      '<div class="bell" onclick="openBell()">'+svg("bell")+'</div>'+
     '</div></div>';
 
   const filters = '<div class="tidyfilters">'+
@@ -1903,8 +1979,11 @@ SCREENS.tidy = function(){
       '<span class="'+(filter==="over"?"on":"")+'" onclick="setTidyFilter(\'over\')">超过 3 天 · '+over+'</span>'+
     '</div>';
 
+  /* 多选：点卡片本体 = 选中（批量归档的入口），点内部按钮 = 单条动作（不选中） */
+  const sel = STATE.tidySel || [];
   const rows = shown.map(b=>
-      '<div class="tidystrip">'+
+      '<div class="tidystrip'+(sel.indexOf(b.id)>=0?' on':'')+'" onclick="tidyToggle(event,\''+b.id+'\')">'+
+        '<div class="sel"></div>'+
         '<div class="st"><b>未分类</b><em>'+(b.src||"捕获")+'</em></div>'+
         '<div class="sh">'+b.title+'</div>'+
         '<div class="sf"><span class="tm">'+(b.ts||"")+'</span></div>'+
@@ -1916,11 +1995,69 @@ SCREENS.tidy = function(){
       '</div>').join("");
 
   const body = shown.length ? rows
-    : emptyState("inbox", filter==="over"?"没有超过 3 天的条目":"没有待整理的条目","捕获到的东西会先落在这里");
-  return mast+'<div class="body">'+filters+body+'</div>';
+    : emptyState("inbox", filter==="over"?"没有超过 3 天的条目":"没有待整理的条目","捕获到的东西会先落在这里")+
+      '<div class="pad" style="text-align:center;margin-top:-6px"><button class="btn tonal" onclick="openCaptureSheet()">记一条</button></div>';
+  const selN = (STATE.tidySel||[]).length;
+  const bulkbar = selN
+    ? '<div class="pad" style="display:flex;align-items:center;gap:10px;padding-bottom:10px">'+
+        '<span style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface)">已选 <b>'+selN+'</b> 条</span>'+
+        '<button class="btn" style="margin-left:auto" onclick="openBulkSheet()">批量归档</button>'+
+        '<button class="btn text" onclick="clearTidySel()">取消</button>'+
+      '</div>'
+    : "";
+  return mast+'<div class="body">'+filters+bulkbar+body+'</div>';
 };
 
 function setTidyFilter(f){ STATE.tidyFilter = f; render(); }
+
+function tidyToggle(e, id){
+  if(e.target.closest("button")) return;   /* 单条动作按钮不触发选中 */
+  const sel = STATE.tidySel || (STATE.tidySel = []);
+  const i = sel.indexOf(id);
+  if(i >= 0) sel.splice(i,1); else sel.push(id);
+  render();
+}
+function clearTidySel(){ STATE.tidySel = []; render(); }
+
+/** 批量归档（半屏）—— 补的是产品核心闭环：「捕获 → 整理」目前只能一条一条点。
+ *  三条判据全中：单次决策 · 需要看见背后还有哪些条 · 滑掉即取消（未点归档等于没选）。 */
+function openBulkSheet(){
+  const ids = STATE.tidySel || [];
+  if(!ids.length) return;
+  const n = ids.length;
+  openSheet("归档 "+n+" 条",
+    listRow("today","→ 待办","转成待办，进「今日」队列","", "bulkAct('todo')")+
+    listRow("edit","→ 笔记","留在全部里，不进队列","", "bulkAct('note')")+
+    listRow("trash","丢弃","进回收站，3 天内可恢复","", "bulkAct('drop')"),
+    '<div class="pad" style="padding-top:8px"><button class="btn text" onclick="closeSheet()">取消</button></div>',
+    "一次写入 " + n + " 条 · 可撤销");
+}
+let __bulkSnap = null;
+function bulkAct(act){
+  const ids = (STATE.tidySel || []).slice();
+  if(!ids.length) return;
+  __bulkSnap = ids.map(id=>{ const b = BLOCKS.find(x=>x.id===id); return b ? {id:id, type:b.type, status:b.status} : null; }).filter(Boolean);
+  ids.forEach(id=>{
+    const b = BLOCKS.find(x=>x.id===id);
+    if(!b) return;
+    if(act==="todo"){ b.type = "todo"; b.status = "open"; }
+    else if(act==="note"){ b.type = "note"; b.status = "open"; }
+    else if(act==="drop"){ b.status = "trash"; }
+  });
+  STATE.tidySel = [];
+  closeSheet();
+  render();
+  const label = {todo:"已归档为待办",note:"已归档为笔记",drop:"已丢弃"}[act];
+  setTimeout(()=>snack(label+" "+__bulkSnap.length+" 条","撤销","bulkUndo()"), 80);
+}
+function bulkUndo(){
+  (__bulkSnap||[]).forEach(s=>{
+    const b = BLOCKS.find(x=>x.id===s.id);
+    if(b){ b.type = s.type; b.status = s.status; }
+  });
+  __bulkSnap = null;
+  render();
+}
 
 /* ============================================================
    S04 · 全部（定案 ③：刊头 + 搜索 + 时间线 / 按类型 / 筛选 三视图同屏切换）
@@ -1975,9 +2112,15 @@ SCREENS.view = function(parts){
       body = q ? emptyState("search","没找到匹配的内容","试试更短的关键词，或换个视图")
                : emptyState("inbox","还没有条目","从右下角记一条");
     } else if(tab==="type"){
+      /* ⚠️ 画布（S06）原来**没有任何 UI 入口** —— 只能从评审台索引直接跳。
+         现在按类型分组标题右侧给入口（画布本来就是「某 type 的专属视图」）。 */
       body = TYPES.map(t=>{
         const rows = list.filter(b=>b.type===t.id);
-        return rows.length ? sectionLabel(t.label, rows.length+" 条")+rows.map(b=>blockCard(b)).join("") : "";
+        if(!rows.length) return "";
+        const head = '<div class="sectionlabel" style="display:flex;align-items:center;gap:6px">'+t.label+
+          '<span class="count">'+rows.length+' 条</span>'+
+          '<span style="margin-left:auto;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--primary);font-weight:500;cursor:pointer" onclick="go(\'#/canvas/'+t.id+'\')">画布 →</span></div>';
+        return head+rows.map(b=>blockCard(b)).join("");
       }).join("");
     } else {
       body = ["今天","昨天","更早"].map(g=>{
@@ -2022,11 +2165,6 @@ SCREENS.block = function(parts){
   const b = BLOCKS.find(x=>x.id===parts[1]);
   if(!b) return appbar("条目",{back:true,backHash:'#/today'})+"<div class='body'>"+emptyState("error","条目不存在或已被删除","它可能在回收站里")+"</div>";
   const t = TYPEMAP[b.type];
-  const st = [
-    '<span class="chip'+(b.status==="inbox"?" on":"")+'" onclick="setStatus(\''+b.id+'\',\'inbox\')">收集箱</span>',
-    '<span class="chip'+(b.status==="open"?" on":"")+'" onclick="setStatus(\''+b.id+'\',\'open\')">进行中</span>',
-    '<span class="chip'+(b.status==="done"?" on":"")+'" onclick="setStatus(\''+b.id+'\',\'done\')">完成</span>'
-  ].join("");
   const aiRow = b.aiTags ? propRow("AI 建议", b.aiTags.map(x=>'<span class="tag ai">'+x+'</span>').join(" "), {ai:true}) : "";
   const related = BLOCKS.filter(x=>x.id!==b.id).slice(0,3);
   /* SPEC S05 要求五态：① 正常 ② AI 属性态 ③ 空属性态 ④ 敏感类型态（进入需认证）⑤ 被覆盖态
@@ -2053,14 +2191,14 @@ SCREENS.block = function(parts){
         : "")+
       '<div class="pad" style="padding-top:8px">'+
         '<input class="titleinput" value="'+b.title+'" oninput="void 0"/>'+
-        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'+
-          (b.tags||[]).map(x=>'<span class="tag">'+x+'</span>').join("")+
-          (b.due?'<span class="tag duedate">'+svg("calendar")+' '+b.due+'</span>':"")+
-        '</div>'+
+        /* D43：标题下**不放任何元信息**。
+         * 依次验证过三版：① tags+截止（与属性区重复）② 只留类型+截止（类型又与 appbar 重复、
+         * 截止与属性区重复）③ 全删 —— 属性区已经把状态/标签/截止/次数全部列出，
+         * 标题下方越干净，标题本身越像标题。 */
       '</div>'+
       '<div class="divider"></div>'+
       '<div class="pad">'+
-        propRow("状态", statusDot(b.status), {chev:false})+
+        propRow("状态", statusDot(b.status), {on:"openStatusSheet('"+b.id+"')"})+
         propRow("标签", (b.tags||[]).length?b.tags.map(x=>'<span class="tag">'+x+'</span>').join(" "):"", {on:"openProp('"+b.type+"','tags','val',b.id)"})+
         propRow("截止", b.due||"", {on:"openProp('"+b.type+"','due','val',b.id)"})+
         (b.type==="todo"?propRow("次数", b.count||"1", {on:"openProp('"+b.type+"','count','val',b.id)"}):"")+
@@ -2068,7 +2206,8 @@ SCREENS.block = function(parts){
         (b.type==="idea"?propRow("来源", b.src||"", {on:"openProp('"+b.type+"','source','val',b.id)"}):"")+
         aiRow+
       '</div>'+
-      (b.body?'<div class="divider"></div><div class="pad" style="font-size:calc(15px * var(--zn-fs-scale));line-height:1.7;color:var(--on-surface);white-space:pre-wrap">'+b.body+'</div>':"")+
+      (b.body?'<div class="divider"></div>'+sectionLabel("正文")+
+        '<div class="pad" style="font-size:calc(15px * var(--zn-fs-scale));line-height:1.7;color:var(--on-surface);white-space:pre-wrap">'+b.body+'</div>':"")+
       (b.att?'<div class="pad" style="margin-top:12px"><div class="card" style="margin:0" onclick="go(\'#/attachment/'+b.id+'\')">'+
         '<div style="display:flex;align-items:center;gap:10px">'+svg("image")+'<div style="flex:1">'+
         '<div style="font-size:calc(13.5px * var(--zn-fs-scale))">screenshot-2026-11-05.png</div>'+
@@ -2076,10 +2215,18 @@ SCREENS.block = function(parts){
       '<div class="divider"></div>'+
       sectionLabel("关联", related.length)+
       related.map(r=>listRow("link",r.title,"", "", "go('#/block/"+r.id+"')")).join("")+
+      (b.type?listRow("category","在画布中查看", t.label+" · 同一批卡片的另一种排布","", "go('#/canvas/"+b.type+"')"):"")+
       '<div class="pad" style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:12px">来源：'+b.src+" · "+b.ts+'</div>'+
       proto+
     '</div>'+
-    '<div class="bottombar">'+st+'</div>';
+    /* D43：底部只留「一个主操作 + 一个更多」。
+     * 原来「收集箱 / 进行中 / 完成」等宽并列 —— 归档意图与状态混在一排，
+     * 且当前状态那一格被高亮成主色，按下去没有任何变化（看起来像坏了）。 */
+    '<div class="bottombar" style="gap:10px">'+
+      '<button class="btn full"'+(b.status==="done"?" disabled":"")+' onclick="setStatus(\''+b.id+'\',\'done\')">'+
+        (b.status==="done"?"已完成":"标记完成")+'</button>'+
+      '<button class="btn tonal" style="flex:0 0 auto" onclick="openBlockMenu(\''+b.id+'\')">更多</button>'+
+    '</div>';
 };
 function setStatus(id,s){
   const b = BLOCKS.find(x=>x.id===id); if(!b) return;
@@ -2147,15 +2294,20 @@ function valueOf(type,key,blockId){
 /* ============================================================
    S06 · 画布视图
    ============================================================ */
-SCREENS.canvas = function(){
-  const cards = [
-    {id:"b1",x:60,y:70,w:150,h:78},{id:"b2",x:250,y:130,w:150,h:78},{id:"b3",x:110,y:230,w:170,h:90},{id:"b12",x:300,y:300,w:150,h:78}
-  ];
-  const unplaced = BLOCKS.filter(b=>b.type==="todo").length - cards.length;
+SCREENS.canvas = function(parts){
+  /* 画布是「某 type 的专属排布」—— 标题与卡片都必须跟随类型。
+   * 原来写死 todo：从「笔记」分组点「画布 →」会进到一个标题写着「画布 · 待办」的屏。 */
+  const tid = parts[1] || "todo";
+  const t = TYPEMAP[tid] || TYPEMAP.todo;
+  const pool = BLOCKS.filter(b=>b.type===tid);
+  /* 原型只表达「同一批卡片的另一种排布」，不追求自由拖拽：按序铺开即可 */
+  const pos = [[60,70],[250,130],[110,230],[300,300],[44,340]];
+  const cards = pool.slice(0, pos.length).map((b,i)=>({id:b.id,x:pos[i][0],y:pos[i][1],w:150,h:78}));
+  const unplaced = pool.length - cards.length;
   /* ⚠️ 原来右侧的 folder 图标（go('#/view/todo')）与左侧返回**目标完全相同**
      —— 两个控件做同一件事，用户会以为其中一个是「另一个视图」。
      2026-11-19：删掉，只留 ← 返回。 */
-  return appbar("画布 · 待办",{back:true,backHash:'#/view/todo'})+
+  return appbar("画布 · "+t.label,{back:true,backHash:'#/view/type'})+
     '<div class="body" style="padding:0;display:flex">'+
       '<div class="canvas">'+
         cards.map(c=>{ const b=BLOCKS.find(x=>x.id===c.id); return b?
@@ -2166,7 +2318,7 @@ SCREENS.canvas = function(){
     '</div>'+
     '<div style="flex:0 0 auto;padding:10px var(--space-lg);border-top:1px solid var(--outline-variant);font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);display:flex;align-items:center;gap:8px">'+
       svg("info")+'<span>还有 '+Math.max(0,unplaced)+' 条未放上画布</span>'+
-      '<span style="margin-left:auto;cursor:pointer;color:var(--primary)" onclick="go(\'#/view/todo\')">列表视图 →</span></div>';
+      '<span style="margin-left:auto;cursor:pointer;color:var(--primary)" onclick="go(\'#/view/type\')">列表视图 →</span></div>';
 };
 function zoom(d){ STATE.canvasZoom = Math.min(2,Math.max(0.5,STATE.canvasZoom+d*0.1)); snack("缩放 "+Math.round(STATE.canvasZoom*100)+"%"); }
 
