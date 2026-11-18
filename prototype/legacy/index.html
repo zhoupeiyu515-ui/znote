@@ -477,7 +477,7 @@ html[data-v="tabbar"] .screen:has(> .zndock) .body{
 .card .bd{font-size:calc(13px * var(--zn-fs-scale));line-height:1.55;color:var(--on-surface-variant);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .card .meta{display:flex;align-items:center;gap:var(--space-sm);margin-top:var(--space-sm);flex-wrap:wrap}
 /* ============================================================
-   方案 A · 元信息行瘦身（`?v=meta`）
+   方案 A · 元信息行瘦身（默认启用）
    ============================================================
    问题（vision）：「状态 + 类型 + N 个标签 + 日期」**全部同权重平铺**在一行
    → 视觉碎片多、扫读效率低。
@@ -489,26 +489,26 @@ html[data-v="tabbar"] .screen:has(> .zndock) .body{
 
    ⚠️ **不改信息架构** —— 内容一个不少，只改**呈现层级**。
    ============================================================ */
-html[data-v="meta"] .card .meta{gap:var(--space-sm) var(--space-md)}
+html[data-meta] .card .meta{gap:var(--space-sm) var(--space-md)}
 /* ② 类型 / 标签 → 纯文字（去底色块），与状态拉开层级 */
-html[data-v="meta"] .card .meta .tag{
+html[data-meta] .card .meta .tag{
   background:none!important;padding:0!important;
   font-size:calc(12px * var(--zn-fs-scale));
   color:#6E726F!important;
 }
-html[data-v="meta"] .card .meta .tag::before{
+html[data-meta] .card .meta .tag::before{
   content:"·";margin-right:var(--space-xs);color:#B4B0A8;
 }
 /* ① 状态是唯一的强调色 */
-html[data-v="meta"] .card .meta .dot{font-weight:500}
+html[data-meta] .card .meta .dot{font-weight:500}
 /* ③ 日期右对齐，独占右侧 */
-html[data-v="meta"] .card .meta .tag.duedate{
+html[data-meta] .card .meta .tag.duedate{
   margin-left:auto!important;padding-left:var(--space-md)!important;
   color:#4E525A!important;font-variant-numeric:tabular-nums;
 }
-html[data-v="meta"] .card .meta .tag.duedate::before{content:"";margin:0}
+html[data-meta] .card .meta .tag.duedate::before{content:"";margin:0}
 /* 只给「有日期」的卡片留白 —— 无日期时标签自然靠左 */
-html[data-v="meta"] .card .meta .tag.duedate svg{opacity:.7}
+html[data-meta] .card .meta .tag.duedate svg{opacity:.7}
 
 /* 状态点（StatusDot） */
 .dot{display:inline-flex;align-items:center;gap:5px;font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant)}
@@ -586,7 +586,7 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 .sheet .sc{overflow-y:auto;padding-bottom:8px}
 
 /* ============================================================
-   方案 C · 半屏面板升级（`?v=sheet`）—— 补回 architecture 的设计语言
+   方案 C · 半屏面板升级（默认启用）—— 补回 architecture 的设计语言
    ============================================================
    现状问题（用户：「我之前的半屏设计怎么没有了」）：
    legacy 的 sheet 只有 **一行无衬线标题** + 一堆列表行 —— 是个**通用弹层**，
@@ -602,27 +602,27 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 
    本方案把**这套语言**加进 sheet（不改数据模型、不改入口）。
    ============================================================ */
-html[data-v="sheet"] .sheet{
+html[data-sheet] .sheet{
   padding:8px 0 22px;
   max-height:62%;                 /* 更接近「半屏」（architecture 约 45%） */
 }
-html[data-v="sheet"] .sheet .grab{
+html[data-sheet] .sheet .grab{
   width:36px;height:4px;border-radius:2px;
   background:#6E6A62;opacity:.55;margin:2px auto 18px;
 }
 /* 衬线标题 + 副标题 */
-html[data-v="sheet"] .sheet .st{
+html[data-sheet] .sheet .st{
   font-family:Georgia,"Noto Serif CJK","Songti SC",serif!important;
   font-size:calc(19px * var(--zn-fs-scale))!important;
   font-weight:600!important;letter-spacing:-.2px;
   padding:0 var(--space-xl) 4px;color:#1A1A1C!important;
 }
-html[data-v="sheet"] .sheet .sd{
+html[data-sheet] .sheet .sd{
   font-size:calc(13px * var(--zn-fs-scale));
   padding:0 var(--space-xl) 14px;color:#5A5D63;
 }
 /* 内凹输入区（暖白底 + 低对比边框，避免「另一张灰卡片叠在面板上」） */
-html[data-v="sheet"] .sheet textarea{
+html[data-sheet] .sheet textarea{
   width:calc(100% - var(--space-xl) * 2);margin:0 var(--space-xl);
   height:124px;border:1px solid rgba(18,18,24,.09);border-radius:14px;
   background:rgba(255,255,255,.55);color:#1A1A1C;font:inherit;
@@ -630,22 +630,22 @@ html[data-v="sheet"] .sheet textarea{
   resize:none;outline:none;display:block;
   box-shadow:inset 0 1px 2px rgba(38,34,28,.04);
 }
-html[data-v="sheet"] .sheet textarea::placeholder{color:#8B8794}
-html[data-v="sheet"] .sheet textarea:focus{
+html[data-sheet] .sheet textarea::placeholder{color:#8B8794}
+html[data-sheet] .sheet textarea:focus{
   border-color:rgba(14,107,126,.42);
   background:rgba(255,255,255,.78);
   box-shadow:inset 0 1px 2px rgba(38,34,28,.03),0 0 0 3px rgba(14,107,126,.10);
 }
 /* 底部操作区：左提示 + 右主按钮 */
-html[data-v="sheet"] .sheet .row{
+html[data-sheet] .sheet .row{
   display:flex;align-items:center;gap:12px;margin:16px var(--space-xl) 0;
 }
-html[data-v="sheet"] .sheet .row .hint{
+html[data-sheet] .sheet .row .hint{
   font-size:calc(13px * var(--zn-fs-scale));color:#4A4D53;flex:1;
 }
 /* 主按钮：**品牌青**（vision：「赭色与主页面的青绿色强调色略像两套系统」）
  *   → 统一到主强调色，且深底 + 暖白字保证对比度 */
-html[data-v="sheet"] .sheet .primary{
+html[data-sheet] .sheet .primary{
   height:44px;padding:0 26px;border-radius:12px;border:none;
   font-size:calc(14px * var(--zn-fs-scale));font-weight:600;
   background:#0E6B7E;color:#FFFFFF;display:flex;align-items:center;
@@ -653,7 +653,7 @@ html[data-v="sheet"] .sheet .primary{
 /* 玻璃质感（与体系一致）
  * ⚠️ **不透明度提到 .92**（vision：「底部中央有灰色透影，像渲染残影」）
  *   → 底层中央键不该透过来。玻璃感靠「模糊 + 顶缘高光」表达，不靠透出杂物。 */
-html[data-v="sheet"][data-glass] .sheet{
+html[data-sheet][data-glass] .sheet{
   background:rgba(252,251,248,.92)!important;
   -webkit-backdrop-filter:blur(22px) saturate(1.6)!important;
   backdrop-filter:blur(22px) saturate(1.6)!important;
@@ -661,14 +661,13 @@ html[data-v="sheet"][data-glass] .sheet{
 }
 
 /* ============================================================
-   玻璃体系（可选 · `?glass=1` 开启）—— D35 定案语言
+   玻璃体系（**默认启用**）—— D35 定案语言
    ============================================================
-   ⚠️ **默认关闭**：不带 `?glass=1` 时上面所有规则原样生效，**行为零变化**。
-   ⚠️ 开启方式是给 `<html>` 加 `data-glass` 属性（脚本读 URL 参数后设置）。
+   ⚠️ **2026-11-19 定案**：玻璃体系已是默认档（`<html data-glass>`），
+      由页面脚本在无参数时设置；`?v=light` 可关掉回到浅色卡片版（对照用）。
 
-   为什么做成「可选开关」而不是直接换掉：
-   两套视觉语言（浅色卡片 vs 玻璃）**并存待选**，用户看完对比再定 ——
-   在定案前，两套都能一键切换；定案后删掉没选中的那套即可。
+   为什么当初做成「可选开关」：两套视觉语言（浅色卡片 vs 玻璃）并存待选 ——
+   现已定案玻璃，浅色卡片版仅作对照保留。
 
    配方（与 architecture.html 同源）：
    · 背景 = 多层径向渐变光斑（玻璃要有东西可透，否则退化成白底）
@@ -1538,23 +1537,33 @@ function screenTitle(id){
 window.addEventListener("hashchange", render);
 
 /* ============================================================
-   玻璃体系开关（可选 · `?glass=1`）+ 裸屏开关（`?bare=1`）
+   模式开关 —— **默认档已定案（2026-11-19）**
    ============================================================
-   两套视觉语言并存待选：
-     · 默认（无参数）   = 浅色卡片版（本轮已交付）
-     · `?glass=1`      = 玻璃体系版（D35 定案语言）
-   定案后删掉没选中的那套即可。
+   默认（不带参数）= 玻璃体系 + 方案 A（元信息行瘦身）+ 方案 C（半屏面板升级）
 
-   `?bare=1` = **只显示手机画面**，隐藏评审台外壳（左侧菜单 + 顶栏）
-   —— 给「效果预览页」用（`tools/gen_glass_preview.py` 生成并排对比图）。
+   保留的开关（评审 / 对照用）：
+     · `?v=light`  = 浅色卡片版（关掉上面三项，回到本轮之前的默认外观）
+     · `?v=tabbar` = 方案 B · 通栏底栏（**未采纳**，保留对照）
+     · `?bare=1`   = 只显示手机画面，隐藏评审台外壳（左侧菜单 + 顶栏）
+                     —— 给「效果预览页」用（`tools/gen_glass_preview.py` 生成并排对比图）
+     · `?perf=low` = 真机掉帧兜底：关掉全部 backdrop-filter（布局配色不变）
 
    ⚠️ 用 query 参数而不是 hash（`#/today` 是路由）——
       hash 一改就会触发 render()，用 query 参数做「模式开关」不干扰路由。
    ============================================================ */
 (function(){
   var q = location.search;
-  if(/(?:^|[?&])glass=1(?:&|$)/.test(q)){
+  /* **2026-11-19 定案**：玻璃体系 + 方案 A（元信息行瘦身）+ 方案 C（半屏面板升级）
+   * 是**默认** —— 不带任何参数打开 `prototype/legacy/index.html#/today` 即三者同时生效。
+   * `?v=light` 可回到浅色卡片版（仅对照用）。 */
+  var light = /(?:^|[?&])v=light(?:&|$)/.test(q);
+  if(!light){
     document.documentElement.setAttribute("data-glass","");
+    document.documentElement.setAttribute("data-meta","");
+    document.documentElement.setAttribute("data-sheet","");
+    // 方案 C：中央键唤起**半屏捕获面板**（architecture 的定案形态）——
+    // 由 dock 生成区的 `window.__znFabClick` 钩子调用，反之为 `#/capture` 路由。
+    window.__znFabClick = function(){ openCaptureSheet(); };
   }
   if(/(?:^|[?&])bare=1(?:&|$)/.test(q)){
     // 只设属性 —— 具体样式交给 CSS（`html[data-bare] ...`），避免 JS 与 CSS 两处维护
@@ -1565,17 +1574,9 @@ window.addEventListener("hashchange", render);
   if(/(?:^|[?&])perf=low(?:&|$)/.test(q)){
     document.documentElement.setAttribute("data-perf","low");
   }
-  // 方案变体：`?v=meta|tabbar|sheet` —— 供「先看效果再决定用不用」
-  //   meta   = 方案 A · 元信息行瘦身（三级分层）
-  //   tabbar = 方案 B · 通栏底栏（更 iOS）
-  //   sheet  = 方案 C · 半屏面板升级（补回 architecture 的设计语言）
-  var vm = /(?:^|[?&])v=(meta|tabbar|sheet)(?:[&]|$)/.exec(q);
-  if(vm){
-    document.documentElement.setAttribute("data-v", vm[1]);
-    if(vm[1]==="sheet"){
-      // 方案 C：中央键唤起**半屏捕获面板**（architecture 的定案形态）
-      window.__znFabClick = function(){ openCaptureSheet(); };
-    }
+  // 方案 B · 通栏底栏（**未采纳**，保留作对照）
+  if(/(?:^|[?&])v=tabbar(?:&|$)/.test(q)){
+    document.documentElement.setAttribute("data-v","tabbar");
   }
 })();
 

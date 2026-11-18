@@ -31,47 +31,34 @@ html,body{margin:0;padding:0;background:#EDEAE5;color:#1A1A1C;
 </head>
 <body>
 <div class="pagehead">
-  <h1>Z-Note · 三方案对比预览</h1>
+  <h1>Z-Note · 定案外观与未采纳方案对比</h1>
   <p>三屏并排，各跑一份<b>完整独立的 legacy</b>（iframe 隔离，避免 id 冲突）。<br>
-  全部基于已定案的<b>玻璃体系</b>（`?glass=1`），只切换三个待定项：<br>
-  <b>A</b> 元信息行瘦身（三级分层：状态=唯一强调色 / 类型标签=纯文字 / 日期右对齐）·
-  <b>B</b> 通栏底栏（更 iOS：贴底全宽 + 顶部细线 + 中央键变 tab）·
-  <b>C</b> 半屏面板升级（补回 architecture 的「记一条」设计语言：衬线标题 + 副标题 + 输入区 + 保存）<br>
-  本页由 <code>tools/gen_glass_preview.py</code> 从 legacy 生成 —— <b>不改 legacy/index.html</b>，你看完再决定要不要落地。</p>
+  <b>2026-11-19 定案</b>：玻璃体系 + <b>A</b> 元信息行瘦身 + <b>C</b> 半屏面板升级 <b>已并入默认档</b>（不带参数打开即生效）。<br>
+  本页保留作对照：<b>①定案外观</b>（玻璃 + A + C）· <b>②B 通栏底栏</b>（未采纳）· <b>③浅色卡片版</b>（`?v=light` 回退基线）<br>
+  本页由 <code>tools/gen_glass_preview.py</code> 从 legacy 生成 —— <b>不改 legacy/index.html</b>。</p>
 </div>
 <div class="grid">
   <div class="col">
-    <h2><span class="tg now">A</span> 元信息行瘦身</h2>
-    <div class="frame"><iframe id="f-now" src="legacy/index.html?bare=1&glass=1&v=meta&cb=1#view"></iframe></div>
-    <div class="note"><b>状态</b>用唯一强调色（青）· <b>类型与标签</b>降为纯文字（去底色块，用「·」隔开）· <b>日期</b>右对齐独立。<br>内容一个不少，只改呈现层级。</div>
+    <h2><span class="tg now">定案</span> 玻璃 + A + C（默认）</h2>
+    <div class="frame"><iframe id="f-now" src="legacy/index.html?bare=1&cb=1#/today"></iframe></div>
+    <div class="note"><b>玻璃体系</b>：半透明卡片 + 背景光斑 + 底栏渐隐。<b>A · 元信息行</b>：状态=唯一强调色 / 类型与标签=纯文字（「·」隔开）/ 日期右对齐。<br>点中间那个 <b>＋</b> 看到 <b>C · 半屏「记一条」</b>：衬线标题 + 副标题 + 内凹输入区 + 品牌青保存按钮。</div>
   </div>
   <div class="col">
-    <h2><span class="tg">B</span> 通栏底栏（更 iOS）</h2>
-    <div class="frame"><iframe id="f-glass" src="legacy/index.html?bare=1&glass=1&v=tabbar&cb=1#today"></iframe></div>
-    <div class="note">底栏贴底通栏 + 顶部 1px 细线 + 背景模糊，取代悬浮药丸。<br>中央键不再上探，改成底栏内的第 3 项（玻璃圆钮，只比 tab 略大）。</div>
+    <h2><span class="tg">未采纳</span> B · 通栏底栏（更 iOS）</h2>
+    <div class="frame"><iframe id="f-tabbar" src="legacy/index.html?bare=1&v=tabbar&cb=1#/today"></iframe></div>
+    <div class="note">底栏贴底通栏 + 顶部 1px 细线 + 背景模糊，取代悬浮药丸。<br>中央键不再上探，改成底栏内的第 3 项（玻璃圆钮，只比 tab 略大）。<br>开关保留：`?v=tabbar`。</div>
   </div>
   <div class="col">
-    <h2><span class="tg">C</span> 半屏面板升级</h2>
-    <div class="frame"><iframe id="f-sheet" src="legacy/index.html?bare=1&glass=1&v=sheet&cb=1#today"></iframe></div>
-    <div class="note">点中间那个 <b>＋</b> 就能看到「记一条」半屏。<br>衬线标题 + 副标题 + 内凹输入区 + 品牌青保存按钮 —— 补回 architecture 定案稿的设计语言。</div>
+    <h2><span class="tg">对照</span> 浅色卡片版（回退基线）</h2>
+    <div class="frame"><iframe id="f-light" src="legacy/index.html?bare=1&v=light&cb=1#/today"></iframe></div>
+    <div class="note">定案前的默认外观：纯色卡片 + 描边 + 无衬线刊头。<br>用途只剩「拿来对比玻璃体系到底高级在哪」。<br>开关保留：`?v=light`。</div>
   </div>
 </div>
 <script>
-/* 方案 C 的 iframe：自动点开中央键，让半屏面板直接可见 */
-window.addEventListener('load', function(){
-  setTimeout(function(){
-    try{
-      var f=document.getElementById('f-sheet');
-      var d=f.contentDocument;
-      var fab=d.querySelector('.zndock__fab');
-      if(fab) fab.click();
-    }catch(e){}
-  }, 600);
-});
-</script>
-<script>
-/* 说明：两侧 iframe 都用 legacy 自己的 `?bare=1` 参数隐藏评审台外壳，
-   `?glass=1` 开启玻璃体系 —— 这里不需要任何额外的注入逻辑。 */
+/* 说明：三个 iframe 都用 legacy 自己的参数——`?bare=1` 隐藏评审台外壳，
+   无 `v` 参数 = 默认档（玻璃 + A + C）。
+   ⚠️ 不做「自动点开中央键」：file:// 下父页面读 iframe 的 contentDocument 会被同源策略拦，
+   该自动化不可靠 —— 半屏请手动点「＋」查看。 */
 </script>
 </body>
 </html>

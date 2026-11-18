@@ -1217,6 +1217,47 @@ FAB 阴影 `Shadow.Level2` → **`Shadow.Level1`**。
 
 ---
 
+### D41 · 三方案定案：**A（元信息瘦身）+ C（半屏升级）并入默认**，B（通栏底栏）未采纳
+
+**日期**：2026-11-19 · **Zpy 拍板**（原话：「我要玻璃体系，半屏和元信息行瘦身」）
+
+#### 一、定案内容
+
+| 项 | 结论 |
+|---|---|
+| 玻璃体系（D40） | 采纳 → **成为默认档** |
+| **A** · 元信息行瘦身 | 采纳 → 并入默认 |
+| **C** · 半屏面板升级 | 采纳 → 并入默认，且中央键**默认**唤起「记一条」半屏 |
+| **B** · 通栏底栏 | **未采纳** —— 保留 `?v=tabbar` 作对照，不删代码 |
+
+默认入口：`prototype/legacy/index.html#/today`（**不带任何参数**）即三者同时生效。
+
+#### 二、实现要点
+
+- **CSS 前缀拆分为独立布尔属性**：`html[data-v="meta"|"sheet"]` → `html[data-meta]` / `html[data-sheet]`。
+  理由：`data-v` 是**单值**属性，放不下「A + C 并存」；B 仍用 `data-v="tabbar"`，与两者**正交**可叠加。
+- **脚本**：无参数时给 `<html>` 设 `data-glass` / `data-meta` / `data-sheet`，
+  并挂 `window.__znFabClick = openCaptureSheet`（钩子由 dock 生成区的 FAB `onclick` 调用，否则回落 `#/capture` 路由）。
+- **回退开关**：`?v=light` 关闭三项，回到 D40 之前的浅色卡片版（仅对照用）。
+
+#### 三、验证（桌面 Chromium · 计算样式级）
+
+| 项 | 证据 |
+|---|---|
+| 三项生效 | `#/today`：卡片 `linear-gradient(160deg, rgba(255,255,255,.58)…)` + `radius 16px`；`.meta .tag` 背景 `rgba(0,0,0,0)`；`.sheet` 标题 Georgia 19px + 副标题「随手记一条，之后再整理」+ `max-height:62%` |
+| 列表底部不被遮挡 | 滚到底：末卡片底 **672** < 底栏上沿 **720**（间隙 48px），`padding-bottom:126px` |
+| `?v=light` 回退 | `<html>` 无三个 data 属性，tag 恢复底色块，`__znFabClick` = `undefined` |
+| `?v=tabbar` 正交 | 与默认三项并存：pill/fade `display:none`、dock 贴底全宽 |
+| 门禁 | `cargo test --test tokens` → **24 passed** |
+
+#### 四、未做 / 未验证
+
+- **真机帧率与观感**（D35.6 / D40 的老账，仍未测）
+- **真机 Kotlin 侧对齐**：原型是玻璃卡片体系，真机跑 `GlassBackdrop`/`GlassStrip` —— 仍待对齐
+- 开关组合未逐一截图（`light × tabbar` 等）
+
+---
+
 ## 3. 被否决的方案
 
 | 方案 | 否决理由 |
