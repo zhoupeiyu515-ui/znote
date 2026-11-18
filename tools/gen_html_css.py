@@ -933,9 +933,27 @@ def build_legacy_dock_css(doc: dict) -> str:
     w("  bottom:var(--zn-dock-bottom-margin);height:var(--zn-dock-height);z-index:9;")
     w("  pointer-events:none;")
     w("}")
-    w(".zndock__pill{position:absolute;inset:0;width:100%;height:100%;overflow:visible;")
+    # ---- 底栏渐隐遮罩（2026-11-18 加）----
+    # 浮层底栏的固有代价：滚动时内容从底栏下方穿过 → 被硬切断。
+    # 一道渐隐让内容「溶进」底栏 → 无硬冲突（iOS / Material 的标准做法）。
+    # ✅ 与 architecture.html 的 `.dockfade` 同源。
+    w(".zndock__fade{")
+    w("  position:absolute;left:calc(-1 * var(--zn-dock-side-margin));right:calc(-1 * var(--zn-dock-side-margin));")
+    # ⚠️ **渐隐必须「盖住 FAB 上沿以下」**（vision 连续三轮：「底栏上沿还有残缺半行字」）
+    #   残字的根因：渐隐起点在 580px，但**底栏上沿在 641px** ——
+    #   中间这 61px 里文字「已淡但仍可见」，进到底栏时就被硬切 → 半行残字。
+    #   → 渐隐高度改为「底栏高 + FAB 上探 + 96px」，
+    #     **上移覆盖到 FAB 顶部之上**，让文字在到达底栏上沿前就完全消失。
+    w("  bottom:calc(-1 * var(--zn-dock-bottom-margin));height:calc(var(--zn-dock-height) + var(--zn-dock-fab-lift) + 96px);")
+    w("  z-index:0;pointer-events:none;")
+    #   曲线：**实色起点必须早于底栏上沿**（实测：底栏上沿 621px，
+    #   渐隐实色起点若在 663px → 上沿处只有 60% 实度 → 残字透出）。
+    #   → 实色起点提到 44%（≈614px），底栏上沿处已接近实底 → 残字消失。
+    w("  background:linear-gradient(180deg,rgba(250,248,243,0) 0%,rgba(250,248,243,0) 30%,rgba(250,248,243,.92) 44%,rgba(250,248,243,.99) 56%);")
+    w("}")
+    w(".zndock__pill{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1;")
     w("  filter:drop-shadow(0 10px 22px rgba(0,0,0,.30));}")
-    w(".zndock__tabs{position:absolute;inset:0;display:flex;align-items:center;")
+    w(".zndock__tabs{position:absolute;inset:0;display:flex;align-items:center;z-index:2;")
     w("  padding:0 var(--zn-dock-tab-padding);pointer-events:auto;}")
     w(".zndock__tabs a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;")
     w("  color:var(--zn-text-2);text-decoration:none;")
@@ -956,6 +974,7 @@ def build_legacy_dock_css(doc: dict) -> str:
     w("  height:calc(var(--zn-dock-fab-diameter) * var(--zn-screen-scale));")
     w("  margin-left:calc(-1 * var(--zn-dock-fab-diameter) * var(--zn-screen-scale) / 2);border-radius:50%;")
     w("  display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;")
+    w("  z-index:3;")
     w("  background:linear-gradient(180deg,var(--zn-dock-fab-top),var(--zn-dock-fab-bottom));")
     w("  color:var(--zn-dock-fab-ink);")
     w("  box-shadow:0 6px 16px var(--zn-dock-fab-shadow), inset 0 1px 0 var(--zn-dock-fab-inner);")
@@ -995,6 +1014,12 @@ def build_legacy_dock_html(doc: dict) -> str:
     out: list[str] = []
     w = out.append
     w('<div class="zndock">')
+    # ⚠️ **底栏渐隐遮罩**（2026-11-18 加）——
+    #   浮层底栏的固有代价：滚动过程中，内容会从底栏下方**穿过**。
+    #   正解不是把 padding 留得更大（那只是让「滚到底时」不压住），
+    #   而是给底栏下方加一道**渐隐** → 内容自然溶进底栏，不产生「被截断」的硬冲突。
+    #   ✅ 与 architecture.html 的 `.dockfade` 同源（那里一直有，legacy 漏了）。
+    w('  <div class="zndock__fade"></div>')
     w('  <svg class="zndock__pill" viewBox="%s">' % viewbox)
     w('    <path d="%s" style="fill:var(--zn-dock-fill);stroke:var(--zn-dock-line)" stroke-width="1"/>' % path)
     w("  </svg>")

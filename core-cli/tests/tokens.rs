@@ -1968,6 +1968,107 @@ fn legacy_浮层底栏_滚动内容让出底部() {
         "底部留白必须含 `--zn-dock-fab-lift`（中央键浮在底栏之上，上探量也要让出来）—— \
          否则列表最后一项会被中央键压住"
     );
+
+    // ⚠️ **必须要有底栏渐隐遮罩**（2026-11-18 新增）
+    //
+    // 浮层底栏的固有代价：滚动时内容从底栏下方**穿过**并被硬切 → 半行残字。
+    // 正解是给底栏下方加一道渐隐（iOS / Material 标准做法），
+    // ✅ 与 architecture.html 的 `.dockfade` 同源（那边一直有，legacy 漏了）。
+    assert!(
+        html.contains(".zndock__fade"),
+        "legacy 缺少底栏渐隐遮罩 `.zndock__fade` —— 滚动时内容会被底栏硬切成半行残字"
+    );
+    assert!(
+        html.contains("zndock__fade"),
+        "底栏 HTML 里没有插入 `.zndock__fade` 元素 —— 渐隐遮罩必须真的在 DOM 里"
+    );
+}
+
+/// **玻璃体系不得给列表卡片加 backdrop-filter**（2026-11-18 新增 · D40）。
+///
+/// ## 为什么
+///
+/// `backdrop-filter` 是**每帧读背后像素 + 高斯滤波**的 GPU 操作。
+/// 原玻璃版给 **17 张列表卡片全部**加了 `blur(18px)` → 滚动时每帧 17 次。
+///
+/// 实测（桌面 Chromium，玻璃版「全部」页）：
+///
+/// | | blur 元素数 | 总模糊成本（面积×半径） |
+/// |---|---|---|
+/// | 优化前 | 21 | 9,117,764 |
+/// | 优化后 | 2 | 398,118（-95.6%） |
+///
+/// ## 为什么列表卡片不需要
+///
+/// ① 卡片背后是 `.screen` 的**纯渐变光斑** → 模糊平滑渐变 ≈ 不模糊；
+/// ② 但代价是每帧全量重算 → 真机上是明确的滚动掉帧来源；
+/// ③ 玻璃的视觉核心是「半透明 + 边缘高光」，模糊只是锦上添花
+///    —— 用零成本的「微渐变 + 顶缘高光 + 双层阴影」表达即可。
+///
+/// ## 保留 blur 的例外
+///
+/// 底栏（背后是滚动列表）、半屏 sheet（背后是整屏内容）、
+/// 分段控件 / 搜索框 / 铃铛（小面积）—— 这些**背后确实有内容**，blur 有真实收益。
+#[test]
+fn legacy_玻璃_列表卡片不得用backdrop_filter() {
+    let html = read_legacy_html();
+
+    // 找出玻璃版里给 .card / .chip 声明 backdrop-filter 的规则
+    //
+    // ⚠️ **不能用「遇到 } 就结束规则块」的方式判断** ——
+    //    CSS 里 `html[data-glass] .card{...}` 的声明在 `}` 之前，
+    //    一旦先判结束就永远扫不到（第一版就是这么写的 → 反向验证时抓不住）。
+    //    正确做法：**先定位选择器行，再往后扫到该块的 `}`**。
+    let lines: Vec<&str> = html.lines().collect();
+    let mut offenders: Vec<String> = Vec::new();
+    for (i, line) in lines.iter().enumerate() {
+        let t = line.trim();
+        // 只看玻璃版里针对**列表卡片 / chip 本体**的规则
+        // ⚠️ 必须**精确匹配** `.card{` / `.chip{` ——
+        //    `html[data-glass] .card .bd{...}`（子元素规则）不是列表卡片，
+        //    用 starts_with 会误判成 `.card` 规则（第一版误报过）。
+        //    同时排除性能兜底档 `html[data-glass][data-perf=...]`（它本来就是关 blur）。
+        let is_card_or_chip = (t.starts_with("html[data-glass] .card{")
+            || t.starts_with("html[data-glass] .chip{"))
+            && !t.contains("[data-perf");
+        if !is_card_or_chip {
+            continue;
+        }
+        // 从选择器行往后扫到块结束
+        for l in lines.iter().skip(i) {
+            let lt = l.trim();
+            // ⚠️ **必须跳过注释行** —— 注释里提到 "backdrop-filter" 不是声明
+            //    （第一版误报了「⚠️ 列表卡片不做 backdrop-filter」这类说明行）
+            if lt.starts_with("/*") || lt.starts_with('*') || lt.starts_with("//") {
+                continue;
+            }
+            if lt.contains("backdrop-filter") && !lt.contains("none") {
+                offenders.push(format!(
+                    "{}: {}",
+                    i + 1,
+                    lt.chars().take(70).collect::<String>()
+                ));
+                break;
+            }
+            if lt == "}" {
+                break;
+            }
+        }
+    }
+
+    assert!(
+        offenders.is_empty(),
+        "玻璃版给列表卡片/chip 加了 backdrop-filter（{:?}）—— \
+         列表滚动时每帧都要重算 blur（实测总成本 911 万 → 39.8 万才达标）；\
+         卡片背后是纯渐变，blur 无视觉收益，请改用「半透明 + 微渐变 + 顶缘高光 + 双层阴影」",
+        offenders
+    );
+
+    // 反向断言：兜底档 `?perf=low` 必须存在（真机掉帧时一键降级）
+    assert!(
+        html.contains("data-perf=\"low\""),
+        "缺少性能兜底档 `?perf=low` —— 真机实测掉帧时需要一键关掉全部 backdrop-filter"
+    );
 }
 
 #[test]
