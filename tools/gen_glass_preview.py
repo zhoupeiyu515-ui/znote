@@ -60,23 +60,44 @@ html,body{margin:0;padding:0;background:#EDEAE5;color:#1A1A1C;
 </head>
 <body>
 <div class="pagehead">
-  <h1>Z-Note · 玻璃体系效果预览</h1>
-  <p><b>左 = 现在的浅色卡片版</b>（本轮已交付）· <b>右 = 玻璃体系版</b>（D35 固定色板 + 玻璃材质 + 衬线刊头 + 玻璃底栏 + 玻璃半屏）。<br>
-  两侧各跑一份<b>完整独立的 legacy</b>（iframe 隔离，避免 id 冲突）；右侧额外注入玻璃覆盖层。<br>
+  <h1>Z-Note · 三方案对比预览</h1>
+  <p>三屏并排，各跑一份<b>完整独立的 legacy</b>（iframe 隔离，避免 id 冲突）。<br>
+  全部基于已定案的<b>玻璃体系</b>（`?glass=1`），只切换三个待定项：<br>
+  <b>A</b> 元信息行瘦身（三级分层：状态=唯一强调色 / 类型标签=纯文字 / 日期右对齐）·
+  <b>B</b> 通栏底栏（更 iOS：贴底全宽 + 顶部细线 + 中央键变 tab）·
+  <b>C</b> 半屏面板升级（补回 architecture 的「记一条」设计语言：衬线标题 + 副标题 + 输入区 + 保存）<br>
   本页由 <code>tools/gen_glass_preview.py</code> 从 legacy 生成 —— <b>不改 legacy/index.html</b>，你看完再决定要不要落地。</p>
 </div>
 <div class="grid">
   <div class="col">
-    <h2><span class="tg now">现在</span> 浅色卡片版</h2>
-    <div class="frame"><iframe id="f-now" src="legacy/index.html?bare=1#today"></iframe></div>
-    <div class="note">纯色卡片 + 描边。层次靠明暗差，边界硬。<br>圆角已 iOS 化（12/16/28），选中态已修（青底青字）。</div>
+    <h2><span class="tg now">A</span> 元信息行瘦身</h2>
+    <div class="frame"><iframe id="f-now" src="legacy/index.html?bare=1&glass=1&v=meta&cb=1#view"></iframe></div>
+    <div class="note"><b>状态</b>用唯一强调色（青）· <b>类型与标签</b>降为纯文字（去底色块，用「·」隔开）· <b>日期</b>右对齐独立。<br>内容一个不少，只改呈现层级。</div>
   </div>
   <div class="col">
-    <h2><span class="tg">方案</span> 玻璃体系版</h2>
-    <div class="frame"><iframe id="f-glass" src="legacy/index.html?bare=1&glass=1#today"></iframe></div>
-    <div class="note">半透明玻璃 + backdrop-blur + 顶缘高光 + 衬线刊头 + 玻璃底栏 + 玻璃半屏。<br>层次靠「透出背后」，边界软 —— 与 architecture.html 定案稿同一套语言。</div>
+    <h2><span class="tg">B</span> 通栏底栏（更 iOS）</h2>
+    <div class="frame"><iframe id="f-glass" src="legacy/index.html?bare=1&glass=1&v=tabbar&cb=1#today"></iframe></div>
+    <div class="note">底栏贴底通栏 + 顶部 1px 细线 + 背景模糊，取代悬浮药丸。<br>中央键不再上探，改成底栏内的第 3 项（玻璃圆钮，只比 tab 略大）。</div>
+  </div>
+  <div class="col">
+    <h2><span class="tg">C</span> 半屏面板升级</h2>
+    <div class="frame"><iframe id="f-sheet" src="legacy/index.html?bare=1&glass=1&v=sheet&cb=1#today"></iframe></div>
+    <div class="note">点中间那个 <b>＋</b> 就能看到「记一条」半屏。<br>衬线标题 + 副标题 + 内凹输入区 + 品牌青保存按钮 —— 补回 architecture 定案稿的设计语言。</div>
   </div>
 </div>
+<script>
+/* 方案 C 的 iframe：自动点开中央键，让半屏面板直接可见 */
+window.addEventListener('load', function(){
+  setTimeout(function(){
+    try{
+      var f=document.getElementById('f-sheet');
+      var d=f.contentDocument;
+      var fab=d.querySelector('.zndock__fab');
+      if(fab) fab.click();
+    }catch(e){}
+  }, 600);
+});
+</script>
 <script>
 /* 说明：两侧 iframe 都用 legacy 自己的 `?bare=1` 参数隐藏评审台外壳，
    `?glass=1` 开启玻璃体系 —— 这里不需要任何额外的注入逻辑。 */

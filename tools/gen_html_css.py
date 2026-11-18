@@ -951,6 +951,53 @@ def build_legacy_dock_css(doc: dict) -> str:
     #   → 实色起点提到 44%（≈614px），底栏上沿处已接近实底 → 残字消失。
     w("  background:linear-gradient(180deg,rgba(250,248,243,0) 0%,rgba(250,248,243,0) 30%,rgba(250,248,243,.92) 44%,rgba(250,248,243,.99) 56%);")
     w("}")
+    # ============================================================
+    # 方案 B · 通栏底栏（`?v=tabbar`）—— 更 iOS
+    # ============================================================
+    # vision：「底部导航是屏幕内部悬浮的白色圆角块，视觉上像一个浮层工具条。
+    #        若目标明确是 iOS，建议改为：通栏底栏 / 顶部细分割线或背景模糊。」
+    #
+    # 与悬浮药丸版的差异：
+    #   ① **通栏贴底**（left/right = 0，去掉侧边距）
+    #   ② **顶部 1px 细线**（iOS Tab Bar 的分隔线），不再用圆角+投影
+    #   ③ **中央键不再上探** —— 变成底栏内的第 3 项（与 iOS 的居中 tab 一致）
+    #   ④ 渐隐遮罩随之失效（内容在底栏下方滚动，被底栏盖住是正常的）
+    w("/* ---- 方案 B：通栏底栏（?v=tabbar）---- */")
+    w("html[data-v=\"tabbar\"] .zndock{")
+    w("  left:0!important;right:0!important;bottom:0!important;")
+    w("  height:calc(var(--zn-dock-height) + var(--zn-safe-bottom, 0px))!important;")
+    # ⚠️ 玻璃版 `html[data-glass] .zndock` 的 background / backdrop-filter 带 !important，
+    #   且**写在这段之后** → 同优先级后者胜 → 必须这里也带 !important 才能覆盖。
+    w("  background:rgba(250,248,243,.86)!important;")
+    w("  -webkit-backdrop-filter:blur(24px) saturate(1.6)!important;backdrop-filter:blur(24px) saturate(1.6)!important;")
+    w("  border-top:1px solid rgba(18,18,24,.10)!important;")
+    w("  box-shadow:none!important;")
+    w("}")
+    # ⚠️ **必须放在基础规则之后**（同优先级时后者胜）——
+    #   基础 `.zndock__pill{...}` / `.zndock__fade{...}` 写在这段**后面**，
+    #   会把 display:none 覆盖掉 → 通栏版仍显示药丸轮廓 + 渐隐。
+    #   → 用 `!important` 强制生效。
+    w("html[data-v=\"tabbar\"] .zndock__pill{display:none!important}")  # 通栏不需要药丸轮廓
+    w("html[data-v=\"tabbar\"] .zndock__fade{display:none!important}")   # 通栏不需要渐隐（内容被盖住是正常的）
+    w("html[data-v=\"tabbar\"] .zndock__tabs{")
+    w("  padding:0 var(--zn-dock-tab-padding);")
+    w("  padding-bottom:var(--zn-safe-bottom, 0px);")
+    w("  height:calc(var(--zn-dock-height) + var(--zn-safe-bottom, 0px));")
+    w("}")
+    # 中央键：不再上探，改成底栏内的第 3 项（iOS 居中 tab）
+    # ⚠️ **不保留「黑色大圆」**（vision：「黑色加号稍显厚重，与上方柔和的纸张风格不完全统一」）
+    #   → 改成**与 tab 同体系的玻璃圆钮**（品牌青描边 + 透明底），
+    #     只比 tab 图标略大一点 → 「结构像 iOS，中心也只是个 tab」。
+    w("html[data-v=\"tabbar\"] .zndock__fab{")
+    w("  position:relative;left:auto;top:auto;")
+    w("  width:calc(var(--zn-dock-fab-diameter) * .52);")
+    w("  height:calc(var(--zn-dock-fab-diameter) * .52);")
+    w("  margin:0 auto;flex:0 0 auto;")
+    w("  background:rgba(14,107,126,.10)!important;")
+    w("  border:1px solid rgba(14,107,126,.34);")
+    w("  color:#0E6B7E!important;")
+    w("  box-shadow:none;")
+    w("}")
     w(".zndock__pill{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1;")
     w("  filter:drop-shadow(0 10px 22px rgba(0,0,0,.30));}")
     w(".zndock__tabs{position:absolute;inset:0;display:flex;align-items:center;z-index:2;")
@@ -1030,7 +1077,11 @@ def build_legacy_dock_html(doc: dict) -> str:
     w('    <a href="#/view">%s全部</a>' % tab_svg(tabs[2]))
     w('    <a href="#/settings">%s我的</a>' % tab_svg(tabs[3]))
     w("  </div>")
-    w('  <div class="zndock__fab" onclick="location.hash=\'#/capture\'">')
+    # ⚠️ **方案 C（`?v=sheet`）下中央键走「半屏记一条」** ——
+    #   architecture 的定案稿里，中央键唤起的是**半屏捕获面板**
+    #   （衬线标题 + 副标题 + 输入区 + 保存），不是全屏捕获页。
+    #   → 用一个全局标记让 JS 决定去哪儿（CSS 管不了点击行为）。
+    w('  <div class="zndock__fab" onclick="(window.__znFabClick ? window.__znFabClick() : (location.hash=\'#/capture\'))">')
     w('    <svg viewBox="0 0 24 24">%s</svg>' % "".join(
         '<path d="%s"/>' % p for p in icons["fab"]))
     w("  </div>")

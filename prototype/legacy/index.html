@@ -401,6 +401,14 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
  *   底栏高 + 离底边距 + **中央键上探量** + 一档呼吸
  */
 .screen:has(> .zndock) .body{padding-bottom:calc(var(--zn-dock-height) + var(--zn-dock-bottom-margin) + var(--zn-dock-fab-lift) + var(--zn-s-xl))}
+/* ⚠️ **通栏底栏的留白算法不同**（方案 B · `?v=tabbar`）
+ *   悬浮药丸版：内容要让出「底栏高 + 离底 + **FAB 上探量**」
+ *   通栏版：中央键**不再上探**（在底栏内），但底栏**更高**（含安全区）
+ *         → 不需要 fabLift，但要算安全区 + 一档呼吸。
+ */
+html[data-v="tabbar"] .screen:has(> .zndock) .body{
+  padding-bottom:calc(var(--zn-dock-height) + var(--zn-safe-bottom, 0px) + var(--zn-s-xl))!important;
+}
 .body::-webkit-scrollbar{width:4px}
 .body::-webkit-scrollbar-thumb{background:var(--outline-variant);border-radius:2px}
 
@@ -468,6 +476,39 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 .card .hd{font-size:calc(15px * var(--zn-fs-scale));font-weight:500;line-height:1.45;margin-bottom:var(--space-xs);color:var(--on-surface)}
 .card .bd{font-size:calc(13px * var(--zn-fs-scale));line-height:1.55;color:var(--on-surface-variant);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .card .meta{display:flex;align-items:center;gap:var(--space-sm);margin-top:var(--space-sm);flex-wrap:wrap}
+/* ============================================================
+   方案 A · 元信息行瘦身（`?v=meta`）
+   ============================================================
+   问题（vision）：「状态 + 类型 + N 个标签 + 日期」**全部同权重平铺**在一行
+   → 视觉碎片多、扫读效率低。
+
+   改法 —— **三级分层**（每级只承担一件事）：
+     ① 状态（进行中/收集箱）= **唯一的强调色**，圆点 + 文字
+     ② 类型 + 标签 = **纯文字**（去掉 tag 的底色块）→ 降一级视觉权重
+     ③ 日期 = 右对齐，**独占一行右侧** → 与左侧状态拉开水平距离
+
+   ⚠️ **不改信息架构** —— 内容一个不少，只改**呈现层级**。
+   ============================================================ */
+html[data-v="meta"] .card .meta{gap:var(--space-sm) var(--space-md)}
+/* ② 类型 / 标签 → 纯文字（去底色块），与状态拉开层级 */
+html[data-v="meta"] .card .meta .tag{
+  background:none!important;padding:0!important;
+  font-size:calc(12px * var(--zn-fs-scale));
+  color:#6E726F!important;
+}
+html[data-v="meta"] .card .meta .tag::before{
+  content:"·";margin-right:var(--space-xs);color:#B4B0A8;
+}
+/* ① 状态是唯一的强调色 */
+html[data-v="meta"] .card .meta .dot{font-weight:500}
+/* ③ 日期右对齐，独占右侧 */
+html[data-v="meta"] .card .meta .tag.duedate{
+  margin-left:auto!important;padding-left:var(--space-md)!important;
+  color:#4E525A!important;font-variant-numeric:tabular-nums;
+}
+html[data-v="meta"] .card .meta .tag.duedate::before{content:"";margin:0}
+/* 只给「有日期」的卡片留白 —— 无日期时标签自然靠左 */
+html[data-v="meta"] .card .meta .tag.duedate svg{opacity:.7}
 
 /* 状态点（StatusDot） */
 .dot{display:inline-flex;align-items:center;gap:5px;font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant)}
@@ -543,6 +584,81 @@ html[data-theme="dark"] .switch.on .thumb{background:var(--on-primary-container)
 .sheet .grab{width:32px;height:4px;border-radius:2px;background:var(--outline-variant);margin:0 auto 8px}
 .sheet .st{font-size:calc(16px * var(--zn-fs-scale));font-weight:500;padding:8px var(--space-lg) 12px;color:var(--on-surface)}
 .sheet .sc{overflow-y:auto;padding-bottom:8px}
+
+/* ============================================================
+   方案 C · 半屏面板升级（`?v=sheet`）—— 补回 architecture 的设计语言
+   ============================================================
+   现状问题（用户：「我之前的半屏设计怎么没有了」）：
+   legacy 的 sheet 只有 **一行无衬线标题** + 一堆列表行 —— 是个**通用弹层**，
+   没有 architecture 里那套「**记一条**」面板的编辑感。
+
+   architecture 的半屏（`architecture.html:549-584`）有：
+     · 拖拽把手 38px（legacy 只有 32px 且更淡）
+     · **衬线标题** `h4`（font-serif，19px）
+     · **副标题** `.desc`（一行灰色说明）—— legacy **完全没有**
+     · 输入区 textarea（无明显描边，内凹）
+     · 底部操作区：左侧提示 + 右侧「保存」
+     · 玻璃材质 + 顶缘亮边 + 22px 圆角
+
+   本方案把**这套语言**加进 sheet（不改数据模型、不改入口）。
+   ============================================================ */
+html[data-v="sheet"] .sheet{
+  padding:8px 0 22px;
+  max-height:62%;                 /* 更接近「半屏」（architecture 约 45%） */
+}
+html[data-v="sheet"] .sheet .grab{
+  width:36px;height:4px;border-radius:2px;
+  background:#6E6A62;opacity:.55;margin:2px auto 18px;
+}
+/* 衬线标题 + 副标题 */
+html[data-v="sheet"] .sheet .st{
+  font-family:Georgia,"Noto Serif CJK","Songti SC",serif!important;
+  font-size:calc(19px * var(--zn-fs-scale))!important;
+  font-weight:600!important;letter-spacing:-.2px;
+  padding:0 var(--space-xl) 4px;color:#1A1A1C!important;
+}
+html[data-v="sheet"] .sheet .sd{
+  font-size:calc(13px * var(--zn-fs-scale));
+  padding:0 var(--space-xl) 14px;color:#5A5D63;
+}
+/* 内凹输入区（暖白底 + 低对比边框，避免「另一张灰卡片叠在面板上」） */
+html[data-v="sheet"] .sheet textarea{
+  width:calc(100% - var(--space-xl) * 2);margin:0 var(--space-xl);
+  height:124px;border:1px solid rgba(18,18,24,.09);border-radius:14px;
+  background:rgba(255,255,255,.55);color:#1A1A1C;font:inherit;
+  font-size:calc(15px * var(--zn-fs-scale));line-height:1.65;padding:14px;
+  resize:none;outline:none;display:block;
+  box-shadow:inset 0 1px 2px rgba(38,34,28,.04);
+}
+html[data-v="sheet"] .sheet textarea::placeholder{color:#8B8794}
+html[data-v="sheet"] .sheet textarea:focus{
+  border-color:rgba(14,107,126,.42);
+  background:rgba(255,255,255,.78);
+  box-shadow:inset 0 1px 2px rgba(38,34,28,.03),0 0 0 3px rgba(14,107,126,.10);
+}
+/* 底部操作区：左提示 + 右主按钮 */
+html[data-v="sheet"] .sheet .row{
+  display:flex;align-items:center;gap:12px;margin:16px var(--space-xl) 0;
+}
+html[data-v="sheet"] .sheet .row .hint{
+  font-size:calc(13px * var(--zn-fs-scale));color:#4A4D53;flex:1;
+}
+/* 主按钮：**品牌青**（vision：「赭色与主页面的青绿色强调色略像两套系统」）
+ *   → 统一到主强调色，且深底 + 暖白字保证对比度 */
+html[data-v="sheet"] .sheet .primary{
+  height:44px;padding:0 26px;border-radius:12px;border:none;
+  font-size:calc(14px * var(--zn-fs-scale));font-weight:600;
+  background:#0E6B7E;color:#FFFFFF;display:flex;align-items:center;
+}
+/* 玻璃质感（与体系一致）
+ * ⚠️ **不透明度提到 .92**（vision：「底部中央有灰色透影，像渲染残影」）
+ *   → 底层中央键不该透过来。玻璃感靠「模糊 + 顶缘高光」表达，不靠透出杂物。 */
+html[data-v="sheet"][data-glass] .sheet{
+  background:rgba(252,251,248,.92)!important;
+  -webkit-backdrop-filter:blur(22px) saturate(1.6)!important;
+  backdrop-filter:blur(22px) saturate(1.6)!important;
+  border-top:1px solid rgba(255,255,255,.92)!important;
+}
 
 /* ============================================================
    玻璃体系（可选 · `?glass=1` 开启）—— D35 定案语言
@@ -872,6 +988,32 @@ html[data-motion="reduced"] .screen.enter{opacity:1}
   z-index:0;pointer-events:none;
   background:linear-gradient(180deg,rgba(250,248,243,0) 0%,rgba(250,248,243,0) 30%,rgba(250,248,243,.92) 44%,rgba(250,248,243,.99) 56%);
 }
+/* ---- 方案 B：通栏底栏（?v=tabbar）---- */
+html[data-v="tabbar"] .zndock{
+  left:0!important;right:0!important;bottom:0!important;
+  height:calc(var(--zn-dock-height) + var(--zn-safe-bottom, 0px))!important;
+  background:rgba(250,248,243,.86)!important;
+  -webkit-backdrop-filter:blur(24px) saturate(1.6)!important;backdrop-filter:blur(24px) saturate(1.6)!important;
+  border-top:1px solid rgba(18,18,24,.10)!important;
+  box-shadow:none!important;
+}
+html[data-v="tabbar"] .zndock__pill{display:none!important}
+html[data-v="tabbar"] .zndock__fade{display:none!important}
+html[data-v="tabbar"] .zndock__tabs{
+  padding:0 var(--zn-dock-tab-padding);
+  padding-bottom:var(--zn-safe-bottom, 0px);
+  height:calc(var(--zn-dock-height) + var(--zn-safe-bottom, 0px));
+}
+html[data-v="tabbar"] .zndock__fab{
+  position:relative;left:auto;top:auto;
+  width:calc(var(--zn-dock-fab-diameter) * .52);
+  height:calc(var(--zn-dock-fab-diameter) * .52);
+  margin:0 auto;flex:0 0 auto;
+  background:rgba(14,107,126,.10)!important;
+  border:1px solid rgba(14,107,126,.34);
+  color:#0E6B7E!important;
+  box-shadow:none;
+}
 .zndock__pill{position:absolute;inset:0;width:100%;height:100%;overflow:visible;z-index:1;
   filter:drop-shadow(0 10px 22px rgba(0,0,0,.30));}
 .zndock__tabs{position:absolute;inset:0;display:flex;align-items:center;z-index:2;
@@ -1164,13 +1306,39 @@ function switchEl(on, onclick){
 function fab(label, mini){ return '<div class="fab'+(mini?" mini":"")+'" onclick="go(\'#/capture\')">'+svg("add")+(label&&!mini?label:"")+'</div>'; }
 
 /* ---------- 交互层：弹层 / 抽屉 / 对话框 / Snackbar ---------- */
-function openSheet(title, body, actions){
+/**
+ * 打开半屏面板。
+ * @param title   标题（方案 C 下走衬线）
+ * @param body    内容 HTML
+ * @param actions 底部操作区 HTML
+ * @param desc    **副标题**（方案 C · architecture 的 `.desc` —— legacy 原本没有这一层）
+ */
+function openSheet(title, body, actions, desc){
   const d = document.getElementById("device");
   const scrim = document.createElement("div"); scrim.className="scrim"; scrim.onclick="closeSheet()";
   const sh = document.createElement("div"); sh.className="sheet";
-  sh.innerHTML = '<div class="grab"></div>'+(title?'<div class="st">'+title+'</div>':'')+'<div class="sc">'+body+'</div>'+(actions||'');
+  sh.innerHTML = '<div class="grab"></div>'+
+    (title?'<div class="st">'+title+'</div>':'')+
+    (desc?'<div class="sd">'+desc+'</div>':'')+
+    '<div class="sc">'+body+'</div>'+(actions||'');
   d.appendChild(scrim); d.appendChild(sh);
   requestAnimationFrame(()=>{ scrim.classList.add("show"); sh.classList.add("show"); });
+  return sh;
+}
+/**
+ * 「记一条」半屏 —— **方案 C**（`?v=sheet`）复刻 architecture 的捕获面板。
+ *
+ * 为什么要它：architecture 的半屏设计稿是「记一条」（衬线标题 + 副标题 +
+ * 输入区 + 保存），而 legacy 之前**只有通用列表弹层** → 设计语言丢了。
+ *
+ * ⚠️ **零决策捕获**（CLAUDE.md / SPEC-screens S07）：
+ * 不选类型、不选标签、不选附件 —— 屏幕上只有输入框 + 保存。
+ */
+function openCaptureSheet(){
+  const body = '<textarea placeholder="此刻想写什么？"></textarea>';
+  const actions = '<div class="row"><span class="hint">不选类型、不选标签，写完直接存</span>'+
+    '<button class="primary" onclick="closeSheet();snack(\'已存入待整理\',\'撤销\',\'\');">保存</button></div>';
+  openSheet("记一条", body, actions, "随手记一条，之后再整理");
 }
 function closeSheet(){
   const d = document.getElementById("device");
@@ -1314,7 +1482,7 @@ const ZN_DOCK_HTML = `<div class="zndock">
     <a href="#/view"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>全部</a>
     <a href="#/settings"><svg viewBox="0 0 24 24"><path d="M4.8 20.5c.6-4 3.5-6.4 7.2-6.4s6.6 2.4 7.2 6.4"/></svg>我的</a>
   </div>
-  <div class="zndock__fab" onclick="location.hash='#/capture'">
+  <div class="zndock__fab" onclick="(window.__znFabClick ? window.__znFabClick() : (location.hash='#/capture'))">
     <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
   </div>
 </div>`;
@@ -1396,6 +1564,18 @@ window.addEventListener("hashchange", render);
   // （默认档已把列表卡片/chip 的 blur 去掉；此档用于真机实测掉帧时快速降级）
   if(/(?:^|[?&])perf=low(?:&|$)/.test(q)){
     document.documentElement.setAttribute("data-perf","low");
+  }
+  // 方案变体：`?v=meta|tabbar|sheet` —— 供「先看效果再决定用不用」
+  //   meta   = 方案 A · 元信息行瘦身（三级分层）
+  //   tabbar = 方案 B · 通栏底栏（更 iOS）
+  //   sheet  = 方案 C · 半屏面板升级（补回 architecture 的设计语言）
+  var vm = /(?:^|[?&])v=(meta|tabbar|sheet)(?:[&]|$)/.exec(q);
+  if(vm){
+    document.documentElement.setAttribute("data-v", vm[1]);
+    if(vm[1]==="sheet"){
+      // 方案 C：中央键唤起**半屏捕获面板**（architecture 的定案形态）
+      window.__znFabClick = function(){ openCaptureSheet(); };
+    }
   }
 })();
 
