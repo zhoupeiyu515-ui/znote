@@ -1562,8 +1562,28 @@ SCREENS.block = function(parts){
   ].join("");
   const aiRow = b.aiTags ? propRow("AI 建议", b.aiTags.map(x=>'<span class="tag ai">'+x+'</span>').join(" "), {ai:true}) : "";
   const related = BLOCKS.filter(x=>x.id!==b.id).slice(0,3);
+  /* SPEC S05 要求五态：① 正常 ② AI 属性态 ③ 空属性态 ④ 敏感类型态（进入需认证）⑤ 被覆盖态
+     原来只有 ①②③ —— ④⑤ 根本没有渲染路径。 */
+  const demo = STATE.blockDemo || "normal";
+  const proto = '<div style="display:flex;gap:6px;align-items:center;padding:14px var(--space-lg);opacity:.6">'+
+      '<span style="font-size:calc(11px * var(--zn-fs-scale));color:var(--on-surface-variant)">原型态</span>'+
+      [["normal","正常"],["overridden","被覆盖"],["sensitive","敏感"]].map(x=>
+        '<span class="chip'+(demo===x[0]?" on":"")+'" onclick="STATE.blockDemo=\''+x[0]+'\';render()">'+x[1]+'</span>'
+      ).join("")+'</div>';
+  if(demo==="sensitive"){
+    return appbar(t.label,{back:true})+
+      '<div class="body" style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:var(--space-xl);gap:6px">'+
+        '<div style="width:44px;height:44px;color:var(--on-surface-variant)">'+svg("lock")+'</div>'+
+        '<div style="font-size:calc(15px * var(--zn-fs-scale));margin-top:10px">这是敏感类型</div>'+
+        '<div style="font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6;max-width:260px">查看内容需要验证设备身份（指纹 / 面容 / PIN）。验证一次，短时间内不再询问。</div>'+
+        '<button class="btn" style="margin-top:12px" onclick="snack(\'已通过设备认证\')">验证设备身份</button>'+
+        proto+'</div>';
+  }
   return appbar(t.label,{back:true,right:'<div class="ic sm" onclick="openBlockMenu(\''+b.id+'\')">'+svg("more")+'</div>'})+
     '<div class="body">'+
+      (demo==="overridden"
+        ? '<div style="background:var(--secondary-container);color:var(--on-secondary-container);font-size:calc(12.5px * var(--zn-fs-scale));line-height:1.5;padding:10px var(--space-lg)">此条在「Pixel 7」被另一台设备修改过 · 已按 last-write-wins 合并，本地旧版本在修改历史里</div>'
+        : "")+
       '<div class="pad" style="padding-top:8px">'+
         '<input class="titleinput" value="'+b.title+'" oninput="void 0"/>'+
         '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px">'+
@@ -1590,6 +1610,7 @@ SCREENS.block = function(parts){
       sectionLabel("关联", related.length)+
       related.map(r=>listRow("link",r.title,"", "", "go('#/block/"+r.id+"')")).join("")+
       '<div class="pad" style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:12px">来源：'+b.src+" · "+b.ts+'</div>'+
+      proto+
     '</div>'+
     '<div class="bottombar">'+st+'</div>';
 };
@@ -1683,15 +1704,31 @@ function zoom(d){ STATE.canvasZoom = Math.min(2,Math.max(0.5,STATE.canvasZoom+d*
    S07 · 捕获页（App 内）
    ============================================================ */
 SCREENS.capture = function(){
-  const tooLong = false;
+  /* SPEC S07 要求四态：① 空输入（保存禁用、不报错）② 正常 ③ 超长（拒绝保存 + 提示 + 自动拆）④ 落盘失败（进待同步队列）
+     原来 tooLong 写死 false → ③④ 两态永远看不到 → 实现者只会做出一屏「能打字 + 保存」。 */
+  const mode = STATE.captureMode || "empty";
+  const tooLong = mode === "long";
+  const failed = mode === "fail";
+  const filled = mode !== "empty";
+  const sample = "明天下午三点跟小林过一遍权限模型，重点问：只读角色能不能看到别人的草稿。";
+  const proto = '<div style="display:flex;gap:6px;align-items:center;margin-top:14px;opacity:.6">'+
+      '<span style="font-size:calc(11px * var(--zn-fs-scale));color:var(--on-surface-variant)">原型态</span>'+
+      [["empty","空"],["filled","正常"],["long","超长"],["fail","落盘失败"]].map(x=>
+        '<span class="chip'+(mode===x[0]?" on":"")+'" onclick="STATE.captureMode=\''+x[0]+'\';render()">'+x[1]+'</span>'
+      ).join("")+'</div>';
   return '<div class="appbar"><div class="ic" onclick="go(\'#/home\')">'+svg("close")+'</div></div>'+
     '<div class="body" style="display:flex;flex-direction:column;padding:var(--space-lg)">'+
-      '<textarea class="textarea" id="cap" style="flex:1;min-height:0;border:none;padding:0;font-size:calc(19px * var(--zn-fs-scale));line-height:1.6" placeholder="此刻想到什么？"></textarea>'+
-      '<div style="font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:12px">记下来就行，之后再整理</div>'+
-      (tooLong?'<div style="color:var(--error);font-size:calc(12.5px * var(--zn-fs-scale));margin-top:8px">内容太长（4200 字），请拆成多条</div>':"")+
+      '<textarea class="textarea" id="cap" style="flex:1;min-height:0;border:none;padding:0;font-size:calc(19px * var(--zn-fs-scale));line-height:1.6" placeholder="此刻想到什么？">'+(filled?sample:"")+'</textarea>'+
+      (failed
+        ? '<div style="color:var(--on-surface-variant);font-size:calc(12.5px * var(--zn-fs-scale));margin-top:12px;line-height:1.6">已存入<b>待同步队列</b> —— 本地不会丢，联网后自动补传。</div>'
+        : '<div style="font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:12px">记下来就行，之后再整理</div>')+
+      (tooLong?'<div style="color:var(--error);font-size:calc(12.5px * var(--zn-fs-scale));margin-top:8px">内容太长（4200 字，上限 4096），已拒绝保存</div>'+
+        '<div style="margin-top:8px"><span class="chip" onclick="snack(\'已自动拆成 3 条，全部落盘\')">自动拆成 3 条</span></div>':"")+
+      proto+
     '</div>'+
     '<div class="bottombar" style="justify-content:flex-end;border-top:none">'+
-      '<button class="btn" disabled id="capbtn">保存</button></div>';
+      (tooLong || !filled ? '<button class="btn" disabled>保存</button>'
+                          : '<button class="btn" onclick="snack(failed?\'已存入待同步队列\':\'已保存，继续记下一条\')">保存</button>')+'</div>';
 };
 
 /* ============================================================
@@ -1712,19 +1749,29 @@ SCREENS.attachment = function(){
    S09 · 类型管理
    ============================================================ */
 SCREENS.types = function(){
+  /* SPEC S09 要求两态：① 正常列表 ② 空（"还没有类型，先用默认的收集箱"）
+     原来只有正常列表 —— TYPES 是常量永远非空，空态分支根本不存在。 */
+  const empty = !!STATE.typesEmpty;
   const rows = TYPES.map(t=>
     listRow(t.icon==="check"?"check":t.icon==="code"?"code":t.icon==="star"?"star":"text",
       t.label, t.props.length+" 个属性 · "+BLOCKS.filter(b=>b.type===t.id).length+" 条",
       '<span class="tag">'+t.id+'</span>', "go('#/type/"+t.id+"')")).join("");
+  const proto = '<div style="display:flex;gap:6px;align-items:center;padding:14px var(--space-lg);opacity:.6">'+
+      '<span style="font-size:calc(11px * var(--zn-fs-scale));color:var(--on-surface-variant)">原型态</span>'+
+      '<span class="chip'+(empty?"":" on")+'" onclick="STATE.typesEmpty=false;render()">列表</span>'+
+      '<span class="chip'+(empty?" on":"")+'" onclick="STATE.typesEmpty=true;render()">空态</span></div>';
   return appbar("类型管理",{back:true,center:true})+
     '<div class="body">'+
-      '<div style="padding:0 var(--space-lg) 12px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6">'+
-        '类型是<b>数据</b>，不是代码 —— 增删属性、换枚举值都自动同步，<b>不需发版</b>。</div>'+
-      rows+
-      '<div class="divider"></div>'+
-      sectionLabel("预置人群模板")+
-      '<div style="padding:0 var(--space-lg);font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7">'+
-        '创作者 · 学生 · 技术人 · 设计师 —— 四组 type_id 组合，同一张块表内共存。<br>数据结构免费，<b>渲染器要写代码</b>。</div>'+
+      (empty
+        ? emptyState("category","还没有类型，先用默认的收集箱","新建一个类型 = 一组属性，改数据不发版")
+        : '<div style="padding:0 var(--space-lg) 12px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6">'+
+            '类型是<b>数据</b>，不是代码 —— 增删属性、换枚举值都自动同步，<b>不需发版</b>。</div>'+
+          rows+
+          '<div class="divider"></div>'+
+          sectionLabel("预置人群模板")+
+          '<div style="padding:0 var(--space-lg);font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7">'+
+            '创作者 · 学生 · 技术人 · 设计师 —— 四组 type_id 组合，同一张块表内共存。<br>数据结构免费，<b>渲染器要写代码</b>。</div>')+
+      proto+
     '</div>'+
     '<div class="fab mini" onclick="snack(\'新建类型：先选一个模板，或从空白开始\')">'+svg("add")+'</div>';
 };
@@ -1734,13 +1781,13 @@ SCREENS.types = function(){
    ============================================================ */
 SCREENS.type = function(parts){
   const t = TYPEMAP[parts[1]]||TYPES[0];
-  const rows = t.props.map(p=>{
-    const locked = p.type==="Text"&&p.key==="title" ? "" : "";
-    return '<div class="prop prop-row" onclick="openProp(\''+t.id+'\',\''+p.key+'\',\'def\')">'+
+  const rows = t.props.map(p=>
+    '<div class="prop prop-row" onclick="openProp(\''+t.id+'\',\''+p.key+'\',\'def\')">'+
       '<span class="k" style="width:auto;flex:1;color:var(--on-surface)">'+p.label+'</span>'+
       '<span style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-left:auto">'+p.type+' · '+p.hint+'</span>'+
-      svg("chevron",'chev')+'</div>';
-  }).join("");
+      '<span class="ic sm" style="color:var(--outline)" onclick="event.stopPropagation();delPropConfirm(\''+t.id+'\',\''+p.key+'\')">'+svg("trash")+'</span>'+
+      svg("chevron",'chev')+'</div>'
+  ).join("");
   return appbar(t.label,{back:true,center:true,right:'<div class="ic sm" onclick="snack(\'已保存\')">'+svg("check")+'</div>'})+
     '<div class="body">'+
       '<div class="pad" style="padding-top:14px">'+
@@ -1755,12 +1802,20 @@ SCREENS.type = function(parts){
       '<div class="divider"></div>'+
       sectionLabel("危险操作")+
       '<div class="pad">'+
-        '<div class="kv"><span class="k">删除属性</span><span class="v">写属性级墓碑，可撤销</span></div>'+
+        '<div class="kv"><span class="k">删除属性</span><span class="v">写属性级墓碑，可撤销（入口在每个属性行右侧）</span></div>'+
         '<div class="kv"><span class="k">改 value_type</span><span class="v" style="color:var(--outline)">v1 不允许（破坏性且无自动转换）</span></div>'+
-        '<button class="btn full" style="margin-top:14px;background:var(--error-container);color:var(--on-error-container)" onclick="delPropDialog()">删除属性</button>'+
       '</div>'+
     '</div>';
 };
+
+/** 删除单个属性定义（S10 每行右侧垃圾桶）—— 写属性级墓碑，可撤销。 */
+function delPropConfirm(typeId, key){
+  const p = ((TYPEMAP[typeId]||{}).props||[]).find(x=>x.key===key);
+  openDialog("删除属性「"+(p?p.label:key)+"」？",
+    "属性定义会从 <code>type_def</code> 移除。<br><br><b>已删除的条目仍保留该属性的值</b>，回收站里可见 —— 这是<b>属性级墓碑</b>，可撤销。",
+    '<div class="pad" style="display:flex;gap:10px;padding-top:8px"><button class="btn text" onclick="closeDialog()">取消</button>'+
+    '<button class="btn full" onclick="closeDialog();snack(\'属性已删除 · 值仍在墓碑里\',\'撤销\',\'void 0\')">删除</button></div>');
+}
 
 function delPropDialog(){
   openDialog("删除属性「正文」？",
@@ -2093,8 +2148,15 @@ SCREENS.update = function(){
       '<button class="btn full" style="margin-top:16px" onclick="setUpdateStep(0)">重试</button></div>'
   ][st];
   const actions = st===1?'<div class="pad"><button class="btn text" onclick="setUpdateStep(0)">稍后</button></div>':"";
+  /* 原型专用：更新流程是 0–7 八态状态机，但产品 UI 里没有「跳到第 3 态」的按钮。
+     不给入口 = 评审只能看到第 0 态「正在检查更新…」= 实现者照抄只会实现一屏。
+     这条演示条不进产品 UI（转实现时删掉）。 */
+  const protoBar = '<div class="pad" style="display:flex;gap:8px;align-items:center;padding:18px 0 26px;opacity:.6">'+
+      '<span style="font-size:calc(11px * var(--zn-fs-scale));color:var(--on-surface-variant)">原型状态 '+st+' / 7</span>'+
+      '<span class="chip" onclick="setUpdateStep(Math.max(0,'+(st-1)+'))">上一态</span>'+
+      '<span class="chip" onclick="setUpdateStep(Math.min(7,'+(st+1)+'))">下一态</span></div>';
   return appbar("应用内更新",{back:true,center:true})+
-    '<div class="body">'+body+'</div>'+actions;
+    '<div class="body">'+body+protoBar+'</div>'+actions;
 };
 function setUpdateStep(n){ STATE.updateStep=n; render(); }
 
