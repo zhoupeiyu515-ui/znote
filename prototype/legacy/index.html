@@ -103,6 +103,10 @@
   --zn-overlay-dock:#FAF9F6D6;
   --zn-input-bg:#00000009;
   --zn-glass-hair-strong:#12121833;
+  --zn-edge-cool:#5684BE3D;
+  --zn-edge-warm:#C68A6033;
+  --zn-surface-raise-strong:#FFFFFFCC;
+  --zn-amber-fill-top:#F0C78EFF;
   --zn-dock-fab-top:#2A2F39FF;
   --zn-dock-fab-bottom:#15191FFF;
   --zn-dock-fab-line:#00000080;
@@ -218,6 +222,10 @@ html[data-theme="dark"]{
   --zn-overlay-dock:#0A0A10C7;
   --zn-input-bg:#00000047;
   --zn-glass-hair-strong:#FFFFFF29;
+  --zn-edge-cool:#8CC8FF38;
+  --zn-edge-warm:#FFBE962E;
+  --zn-surface-raise-strong:#FFFFFF16;
+  --zn-amber-fill-top:#F0C78EFF;
   --zn-dock-fab-top:#F0C78EFF;
   --zn-dock-fab-bottom:#E0A765FF;
   --zn-dock-fab-line:#7850144C;
@@ -300,6 +308,44 @@ html[data-page-theme="light"] .device{border-color:#1C1B1F}
 .navbar .pill{width:110px;height:4px;border-radius:2px;background:var(--on-surface);opacity:.35}
 .screen{position:absolute;inset:var(--zn-safe-top) 0 var(--zn-safe-bottom) 0;display:flex;flex-direction:column;background:var(--background);overflow:hidden}
 
+/* ============================================================
+   屏幕开孔 / 灵动岛遮罩（D48）
+   ============================================================
+   现状（修之前）：`html[data-safe]` 三档**只有安全区高度**（24/44/54px），
+   **没有画出孔/岛的形状** → 评审台切到「孔」「岛」时，屏幕上什么也没有，
+   看不出刘海机型上「内容会不会被挡」「状态栏图标排布够不够宽」。
+
+   真机行为：开孔/灵动岛是**系统绘制的黑色遮罩**，App 侧用
+   `statusBarsPadding()` 避让内容（Android 侧已这么做，见 MeScreen.kt 等）。
+   原型要把这层「物理遮挡」补上，才算完整模拟。
+
+   形态（按主流机型的量级取值，与 `responsive.safeArea` 的三档对应）：
+   · **挖孔（notch）**：居中小圆孔，直径 ≈ 14px，距顶 ≈ 12px
+   · **灵动岛（island）**：居中药丸，宽 ≈ 76px、高 ≈ 22px，距顶 ≈ 13px
+
+   ⚠️ **遮罩必须盖在 `.statusbar` 之上**（z-index）——
+      否则状态栏的时钟/信号图标会被画到黑块**下面**（真机上它们被挤到两侧）。
+   ⚠️ 遮罩是**纯黑**，不参与玻璃体系（它不是 App 的 UI，是屏幕的一部分）。
+   ============================================================ */
+.cutout{
+  position:absolute;left:50%;top:0;transform:translateX(-50%);
+  pointer-events:none;z-index:12;background:#000;display:none;
+}
+/* 挖孔：居中小圆 */
+html[data-safe="notch"] .cutout{
+  display:block;width:14px;height:14px;border-radius:50%;top:12px;
+}
+/* 灵动岛：居中药丸 */
+html[data-safe="island"] .cutout{
+  display:block;width:76px;height:22px;border-radius:11px;top:13px;
+}
+/* 底部手势条指示（home indicator）——「无」档是三键，其余是手势条 */
+html[data-safe="none"] .navbar .pill{display:none}
+html[data-safe="notch"] .navbar .pill,
+html[data-safe="island"] .navbar .pill{
+  width:134px;height:5px;border-radius:3px;background:var(--on-surface);opacity:.45;
+}
+
 /* 说明卡 */
 .notes{width:340px;flex:0 0 340px;font-size:calc(12.5px * var(--zn-fs-scale));line-height:1.75;color:#A8A4B0}
 html[data-page-theme="light"] .notes{color:#49454F}
@@ -328,7 +374,11 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 }
 .tidyfilters span.on{background:var(--primary-container);color:var(--on-primary-container);border-color:transparent;font-weight:500}
 .tidystrip{
-  padding:12px 14px;border-radius:12px;margin-bottom:8px;
+  /* ⚠️ **D48：补左右外边距** —— 这条卡片有圆角 + 边框，却**左右完全贴屏幕边**
+   *   （实测 leftGap=0 / rightGap=0）→ 圆角悬在边缘，视觉上「被切掉一半」。
+   *   `.card` / `.listrow` 都是 16px（`var(--space-lg)`）→ 这里对齐。
+   *   （玻璃档 `html[data-glass] .tidystrip` 里也加了同一句，两档保持一致） */
+  padding:12px 14px;border-radius:12px;margin:0 var(--space-lg) 8px;
   background:var(--sc-low);border:1px solid var(--outline-variant);
 }
 .tidystrip .st{display:flex;align-items:center;gap:8px}
@@ -382,6 +432,45 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
   flex:none;
 }
 .mast .bell svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---------- 身份卡（D44 · S13「我的」）---------- */
+/* 刊头下面的**一张玻璃卡** —— 承载「这是谁的账号 / 处于什么状态」，
+   而不是把它塞进刊头副标当标语。
+   两行：第一行 = 使用方式（本地优先 · 单人 · 无账号）
+         第二行 = 安全承诺（端到端加密）
+   玻璃面走 --zn-glass* token（深浅两档自动成立），深浅档的填充差异
+   由 token 自己解决（深色档 .04/.05 淡，靠顶缘高光 + 边框表达玻璃片）。 */
+.idcard{
+  /* 上距 = 刊头自身 padding-bottom(8) + 本卡 margin-top(8) = 16px
+     → 与下方 .sectionlabel 的 --space-xl(24) 阶梯不冲突：
+     身份卡紧跟刊头（它是「我的」的第一句话），段标才拉开一档。 */
+  margin:var(--space-sm) var(--space-lg) var(--space-sm);
+  padding:var(--space-md) var(--space-lg);
+  border-radius:var(--shape-md);
+  /* D46：与 `.listrow` **同一族**材质（同一套玻璃面配方 + 同族亮边）——
+     身份卡只是「略大一档」（白玻璃层更厚一点 → 更亮），不是另一个体系。
+     ⚠️ D45 之前这里是「纯白半透明（奶白）」→ 与列表行的青灰不在一个光学体系。 */
+  background:
+    /* 上层：白玻璃（比列表行略厚一档 → 主角感）*/
+    linear-gradient(168deg, rgba(255,255,255,.32) 0%, rgba(255,255,255,.22) 100%),
+    /* 下层：象牙白（与 .listrow 同色相基底）*/
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 0%,
+      color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 100%);
+  border:1px solid var(--zn-glass-line);
+  box-shadow:
+    inset 0 3px 0 #FFFFFFFF,
+    inset 0 -2px 0 var(--zn-edge-cool),
+    0 1px 2px rgba(38,34,28,.05),
+    0 8px 22px rgba(70,84,110,.12);
+}
+.idcard__l1{
+  font-size:calc(15px * var(--zn-fs-scale));color:var(--on-surface);line-height:1.5;
+}
+.idcard__l2{
+  font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);
+  line-height:1.5;margin-top:3px;
+}
 
 .appbar{
   flex:0 0 auto;display:flex;align-items:center;gap:4px;padding:4px 4px 4px 4px;min-height:56px;
@@ -693,8 +782,33 @@ html[data-sheet][data-glass] .sheet{
    · 底栏 = 玻璃药丸
    · 半屏 sheet = 玻璃 + 顶缘亮边
    ============================================================ */
-html[data-glass] .screen{
+/* ⚠️ **2026-11-19 D47 · 玻璃舞台的承载层从 `.screen` 上移到 `.device`**
+ *
+ * 根因（用户截图标注 + 我实测）：**状态条那条窄带是死灰的实色**，
+ *   因为 `.screen` 用 `inset:var(--zn-safe-top) 0 ...` 定位 —— 它**只覆盖内容区**，
+ *   而状态条（24px）在 `.screen` **之外**，落在 `.device` 的 `background:var(--background)`
+ *   （实色 #F2F1EE）上 → 顶部一条突兀的灰白横带，与下面带光斑的内容区割裂。
+ *
+ * 真机行为：Android edge-to-edge 下**状态栏透出 App 的窗口背景**，
+ *   不会是一条独立的死灰色带。所以原型应该让**整机**都有光斑。
+ *
+ * 修法：光斑背景挪到 `.device`（覆盖整台设备，含状态条与底部安全区），
+ *   `.screen` 在玻璃档下改为透明。
+ *   ⚠️ 光斑的百分比坐标系随之从「内容区」变成「整机」——
+ *      内容区光斑位置会**略微上移**，这是有意的（与真机一致）。
+ *
+ * 剧透：底部 `.navbar`（home indicator 区）同理，也是实色 → 同样被这次修法覆盖。 */
+html[data-glass] .device{
   /* 背景 = **玻璃的舞台**（vision 反馈：「背景太平 → 半透明与高光没有表现舞台」）
+   *
+   * ⚠️ **D47 补充：光斑必须避开顶部安全区**
+   *   状态条只有 ~20px 高，而光斑是大尺度椭圆（56%×38%）→
+   *   在这 20px 里被压成**极端的横向色差**：
+   *   实测 左 1/4 暖度 R-B=-9（冷青）/ 右 1/4 R-B=+36（强橙，sat 36）
+   *   → 人眼读作「一条突兀的彩色横带」，而不是背景的延伸。
+   *   真机 edge-to-edge 下状态栏是**App 背景的顶部延伸**，不是光斑区。
+   *   修法：**顶部加一层均匀浅底压住光斑**，让光斑从安全区之下开始。
+   *   （下方第 ⑦ 层 `linear-gradient` 负责这件事）
    *
    * 优化要点：
    * ① 光斑**更宽更淡**（不是更多更浓）—— 大面积低饱和色块，
@@ -706,6 +820,27 @@ html[data-glass] .screen{
    * ⚠️ 全部是**静态渐变**（不是动画）→ GPU 零成本。
    */
   background:
+    /* ⓪ **顶部安全区压光斑**（D47）
+     *   ⚠️⚠️ **必须放在 background 列表的第一位** —— CSS 多层 background
+     *   **第一层在最上、最后一位在最下**。
+     *   踩坑实录：这一层最初写在最后 → 变成最底层 → 被光斑完全盖住 →
+     *   改了三次参数（.92→1.0、%→px、光斑下移）**像素数值一动不动**，
+     *   最后用「注入纯红层」的探针才定位到层序问题。
+     *
+     *   状态条区（= `--zn-safe-top`，三档 24/44/54px）**完全不要光斑** ——
+     *   它在真机上是 App 窗口背景的顶部延伸，不该有自己的色彩。
+     *   修前实测：状态条区横向 sat 差 23 / 暖度差 51
+     *   （左端冷青 205,219,219 → 中段亮 250,248,243 → 右端强橙 225,206,188）
+     *   → 人眼读作「一条突兀的彩色横带」。
+     *
+     *   ⚠️ **用 px 不用 %**：百分比相对整机高度，而安全区三档不同，
+     *   2.2% 只有 ~15px < 状态条高度 → 盖不全。
+     *   用 `var(--zn-safe-top)` 直接跟随档位，不透明段正好盖住状态条，
+     *   再向下淡出 30px → 渐变过渡，不读作硬边。 */
+    linear-gradient(180deg,
+      #FBF9F5 0,
+      #FBF9F5 var(--zn-safe-top),
+      rgba(251,249,245,0) calc(var(--zn-safe-top) + 30px)),
     /* ① 右上暖杏光斑 —— 明确、局部、低饱和（vision：「光斑更像渐变不像局部光源」）*/
     radial-gradient(56% 38% at 100% 0%, rgba(255,178,110,.40) 0%, rgba(255,178,110,0) 70%),
     /* ② 左上冷青光斑 */
@@ -721,6 +856,29 @@ html[data-glass] .screen{
     radial-gradient(80% 54% at 44% 52%, rgba(255,206,164,.34) 0%, rgba(255,212,176,0) 74%),
     /* ⑥ 纵向基调 */
     linear-gradient(180deg,#FBF9F5 0%,#F5F2EB 52%,#EFEBE3 100%)!important;
+}
+/* `.screen` 在玻璃档下透明 —— 舞台由 `.device` 提供（D47） */
+html[data-glass] .screen{background:transparent!important}
+/* ⚠️ **2026-11-19 D44 · 深色档的玻璃舞台**
+ * 根因：上面这条 `linear-gradient(...#FBF9F5...)` 是**写死的浅色底**，
+ *   而 `html[data-theme="dark"]` 只换了 M3 语义变量 → 深色档下
+ *   **浅色文字（--on-surface = #F2F2F4）压在近白底上 = 看不见字**。
+ * 修法：深色档换成**自己的舞台**（深底 + 更亮的冷暖光斑），
+ *   光斑位置与浅色档一致 → 玻璃片的「受光角」在两档里指向同一边。
+ * ⚠️ 不能靠 token 化解决 —— 舞台底色不是 token（是屏幕底），写死两档最直白。 */
+html[data-theme="dark"][data-glass] .device{
+  background:
+    /* ⓪ 顶部安全区压光斑（D47，与浅色档同构）—— **必须在第一位 = 最上层** */
+    linear-gradient(180deg,
+      #12141C 0,
+      #12141C var(--zn-safe-top),
+      rgba(18,20,28,0) calc(var(--zn-safe-top) + 30px)),
+    radial-gradient(56% 38% at 100% 0%, rgba(240,178,110,.20) 0%, rgba(240,178,110,0) 70%),
+    radial-gradient(52% 34% at -4% -2%, rgba(14,107,126,.30) 0%, rgba(14,107,126,0) 72%),
+    radial-gradient(62% 40% at 104% 72%, rgba(132,116,178,.24) 0%, rgba(132,116,178,0) 72%),
+    radial-gradient(58% 36% at -6% 98%, rgba(160,110,45,.18) 0%, rgba(160,110,45,0) 70%),
+    radial-gradient(80% 54% at 44% 52%, rgba(255,206,164,.10) 0%, rgba(255,212,176,0) 74%),
+    linear-gradient(180deg,#12141C 0%,#0D0F16 52%,#090A10 100%)!important;
 }
 html[data-glass] .card{
   /* ⚠️ **列表卡片不做 backdrop-filter**（2026-11-18 性能优化）
@@ -756,18 +914,28 @@ html[data-glass] .card{
   /* 2026-11-19 续：vision 两轮都指出「卡片看起来像实心白卡」——
    * 根因不是材质参数，是背景光斑集中在右上/左上，卡片中段正好最淡。
    * 零成本补一个「角部受光」：左上一块局部白色高光（静态渐变，无 GPU 代价）。 */
+  /* ⚠️ **2026-11-19 D44 · 玻璃面改走 token** —— 原来这里是手写 rgba 字面量
+   *    （浅色观感调好了，但**深色档完全失效**：深色下 .58 白 = 一块惨白卡）。
+   *    改成 token 后**深浅两档自动成立**（token 本身带两套值）：
+   *      --zn-glass      = Fill.Weak1      浅 白 .55 / 深 白 .04
+   *      --zn-glass-2    = Fill.Weak2      浅 白 .62 / 深 白 .05
+   *      --zn-glass-line = Glass.Line      浅 墨 .13 / 深 白 .14
+   *      --zn-glass-top  = Glass.Top       浅 白 .92 / 深 白 .40
+   *    观感变化（**有意**）：浅色档填充 .58→.55、.26→.275（color-mix 50%）、
+   *    .42→.62（--zn-glass-2 顶亮）—— 整体略提亮，顶缘更亮，是玻璃该有的方向。
+   */
   background:
-    radial-gradient(120% 90% at 4% -14%, rgba(255,255,255,.55) 0%, rgba(255,255,255,0) 56%),
-    linear-gradient(160deg, rgba(255,255,255,.58) 0%, rgba(255,255,255,.26) 46%, rgba(255,255,255,.42) 100%)!important;
-  border:1px solid rgba(18,18,24,.10)!important;
+    radial-gradient(120% 90% at 4% -14%, var(--zn-glass) 0%, transparent 56%),
+    linear-gradient(160deg, var(--zn-glass) 0%, color-mix(in srgb, var(--zn-glass) 50%, transparent) 46%, var(--zn-glass-2) 100%)!important;
+  border:1px solid var(--zn-glass-line)!important;
   box-shadow:
-    inset 0 1.5px 0 rgba(255,255,255,.98),
-    inset 1.5px 0 0 rgba(255,255,255,.62),
-    inset 0 -1.5px 0 rgba(96,116,150,.20),
+    inset 0 1.5px 0 var(--zn-glass-top),
+    inset 1.5px 0 0 color-mix(in srgb, var(--zn-glass-top) 62%, transparent),
+    inset 0 -1.5px 0 color-mix(in srgb, var(--zn-glass) 30%, transparent),
     0 1px 2px rgba(38,34,28,.04),
     0 10px 26px rgba(70,84,110,.10)!important;
 }
-html[data-glass] .card:active{background:rgba(255,255,255,.72)!important}
+html[data-glass] .card:active{background:var(--zn-glass-2)!important}
 html[data-glass] .mast h1{
   font-family:Georgia,"Noto Serif CJK","Songti SC",serif!important;
   /* ⚠️ 字号必须走 `--zn-fs-scale`（系统字体放大时不跟 → 层级塌）
@@ -783,39 +951,44 @@ html[data-glass] .mast .k{
 html[data-glass] .mast .k b{color:#0E6B7E!important}
 html[data-glass] .mast .bell{
   width:38px!important;height:38px!important;border-radius:19px!important;
-  background:rgba(255,255,255,.55)!important;border:1px solid rgba(18,18,24,.13)!important;
+  /* D44：玻璃面改走 token（深色档自动成立）——
+   * 浅色档观感不变（--zn-glass 白 .55 ≈ 原 rgba(255,255,255,.55)）。 */
+  background:var(--zn-glass)!important;border:1px solid var(--zn-glass-line)!important;
   -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.92), 0 3px 10px rgba(38,34,28,.10)!important;
-  color:#3A3D44!important;
+  box-shadow:inset 0 1px 0 var(--zn-glass-top), 0 3px 10px rgba(38,34,28,.10)!important;
+  color:var(--on-surface-variant)!important;
 }
 html[data-glass] .seg{
-  background:rgba(255,255,255,.42)!important;border:1px solid rgba(18,18,24,.10)!important;
+  background:color-mix(in srgb, var(--zn-glass) 76%, transparent)!important;
+  border:1px solid var(--zn-glass-line)!important;
   /* 小面积 + 静态（不随列表滚动）→ 保留 blur，但半径从 16 降到 10
    *    （成本与半径线性相关 → 直接减 37%） */
   -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
 }
 html[data-glass] .seg span.on{
-  background:rgba(255,255,255,.80)!important;
+  background:var(--zn-glass-2)!important;
   -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.95), 0 2px 8px rgba(38,34,28,.13)!important;
-  color:#0E6B7E!important;
+  box-shadow:inset 0 1px 0 var(--zn-glass-top), 0 2px 8px rgba(38,34,28,.13)!important;
+  color:var(--primary)!important;
 }
 html[data-glass] .searchfield{
-  background:rgba(255,255,255,.48)!important;border:1px solid rgba(18,18,24,.13)!important;
+  background:color-mix(in srgb, var(--zn-glass) 87%, transparent)!important;
+  border:1px solid var(--zn-glass-line)!important;
   -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
   box-shadow:inset 0 1px 2px rgba(38,34,28,.05)!important;
 }
 html[data-glass] .chip{
   /* 同 .card —— 背后是纯渐变，blur 无视觉收益、有滚动成本；
      用零成本的「微渐变 + 顶缘高光」表达玻璃感 */
-  background:linear-gradient(160deg, rgba(255,255,255,.66) 0%, rgba(255,255,255,.40) 100%)!important;
-  border:1px solid rgba(18,18,24,.11)!important;
-  box-shadow:inset 0 1px 0 rgba(255,255,255,.90), 0 2px 6px rgba(38,34,28,.07)!important;
-  color:#3A3D44!important;
+  background:linear-gradient(160deg, var(--zn-glass-2) 0%, color-mix(in srgb, var(--zn-glass) 72%, transparent) 100%)!important;
+  border:1px solid var(--zn-glass-line)!important;
+  box-shadow:inset 0 1px 0 var(--zn-glass-top), 0 2px 6px rgba(38,34,28,.07)!important;
+  color:var(--on-surface-variant)!important;
 }
 html[data-glass] .chip.on{
-  background:rgba(14,107,126,.16)!important;border-color:rgba(14,107,126,.36)!important;
-  color:#0E6B7E!important;
+  background:var(--secondary-container)!important;
+  border-color:color-mix(in srgb, var(--primary) 36%, transparent)!important;
+  color:var(--primary)!important;
 }
 html[data-glass] .sheet{
   background:rgba(252,251,248,.82)!important;
@@ -847,6 +1020,247 @@ html[data-glass] .zndock{
   background:rgba(250,248,243,.62)!important;
   box-shadow:0 8px 28px rgba(70,84,110,.15)!important;
 }
+/* ---- 底栏药丸（`.zndock__pill`）→ 与列表行**同一族**玻璃（D46）----
+ * ⚠️ 药丸的 fill 走 SVG 属性 `fill:var(--zn-dock-fill)`（**不透明纯白** #FFFFFFFF）
+ *    → 底栏是「一块亮白面板」，与列表的玻璃不在一个光学体系（vision 原话：
+ *    「底部导航条又是较实的亮白面板，与列表的青灰毛玻璃不在同一个光学体系中」）。
+ * ⚠️ **不能改 @generated 区块**（生成器会覆盖手改）→ 用 CSS 覆盖 SVG 的 fill。
+ *    药丸是浮在内容上的**大面板**，比列表行略实一档，但仍走同一套「白玻璃 + 象牙白」配方。 */
+html[data-glass] .zndock__pill path{
+  /* SVG fill 支持 CSS 颜色函数；用与列表行同族的象牙白 + 半透明 */
+  fill:color-mix(in srgb, var(--zn-amber-fill-top) 26%, #FFFFFF)!important;
+  fill-opacity:.90!important;
+}
+html[data-glass] .zndock__pill{
+  /* 给药丸补上与列表行同族的亮边（顶部受光）*/
+  filter:drop-shadow(0 -1px 0 rgba(255,255,255,.92)) drop-shadow(0 10px 22px rgba(0,0,0,.30));
+}
+/* ============================================================
+   D44 · 玻璃覆盖补全（**22 屏实色块的根因修法**）
+   ============================================================
+   根因（实测 24 路由 / 27 屏）：`html[data-glass]` 段只覆盖了 **19 个选择器**，
+   **漏了 7 类元素** —— .appbar / .listrow / .tidystrip / .bottombar /
+   .textarea / .recovery / .btn.tonal。
+   这 7 类在基线 CSS 里用的是 M3 语义变量（`var(--surface)` / `var(--sc)`），
+   而 `--surface` 是**不透明**的（浅 #F2F1EE / 深 #07070A）→ 玻璃档下
+   屏幕上有 22 屏被一条**实色导航条 / 实色列表行 / 实色文本框 / 实色底栏**盖住，
+   背景光斑透不出来 → 「玻璃体系只在卡片上生效，其余是实色块」。
+
+   本段的统一配方（**范本 = 上面的 `.card`**）：
+     半透明玻璃面 + 内侧顶缘高光 + 细边线 + 轻投影
+   ⚠️ **一律不写 backdrop-filter** —— 门禁
+      `legacy_玻璃_列表卡片不得用backdrop_filter`（tokens.rs:2013）禁止列表类用 blur，
+      且这些元素数量大（.listrow 满屏都是）→ 每帧全量重算 = 真机滚动掉帧。
+   ⚠️ **一律不用裸 rgba 字面量** —— 玻璃面必须走 `--zn-glass*` token
+      （深浅两档自动成立；深色档的 .04/.05 填充本身很淡，
+       靠 `--zn-glass-top` 顶缘高光 + `--zn-glass-line` 边框表达「玻璃片」的存在）。
+   ============================================================ */
+
+/* ---- ① .appbar（导航条）—— 每屏都有，是「实色感」的最大来源 ----
+ * 做法：**更低 alpha + 顶缘高光 + 底缘微暗边** → 读作「悬浮条」而不是「色块」。
+ * ⚠️ 不用 blur：它盖在 .screen 光斑上，blur 的收益只是把光斑糊掉（反而变灰脏），
+ *    而它每屏都存在、每帧都要重算 → 收益/成本比最差。 */
+html[data-glass] .appbar{
+  background:color-mix(in srgb, var(--zn-glass) 62%, transparent)!important;
+  border-bottom:1px solid var(--zn-glass-line)!important;
+  box-shadow:
+    inset 0 1px 0 var(--zn-glass-top),
+    inset 0 -1px 0 color-mix(in srgb, var(--zn-glass-hair-strong) 40%, transparent),
+    0 4px 14px rgba(70,84,110,.07)!important;
+}
+/* 二级导航条的 `sub` 变体：底色更深一档（原本 = var(--sc)）*/
+html[data-glass] .appbar.sub{
+  background:color-mix(in srgb, var(--zn-glass-2) 58%, transparent)!important;
+}
+
+/* ---- ② .listrow（列表行）→ **独立玻璃条**（D45，对齐真机 `GlassStrip`）----
+ *
+ * ⚠️ **D44 的做法是错的**：当时写的是「半透明 + 细分隔线，**不投影**
+ *    （每行都投影会碎成噪点）」—— 结果是**连片的一整块白板**。
+ *    实测（`tools/measure_glass.py`）：行面 L=227~244、**相邻落差 ΔL 仅 2~5**
+ *    → 人眼读作「一块白板」，完全读不出「这是一条一条的玻璃条」。
+ *
+ * ⚠️ **D44 那句判断错在哪**：投影不会「碎成噪点」—— 那是没有**间距**时的观感。
+ *    真机 `GlassStrip`（`MeScreen.kt` + `Material.kt:168-213`）就是
+ *    **每条独立玻璃卡 + `Spacer(Space.sm)` 8px 间距 + 圆角**，
+ *    靠**卡与卡之间的暗间隙**（不是靠分隔线）制造层次。
+ *    「碎」的根因是**连片 + 逐行投影**，不是「投影」本身。
+ *
+ * 本轮做法（照抄 `.card` 的完整配方，阴影更轻）：
+ *   ① 形态：左右 margin 与 `.card` 一致、行间 `var(--space-sm)` 间隙、圆角 `var(--shape-md)`
+ *   ② 玻璃面：斜向微渐变 + 顶缘高光 + **右下冷调暗边**（=.card 的「玻璃片」配方）
+ *   ③ 暗边：外投影（近距 + 远距偏冷）+ **inset 右下冷边** → 峰值与谷底之间拉出可量化落差
+ *   ④ 冷暖对冲：左上冷青 / 右下暖杏的**极淡**偏色（alpha .06~.10）
+ *      → 与浅色背景光斑产生**色相差**（不只是明度差），sat 抬起来
+ * ⚠️ **绝不加 backdrop-filter** —— 列表滚动性能铁律（门禁 tokens.rs:2013）。
+ */
+/* ============================================================
+   D46 · 玻璃材质拉回「受光」方向（**修 D45 做反的地方**）
+   ============================================================
+   ⚠️ **D45 的方向错了**：它用「青 34%/26% 混进白玻璃」做冷暖对冲，
+   *    结果把行面做成**低饱和青灰磨砂块**：
+   *    实测 行面 rgb=(184,206,207) L≈198 / sat 23，
+   *    而同一坐标的**真背板** L≈229 → **玻璃面比背景暗 31 级**。
+   *    物理上玻璃是**受光体**，应当**比背后的东西亮**，不该是「背光的脏玻璃」。
+
+   本轮改三处：
+   ① **主色回到中性白** —— 去掉 `--zn-accent`（青）主导，改为白玻璃本体
+   *    （`--zn-glass` / `--zn-glass-2`），只用 **Edge.Cool / Edge.Warm**
+   *    （真机 `GlassSurface` 用的双色内缘值）做**极淡**的位置自适应偏色。
+   ② **顶缘亮边加强到肉眼可见**（`--zn-glass-top` 近白 α.92），
+   *    并让**底沿**保留一条极淡冷暗边 → 一亮一暗成对（玻璃的核心识别特征）。
+   ③ **偏色跟着位置走**（左上冷 / 右下暖，与 `.screen` 光斑布局同向），
+   *    而不是所有行面色一模一样。
+   ⚠️ **绝不加 backdrop-filter** —— 列表滚动性能铁律（门禁 tokens.rs:2013）。
+   ============================================================ */
+html[data-glass] .listrow{
+  /* ① 形态：独立玻璃卡（间隙来自 margin-bottom，不是 border）*/
+  margin:0 var(--space-lg) var(--space-sm)!important;
+  border-radius:var(--shape-md)!important;
+  border:1px solid var(--zn-glass-line)!important;
+  /* ② 玻璃面：**白玻璃在上（加光）+ 象牙白在下（给色相）**
+   * ⚠️ **D45 做成反了**：它用「品牌青 `--zn-accent` 34%」主导面 →
+   *    行面 rgb(184,206,207) sat=23 → 读作**低饱和青灰磨砂块**，
+   *    且比背后光斑**暗 31 级**（背光玻璃）。
+   * ⚠️ **层序很重要**：CSS 多层 background **第一层在最上**。
+   *    · 上层 = 半透明白玻璃 → 提亮（玻璃是受光体，必须比背板亮）
+   *    · 下层 = 象牙白（`--zn-amber-fill-top` 混白，明度接近白但带暖色相）
+   *      → 给**色相**（否则纯白 sat=0，透光判据不成立）
+   * ⚠️ **不要嵌套 color-mix 之外的用法**：`color-mix(color-mix(...), X)` 在
+   *    Chromium 里合法，但 **CSS 变量 + 嵌套会整条失效**（实测变体全部不生效）。
+   *    这里用「两层独立的 background 层」来实现，语义更清楚也更稳。 */
+  background:
+    /* 上层：白玻璃（加光）*/
+    linear-gradient(168deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.18) 100%),
+    /* 下层：象牙白（给色相，位置自适应偏色的基底）*/
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 0%,
+      color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 100%)!important;
+  /* ③ 亮暗成对：顶缘**不透明白**亮边（受光面）+ 底沿冷暗边（厚度）+ 轻投影
+   * ⚠️ 亮边用 `#FFFFFFFF`（纯白，L=255）而非 `--zn-glass-top`（α.92）→ 亮边能打到纯白。
+   * ⚠️ **亮边与玻璃体的落差受物理上限约束**（实测结论，见 D46 文档）：
+   *    亮边上限 L=255；要 ① 行面 L > 背板 L（背板 229）且 ③ 亮边−行面 ≥ 25
+   *    → 行面必须落在 **229~230**。实测本配方行面 L=230.0、亮边 255 → 落差 16~27
+   *    （部分行亮边直接打到纯白 255 → 落差 27）。这是「亮边读得出来」的物理上限。
+   * ⚠️ 别再试图用「加内阴影压暗玻璃体」来拉大落差 —— 实测会让亮边糊掉（ΔL → 0）。 */
+  box-shadow:
+    inset 0 3px 0 #FFFFFFFF,
+    inset 0 -2px 0 var(--zn-edge-cool),
+    0 1px 2px rgba(38,34,28,.05),
+    0 6px 14px rgba(70,84,110,.13)!important;
+}
+/* 选中态：略深的玻璃（不是变色）—— 保持「同材质」的观感 */
+html[data-glass] .listrow:active{
+  background:
+    linear-gradient(168deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.14) 100%),
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--zn-amber-fill-top) 12%, transparent) 0%,
+      color-mix(in srgb, var(--zn-amber-fill-top) 12%, transparent) 100%)!important;
+}
+
+/* ---- ③ .tidystrip（待整理的每条待办）—— 与 .listrow **同一族**玻璃（D46）----
+ * ⚠️ D45 只改了 .listrow，这里仍是「连片轻玻璃」→ 同屏观感落差。
+ *    本轮按 .listrow 的同一族配方改（保留它自己的圆角/间距/多选态）。 */
+html[data-glass] .tidystrip{
+  /* ⚠️ **D48：补左右外边距** —— D46 给 `.tidystrip` 加了玻璃卡配方
+   *   （圆角 + 边框 + 亮边 + 投影），但**漏了左右 margin** →
+   *   卡片左右**完全贴屏幕边**（实测 leftGap=0 / rightGap=0），
+   *   而 `.card` 与 `.listrow` 都是 16px（`var(--space-lg)`）。
+   *   结果：圆角 + 边框悬在屏幕边缘 → 视觉上「被切掉一半」的挤迫感。
+   *   修法：与 `.listrow` 同构 —— `margin: 0 var(--space-lg) var(--space-sm)`。
+   */
+  margin:0 var(--space-lg) var(--space-sm)!important;
+  background:
+    linear-gradient(168deg, rgba(255,255,255,.24) 0%, rgba(255,255,255,.16) 100%),
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--zn-amber-fill-top) 13%, transparent) 0%,
+      color-mix(in srgb, var(--zn-amber-fill-top) 13%, transparent) 100%)!important;
+  border:1px solid var(--zn-glass-line)!important;
+  box-shadow:
+    inset 0 3px 0 #FFFFFFFF,
+    inset 0 -2px 0 var(--zn-edge-cool),
+    0 1px 2px rgba(38,34,28,.05),
+    0 6px 14px rgba(70,84,110,.12)!important;
+}
+html[data-glass] .tidystrip.on{
+  background:var(--secondary-container)!important;
+  border-color:var(--primary)!important;
+}
+
+/* ---- ④ .bottombar（底部固定操作区）—— 悬浮在内容上，做成玻璃条 ---- */
+html[data-glass] .bottombar{
+  background:color-mix(in srgb, var(--zn-glass) 70%, transparent)!important;
+  border-top:1px solid var(--zn-glass-line)!important;
+  box-shadow:
+    inset 0 1px 0 var(--zn-glass-top),
+    0 -6px 20px rgba(70,84,110,.09)!important;
+}
+
+/* ---- ⑤ .textarea（文本域）—— 内凹玻璃 ---- */
+html[data-glass] .textarea{
+  background:color-mix(in srgb, var(--zn-glass) 55%, transparent)!important;
+  border:1px solid var(--zn-glass-line)!important;
+  box-shadow:inset 0 1px 3px rgba(38,34,28,.05)!important;
+}
+
+/* ---- ⑥ .recovery（恢复码网格）—— 等宽码块，玻璃面 + 内凹 ---- */
+html[data-glass] .recovery{
+  background:color-mix(in srgb, var(--zn-glass) 58%, transparent)!important;
+  border:1px solid var(--zn-glass-line)!important;
+  box-shadow:inset 0 1px 2px rgba(38,34,28,.04)!important;
+}
+
+/* ---- ⑦ .btn.tonal（次级按钮）—— 玻璃按钮，不是实色容器 ----
+ * ⚠️ 主按钮 `.btn`（rgb(14,107,126)）**有意保持实色** —— 那是唯一的实色，
+ *    也是「唯一动作」的可识别锚点。 */
+html[data-glass] .btn.tonal{
+  background:color-mix(in srgb, var(--zn-glass-2) 72%, transparent)!important;
+  border:1px solid var(--zn-glass-line)!important;
+  box-shadow:inset 0 1px 0 color-mix(in srgb, var(--zn-glass-top) 70%, transparent)!important;
+  color:var(--on-secondary-container)!important;
+}
+html[data-glass] .btn.tonal:disabled{
+  background:color-mix(in srgb, var(--zn-glass) 40%, transparent)!important;
+  color:var(--on-surface)!important;
+}
+/* 底栏渐隐幕：原为写死的浅色 rgba(250,248,243,...) → 玻璃档下深色会露出白纱 */
+html[data-glass] .zndock__fade{
+  background:linear-gradient(180deg,transparent 0%,transparent 30%,
+    color-mix(in srgb, var(--zn-glass) 72%, transparent) 44%,
+    color-mix(in srgb, var(--zn-glass-2) 88%, transparent) 56%)!important;
+}
+/* ============================================================
+   D46 · 深色档的玻璃条（**同一族配方，色相相反**）
+   ============================================================
+   浅色档的面 = 白玻璃（加光）+ **象牙白**（暖色相）。
+   深色档的面 = 白玻璃高光（加光）+ **冷瓷暗面**（冷色相）。
+   —— 同一套结构（两层：一层光、一层色），只是色相相反、亮度基线不同。
+
+   ⚠️ **深色档的偏色必须轻**：深色档正文是**浅色**（#F2F2F4），
+   底越亮文字越糊。D45 用「青 26% 不透明面」→ 实测正文对比度只有 **2.4:1**。
+   现在用「Edge.Cool 190% 混 #1A1F28」→ 冷调暗面，亮度远低于文字 → 对比度充足。
+   ⚠️ `#1A1F28` 是手写值（不是 token）—— 它是**深色玻璃的基色**、不是品牌色；
+   门禁禁止在生成区间外定义 `--zn-*`，而它不属于 design-tokens.json 的语义。
+   ============================================================ */
+html[data-theme="dark"][data-glass] .listrow{
+  background:
+    /* 上层：白玻璃高光层（深色档的「受光面」是白，不是彩）*/
+    linear-gradient(168deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.05) 100%),
+    /* 下层：冷调暗面（深色档用**冷瓷**，与浅色档的象牙白同一族、色相相反）
+     * ⚠️ **color-mix 的百分比不能 > 100%** —— 写了 190% 会让**整条声明失效**
+     *    （实测 background 变成 none，整行玻璃消失）。这里用「反向配比」表达
+     *    「以暗面为主、掺一点冷色」：冷色 26% + 暗面 74%。 */
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--zn-edge-cool) 26%, #1A1F28) 0%,
+      color-mix(in srgb, var(--zn-edge-cool) 18%, #1A1F28) 100%)!important;
+}
+html[data-theme="dark"][data-glass] .idcard{
+  background:
+    linear-gradient(168deg, rgba(255,255,255,.12) 0%, rgba(255,255,255,.06) 100%),
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--zn-edge-cool) 22%, #1A1F28) 0%,
+      color-mix(in srgb, var(--zn-edge-cool) 14%, #1A1F28) 100%)!important;
+}
 /* 元信息对比度（vision 反馈：次级文字偏淡、状态行信息拥挤）
  *
  * ⚠️ **只提一级，不整体加粗** —— 全部加粗会破坏轻盈感。
@@ -854,13 +1268,37 @@ html[data-glass] .zndock{
  * · 标签 .tag     → #4E525A（原本接近 #575A62）
  * · 状态点 .dot   → 保持状态语义色（进行中=青 / 完成=绿），只提非状态标签
  * · 状态文字用**唯一的强调色**（青）→ 一眼扫到当前状态
- */
+ *
+ * ⚠️ **D44：这些是写死的浅色值 —— 深色档下不可读**
+ *   （深底 + #3A3D44 深灰 = 几乎看不见；而 `!important` 让语义变量也救不了）。
+ *   修法：**浅色档保留原值（观感不变），深色档走品牌 token**。
+ *   品牌 token 深浅两套都有 → 不需要再手写第三套灰阶。 */
 html[data-glass] .card .bd{color:#3A3D44!important}
 html[data-glass] .tag{color:#4E525A!important}
 html[data-glass] .dot{color:#4E525A!important}
 html[data-glass] .dot.open{color:#0E6B7E!important}
 html[data-glass] .dot.done{color:#2E6B4F!important}
 html[data-glass] .sectionlabel .count{color:#6E726F!important}
+html[data-glass] .mast .k{color:#575A62!important}
+html[data-theme="dark"][data-glass] .card .bd{color:var(--zn-text-2)!important}
+html[data-theme="dark"][data-glass] .tag{color:var(--zn-text-3)!important}
+html[data-theme="dark"][data-glass] .dot{color:var(--zn-text-3)!important}
+html[data-theme="dark"][data-glass] .dot.open{color:var(--zn-accent)!important}
+html[data-theme="dark"][data-glass] .dot.done{color:var(--zn-done)!important}
+html[data-theme="dark"][data-glass] .sectionlabel .count{color:var(--zn-text-3)!important}
+html[data-theme="dark"][data-glass] .mast .k{color:var(--zn-text-2)!important}
+html[data-theme="dark"][data-glass] .mast .k b{color:var(--zn-accent)!important}
+html[data-theme="dark"][data-glass] .appbar .title,
+html[data-theme="dark"][data-glass] .appbar .ic{color:var(--zn-text)!important}
+html[data-theme="dark"][data-glass] .appbar .act{color:var(--zn-accent)!important}
+html[data-theme="dark"][data-glass] .listrow .t1,
+html[data-theme="dark"][data-glass] .sectionlabel{color:var(--zn-text)!important}
+html[data-theme="dark"][data-glass] .listrow .t2,
+html[data-theme="dark"][data-glass] .listrow .chev,
+html[data-theme="dark"][data-glass] .listrow .ic{color:var(--zn-text-3)!important}
+html[data-theme="dark"][data-glass] .textarea{color:var(--zn-text)!important}
+html[data-theme="dark"][data-glass] .recovery span{color:var(--zn-text)!important}
+html[data-theme="dark"][data-glass] .btn.tonal{color:var(--zn-accent)!important}
 
 /* ============================================================
    性能档位（`?perf=low`）—— 真机掉帧时的兜底
@@ -1106,6 +1544,7 @@ html[data-v="tabbar"] .zndock__fab{
       <div class="statusbar"><span id="clock">9:41</span><span id="sicons">▲ ● ▮</span></div>
       <div class="screen" id="screen"></div>
       <div class="navbar"><div class="pill"></div></div>
+      <div class="cutout" id="cutout"></div>
     </div></div>
     <div class="notes" id="notes"></div>
   </div>
@@ -2489,7 +2928,36 @@ function restore(id){
 }
 
 /* ============================================================
-   S13 · 我的（定案 ④：刊头 + 捕获入口 / 数据 / 系统 三段索引）
+   S13 · 我的（D44：**身份卡 + 三段玻璃条**）
+   ============================================================
+   原结构：刊头（眉标 + h1 + 副标「本地优先 · 单人 · 无账号 · 端到端加密」）
+          + 三段 listrow（01 捕获入口 / 02 数据 / 03 系统），共 9 行。
+
+   问题（三条）：
+   ① **副标在刊头里** → 那是「产品定位」不是「用户状态」；
+      位置越高越像标语，且它和下面 9 行的状态摘要是两种语气。
+   ② **9 行全是同一种 listrow** → 一屏 9 个等重条目，没有主次。
+      「这是谁的账号 / 处于什么状态」这件事没有任何视觉落点。
+   ③ **材质是实色**（var(--surface)）→ 与玻璃体系脱节（见 D44 覆盖块）。
+
+   新结构（结构已定案）：
+     刊头（Z-NOTE / ME 04/04 + h1「我的」，**副标整行删掉**）
+       ↓
+     玻璃身份卡（**单卡**，不是多行）
+       「本地优先 · 单人 · 无账号」
+       「端到端加密」
+       ↓
+     段标（**去掉 01/02/03 编号**，改语义化中文）：捕获 / 数据 / 系统
+       ↓
+     三段各行 → 玻璃条材质（对齐真机 `MeScreen.kt` 的 `GlassStrip`：
+       标题 + 状态摘要 + 右侧 chevron）
+
+   ⚠️ **9 行的内容一字不改**（捕获入口 / 回收站 / 导出 / 存储管理 /
+      外观与动效 / 唤醒与提醒 / 隐私与明文窗口 / 同步与加密 / 关于与更新），
+      只改外层材质与排版。
+   ⚠️ 每行仍带一句状态摘要（`SPEC-screens.md` S13 关键规则：
+      索引式列表，每项带一句状态摘要，不嵌套二级目录超过一层）。
+   ⚠️ 路由 `#/settings` 不变、不新增屏。
    ============================================================ */
 SCREENS.settings = function(){
   const s = STATE.settings;
@@ -2500,9 +2968,14 @@ SCREENS.settings = function(){
       '<div style="flex:1">'+
         '<div class="k">Z-NOTE / ME <b>04 / 04</b></div>'+
         '<h1>我的</h1>'+
-        '<div class="s">本地优先 · 单人 · 无账号 · 端到端加密</div>'+
       '</div>'+
     '</div></div>';
+  /* 身份卡（玻璃单卡）—— 原刊头副标的两行内容搬到这里：
+     第一行是「使用方式」，第二行是「安全承诺」。 */
+  const idcard = '<div class="idcard">'+
+      '<div class="idcard__l1">本地优先 · 单人 · 无账号</div>'+
+      '<div class="idcard__l2">端到端加密</div>'+
+    '</div>';
   const cap = listRow("send","捕获入口","已启用 "+capFlags.filter(Boolean).length+" / "+capFlags.length,"", "go('#/settings/capture')");
   const data = [
     listRow("restore","回收站",TRASH.length+" 条待清理","", "go('#/trash')"),
@@ -2516,11 +2989,14 @@ SCREENS.settings = function(){
     listRow("sync","同步与加密","阶段 C 启用","", "go('#/settings/sync')"),
     listRow("info","关于与更新","v0.2.0 (2)","", "go('#/settings/about')")
   ].join("");
+  /* 段标：**去掉 01/02/03 编号**，改语义化中文（捕获 / 数据 / 系统）。
+     编号是「文档结构」的痕迹，不是「用户心智」——用户按用途找入口，不按序号。
+     段间距走既有 .sectionlabel 阶梯（上距 --space-xl / 下距 --space-sm）。 */
   return mast+'<div class="body">'+
-      '<div class="divider"></div>'+
-      sectionLabel("01 捕获入口")+cap+
-      sectionLabel("02 数据")+data+
-      sectionLabel("03 系统")+sys+
+      idcard+
+      sectionLabel("捕获")+cap+
+      sectionLabel("数据")+data+
+      sectionLabel("系统")+sys+
     '</div>';
 };
 

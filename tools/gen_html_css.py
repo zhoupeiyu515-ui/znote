@@ -113,6 +113,20 @@ COLOR_MAP = {
     "overlay-dock": "Overlay.Dock",
     "input-bg": "Input.Background",
     "glass-hair-strong": "Glass.HairStrong",
+    # —— D46：玻璃的**双色内缘**与「受光面」——
+    # 真机 `GlassSurface`（android/.../theme/Material.kt:168-213）用
+    # `edgeCool`（左）/ `edgeWarm`（右）画玻璃的双色内缘，
+    # 且底色是 `surfaceRaiseStrong`（中性亮面）而不是带色相的填充。
+    # 原型此前**没有对应 token** → 只能手写 rgba → 玻璃面被做成「青灰磨砂块」。
+    # 这三个正是真机用的那组值（design-tokens.json → colors 段）。
+    "edge-cool": "Edge.Cool",
+    "edge-warm": "Edge.Warm",
+    "surface-raise-strong": "Surface.RaiseStrong",
+    # D46：**玻璃面要的「象牙白」需要一个高明度的暖色** ——
+    # Edge.Warm 是 rgb(198,138,96) 的中调暖色，混进去会把面拉暗（又变成脏玻璃）；
+    # Brand.AmberFillTop 是 rgb(240,199,142) 的**高明度暖色** → 混进去得到「象牙白」：
+    # 既亮（比背板亮）又有色相（sat 够）。
+    "amber-fill-top": "Brand.AmberFillTop",
     "dock-fab-top": "Dock.FabTop",
     "dock-fab-bottom": "Dock.FabBottom",
     "dock-fab-line": "Dock.FabLine",
@@ -1233,9 +1247,15 @@ def gen_legacy(doc: dict, motion: dict) -> str:
         )
     # TOP_LEVEL 常量 —— **由生成器接管**（在 dock HTML 标记块内），
     # 否则改了一处忘了另一处 → 底栏在某屏消失。
+    #
+    # ⚠️ **D43（2026-11-19）**：底栏一级页是 **今日 / 待整理 / 全部 / 我的** 四格，
+    #    **没有 `home`** —— `#/home` 已归一成 `#/today`（渲染今日，编号 S01），
+    #    底栏「今日」唯一高亮。生成器模板里残留的 `home:1` 是 D43 之前的写法，
+    #    每次跑生成器都会把 `home` 塞回 TOP_LEVEL → **生成器不幂等**，
+    #    且 `#/home` 会变成第二个一级页（底栏四格高亮表里没有它 → 该格全灰）。
     top_level_const = (
         "/* 底栏一级页（悬浮药丸底栏只在这些页显示）—— D38 导航定案 */\n"
-        "const TOP_LEVEL = {home:1,today:1,tidy:1,view:1,settings:1};\n"
+        "const TOP_LEVEL = {today:1,tidy:1,view:1,settings:1};\n"
     )
     # 从旧位置移除（若存在）
     new_src = re.sub(
