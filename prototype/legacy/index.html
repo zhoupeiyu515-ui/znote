@@ -451,6 +451,9 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
      身份卡只是「略大一档」（白玻璃层更厚一点 → 更亮），不是另一个体系。
      ⚠️ D45 之前这里是「纯白半透明（奶白）」→ 与列表行的青灰不在一个光学体系。 */
   background:
+    /* ⓪ 顶缘亮边 + 底沿冷暗边（D49：用渐变而非 inset 阴影 —— inset 不跟随 border-radius → 四角方尖）*/
+    linear-gradient(180deg, rgba(255,255,255,.98) 0 3px, rgba(255,255,255,0) 3px),
+    linear-gradient(0deg, var(--zn-edge-cool) 0 2px, transparent 2px),
     /* 上层：白玻璃（比列表行略厚一档 → 主角感）*/
     linear-gradient(168deg, rgba(255,255,255,.32) 0%, rgba(255,255,255,.22) 100%),
     /* 下层：象牙白（与 .listrow 同色相基底）*/
@@ -459,8 +462,6 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
       color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 100%);
   border:1px solid var(--zn-glass-line);
   box-shadow:
-    inset 0 3px 0 #FFFFFFFF,
-    inset 0 -2px 0 var(--zn-edge-cool),
     0 1px 2px rgba(38,34,28,.05),
     0 8px 22px rgba(70,84,110,.12);
 }
@@ -502,8 +503,16 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
  *
  * 现在全部由 token 推导（改 token 即自动跟随，不许写死像素）：
  *   底栏高 + 离底边距 + **中央键上探量** + 一档呼吸
+ *
+ * ⚠️ **D49：还漏了「底栏渐隐幕」的高度**
+ *   `.zndock__fade` 的高 = `dock-height + fab-lift + 96`（190px），
+ *   而它的**不透明段从 56% 处开始**（106px 处就基本压满）→
+ *   内容滚到底时仍会被渐隐幕**压住**（实测最后一行「关于与更新」
+ *   底 673 vs 渐隐幕顶 627 → **被压 46px**，看着像「卡片被底栏吞掉」）。
+ *   修法：留白改为 **覆盖整个渐隐幕** —— 用渐隐幕的同源公式
+ *   （`dock-height + fab-lift + 96`）+ 离底 + 一档呼吸。
  */
-.screen:has(> .zndock) .body{padding-bottom:calc(var(--zn-dock-height) + var(--zn-dock-bottom-margin) + var(--zn-dock-fab-lift) + var(--zn-s-xl))}
+.screen:has(> .zndock) .body{padding-bottom:calc(var(--zn-dock-height) + var(--zn-dock-fab-lift) + 96px + var(--zn-dock-bottom-margin) + var(--zn-s-xl))}
 /* ⚠️ **通栏底栏的留白算法不同**（方案 B · `?v=tabbar`）
  *   悬浮药丸版：内容要让出「底栏高 + 离底 + **FAB 上探量**」
  *   通栏版：中央键**不再上探**（在底栏内），但底栏**更高**（含安全区）
@@ -512,8 +521,23 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 html[data-v="tabbar"] .screen:has(> .zndock) .body{
   padding-bottom:calc(var(--zn-dock-height) + var(--zn-safe-bottom, 0px) + var(--zn-s-xl))!important;
 }
-.body::-webkit-scrollbar{width:4px}
-.body::-webkit-scrollbar-thumb{background:var(--outline-variant);border-radius:2px}
+/* ============================================================
+   滚动条（D49）
+   ============================================================
+   现状（修之前）：`.body` 有滚动条（宽 10px，`scrollbar-width:thin`）→
+   **占掉右侧 10px 布局宽度** → 卡片实际是**偏左**的：
+     · 今日 / 我的 / 全部：leftGap 13 / rightGap 21（不对称）
+     · 待整理（无滚动条）：  leftGap 13 / rightGap 13（对称）
+   → **同一套 margin（16px）在不同屏呈现不同宽度**，视觉上「边距不统一」。
+
+   修法：**隐藏滚动条**，让内容区宽度恒定 → 所有屏卡片真正居中、左右边距一致。
+   ⚠️ 真机 Android 滚动条默认就是「不占布局宽度」的（overlay 式，滚动时才浮现）
+      —— 隐藏反而更贴近真机，不是妥协。
+   ⚠️ 滚动能力**不受影响**（滚轮/触摸照常），只是不画条。
+   ============================================================ */
+.body{scrollbar-width:none}
+.body::-webkit-scrollbar{width:0;height:0;display:none}
+.body::-webkit-scrollbar-thumb{background:transparent}
 
 .pad{padding-left:var(--space-lg);padding-right:var(--space-lg)}
 .divider{height:1px;background:var(--outline-variant);margin:var(--space-md) 0}
@@ -845,15 +869,24 @@ html[data-glass] .device{
     radial-gradient(56% 38% at 100% 0%, rgba(255,178,110,.40) 0%, rgba(255,178,110,0) 70%),
     /* ② 左上冷青光斑 */
     radial-gradient(52% 34% at -4% -2%, rgba(14,107,126,.28) 0%, rgba(14,107,126,0) 72%),
-    /* ③ 右下灰紫（玻璃的冷调折射） */
-    radial-gradient(62% 40% at 104% 72%, rgba(132,116,178,.22) 0%, rgba(132,116,178,0) 72%),
+    /* ③ 右下 —— **D49：原为「灰紫 rgba(132,116,178,.22)」**
+     *   ⚠️ **这是三屏颜色不统一的元凶**：它是全局唯一的**紫**色光源。
+     *     今日页内容密 → 紫被卡片盖住看不见；
+     *     待整理 / 我的页内容少 → 右下大片空白把紫**整片露出来** →
+     *     读作「另一套配色」（用户反馈：「前两个屏幕颜色我要以第一个为准」）。
+     *   修法：**换成暖玫瑰杏**（同属暖色族，R>G>B），
+     *     强度 .22 → .14 → 整屏只剩「暖杏 + 冷青」两色，
+     *     任何屏（不论内容多少）露出的底色都一致。 */
+    radial-gradient(62% 40% at 104% 72%, rgba(226,168,142,.14) 0%, rgba(226,168,142,0) 72%),
     /* ④ 左下暖棕（与底栏的冷调拉开） */
     radial-gradient(58% 36% at -6% 98%, rgba(160,110,45,.20) 0%, rgba(160,110,45,0) 70%),
     /* ⑤ 中部暖雾（2026-11-19 加）
      * ⚠️ 这是「玻璃感」的真正瓶颈所在：四角光斑都在边缘，而**列表主区域正好是最淡的中段**
      *    → 半透明卡片背后是白色渐变，叠再多层也只会更白（vision 连续两轮：「像实心白卡」）。
-     *    在这一带补一层极低饱和暖雾，卡片才有东西可透。仍是静态渐变 → GPU 零成本。 */
-    radial-gradient(80% 54% at 44% 52%, rgba(255,206,164,.34) 0%, rgba(255,212,176,0) 74%),
+     *    在这一带补一层极低饱和暖雾，卡片才有东西可透。仍是静态渐变 → GPU 零成本。
+     * ⚠️ **D49：位置略上移（52% → 46%）** —— 内容少的屏（待整理/我的）下半屏整片空白，
+     *    暖雾上移后空白区才不会是「无色的白」，而是与今日页一致的暖调。 */
+    radial-gradient(80% 58% at 44% 46%, rgba(255,206,164,.38) 0%, rgba(255,212,176,0) 74%),
     /* ⑥ 纵向基调 */
     linear-gradient(180deg,#FBF9F5 0%,#F5F2EB 52%,#EFEBE3 100%)!important;
 }
@@ -875,9 +908,9 @@ html[data-theme="dark"][data-glass] .device{
       rgba(18,20,28,0) calc(var(--zn-safe-top) + 30px)),
     radial-gradient(56% 38% at 100% 0%, rgba(240,178,110,.20) 0%, rgba(240,178,110,0) 70%),
     radial-gradient(52% 34% at -4% -2%, rgba(14,107,126,.30) 0%, rgba(14,107,126,0) 72%),
-    radial-gradient(62% 40% at 104% 72%, rgba(132,116,178,.24) 0%, rgba(132,116,178,0) 72%),
+    radial-gradient(62% 40% at 104% 72%, rgba(226,168,142,.12) 0%, rgba(226,168,142,0) 72%),
     radial-gradient(58% 36% at -6% 98%, rgba(160,110,45,.18) 0%, rgba(160,110,45,0) 70%),
-    radial-gradient(80% 54% at 44% 52%, rgba(255,206,164,.10) 0%, rgba(255,212,176,0) 74%),
+    radial-gradient(80% 58% at 44% 46%, rgba(255,206,164,.14) 0%, rgba(255,212,176,0) 74%),
     linear-gradient(180deg,#12141C 0%,#0D0F16 52%,#090A10 100%)!important;
 }
 html[data-glass] .card{
@@ -925,13 +958,20 @@ html[data-glass] .card{
    *    .42→.62（--zn-glass-2 顶亮）—— 整体略提亮，顶缘更亮，是玻璃该有的方向。
    */
   background:
+    /* ⓪ **受光边改为 background 渐变（D49）**
+     *   ⚠️⚠️ **inset box-shadow 不跟随 border-radius** —— 它在元素内画**矩形**，
+     *   受光边在四角处会**顶出圆角** → 形成方尖。
+     *   实测（D49 前）：`.listrow` 左上角 7×7 区内 33 个纯白像素（圆角外）。
+     *   修法：把「顶缘亮 + 左侧亮 + 底缘暗」三条 inset 阴影
+     *   改成 **background 渐变层**（渐变天然被 border-radius 裁切）。
+     *   ⚠️ 层序：这几条必须在**第一位 = 最上层**。 */
+    linear-gradient(180deg, var(--zn-glass-top) 0 1.5px, transparent 1.5px),
+    linear-gradient(90deg, color-mix(in srgb, var(--zn-glass-top) 62%, transparent) 0 1.5px, transparent 1.5px),
+    linear-gradient(0deg, color-mix(in srgb, var(--zn-glass) 30%, transparent) 0 1.5px, transparent 1.5px),
     radial-gradient(120% 90% at 4% -14%, var(--zn-glass) 0%, transparent 56%),
     linear-gradient(160deg, var(--zn-glass) 0%, color-mix(in srgb, var(--zn-glass) 50%, transparent) 46%, var(--zn-glass-2) 100%)!important;
   border:1px solid var(--zn-glass-line)!important;
   box-shadow:
-    inset 0 1.5px 0 var(--zn-glass-top),
-    inset 1.5px 0 0 color-mix(in srgb, var(--zn-glass-top) 62%, transparent),
-    inset 0 -1.5px 0 color-mix(in srgb, var(--zn-glass) 30%, transparent),
     0 1px 2px rgba(38,34,28,.04),
     0 10px 26px rgba(70,84,110,.10)!important;
 }
@@ -1130,22 +1170,24 @@ html[data-glass] .listrow{
    *    Chromium 里合法，但 **CSS 变量 + 嵌套会整条失效**（实测变体全部不生效）。
    *    这里用「两层独立的 background 层」来实现，语义更清楚也更稳。 */
   background:
+    /* ⓪ **顶缘亮边 + 底沿冷暗边（D49：都用 background 渐变，不用 inset 阴影）**
+     *   ⚠️⚠️ **inset box-shadow 不跟随 border-radius** —— 它在元素内画**矩形**，
+     *   3px 高的纯白亮带在四角处会**顶出圆角** → 形成**方尖白块**。
+     *   实测（D49 前）：卡片左上角 7×7 区内 **33 个纯白像素**、
+     *   右上角 5 个 → 圆角外有本不该有的纯白。
+     *   底沿的 `inset 0 -2px 0` 同理会顶出**冷色方尖** → 一并改成渐变。
+     *   修法：都用 **background 的线性渐变层**（渐变天然被 border-radius 裁切）。
+     *   ⚠️ 层序：这两条必须在**第一位 = 最上层**，否则会被白玻璃层盖掉。 */
+    linear-gradient(180deg, rgba(255,255,255,.98) 0 3px, rgba(255,255,255,0) 3px),
+    linear-gradient(0deg, var(--zn-edge-cool) 0 2px, transparent 2px),
     /* 上层：白玻璃（加光）*/
     linear-gradient(168deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.18) 100%),
     /* 下层：象牙白（给色相，位置自适应偏色的基底）*/
     linear-gradient(168deg,
       color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 0%,
       color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 100%)!important;
-  /* ③ 亮暗成对：顶缘**不透明白**亮边（受光面）+ 底沿冷暗边（厚度）+ 轻投影
-   * ⚠️ 亮边用 `#FFFFFFFF`（纯白，L=255）而非 `--zn-glass-top`（α.92）→ 亮边能打到纯白。
-   * ⚠️ **亮边与玻璃体的落差受物理上限约束**（实测结论，见 D46 文档）：
-   *    亮边上限 L=255；要 ① 行面 L > 背板 L（背板 229）且 ③ 亮边−行面 ≥ 25
-   *    → 行面必须落在 **229~230**。实测本配方行面 L=230.0、亮边 255 → 落差 16~27
-   *    （部分行亮边直接打到纯白 255 → 落差 27）。这是「亮边读得出来」的物理上限。
-   * ⚠️ 别再试图用「加内阴影压暗玻璃体」来拉大落差 —— 实测会让亮边糊掉（ΔL → 0）。 */
+  /* ③ 投影（外投影不受圆角影响，可安全使用） */
   box-shadow:
-    inset 0 3px 0 #FFFFFFFF,
-    inset 0 -2px 0 var(--zn-edge-cool),
     0 1px 2px rgba(38,34,28,.05),
     0 6px 14px rgba(70,84,110,.13)!important;
 }
@@ -1171,14 +1213,15 @@ html[data-glass] .tidystrip{
    */
   margin:0 var(--space-lg) var(--space-sm)!important;
   background:
+    /* ⓪ 顶缘亮边 + 底沿冷暗边（D49：渐变而非 inset 阴影 —— inset 不跟随 border-radius → 四角方尖）*/
+    linear-gradient(180deg, rgba(255,255,255,.98) 0 3px, rgba(255,255,255,0) 3px),
+    linear-gradient(0deg, var(--zn-edge-cool) 0 2px, transparent 2px),
     linear-gradient(168deg, rgba(255,255,255,.24) 0%, rgba(255,255,255,.16) 100%),
     linear-gradient(168deg,
       color-mix(in srgb, var(--zn-amber-fill-top) 13%, transparent) 0%,
       color-mix(in srgb, var(--zn-amber-fill-top) 13%, transparent) 100%)!important;
   border:1px solid var(--zn-glass-line)!important;
   box-shadow:
-    inset 0 3px 0 #FFFFFFFF,
-    inset 0 -2px 0 var(--zn-edge-cool),
     0 1px 2px rgba(38,34,28,.05),
     0 6px 14px rgba(70,84,110,.12)!important;
 }
