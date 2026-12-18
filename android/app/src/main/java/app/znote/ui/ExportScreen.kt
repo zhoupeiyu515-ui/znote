@@ -1,7 +1,8 @@
 package app.znote.ui
 
-import android.content.Context
-import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -24,6 +26,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import app.znote.core.ExportBridge
+import app.znote.data.BackupStore
 import app.znote.data.NoteStore
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.LocalZNotePalette
@@ -80,10 +83,54 @@ fun ExportScreen(
     var failed by remember { mutableStateOf(false) }
     var blockCount by remember { mutableIntStateOf(0) }
     var typeIds by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
+    // 待写入的文件文本 —— 用户选定保存位置（SAF）后由回调写入
+    var pendingText by remember { mutableStateOf<String?>(null) }
 
     val palette = LocalZNotePalette.current
     val context = LocalContext.current
     val coroScope = rememberCoroutineScope()
+    val backupStore = remember { BackupStore(context) }
+    var lastBackupAt by remember { mutableLongStateOf(backupStore.lastBackupAt) }
+
+    // ⚠️ SAF 的 `CreateDocument` 的 MIME 在构造期固定 → 两种格式各一个 launcher。
+    //    这是 C-8.2 方案 A 的落点：导出 = 把**明文快照文件**写到**用户自己选的位置**
+    //    （不得写进应用私有目录 —— 那等于没导出）。
+    fun onSaveResult(uri: Uri?) {
+        val text = pendingText
+        pendingText = null
+        if (uri == null || text == null) {
+            // 用户取消文件选择 —— 不是失败
+            snackbar.show("已取消导出")
+            return
+        }
+        coroScope.launch {
+            val ok = runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { out ->
+                        out.write(text.toByteArray(Charsets.UTF_8))
+                        out.flush()
+                    } ?: error("无法打开所选位置")
+                }
+            }.isSuccess
+            if (ok) {
+                val now = System.currentTimeMillis()
+                backupStore.lastBackupAt = now
+                lastBackupAt = now
+                failed = false
+                snackbar.show("已保存导出文件")
+            } else {
+                failed = true
+                snackbar.show("写入失败：请换个位置再试")
+            }
+        }
+    }
+
+    val jsonSaver = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri -> onSaveResult(uri) }
+    val mdSaver = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("text/markdown"),
+    ) { uri -> onSaveResult(uri) }
 
     // ⚠️ **查库在 IO 线程** —— `remember { store.allTypesForExport() }` 会在**组合期**
     //    查库（主线程）→ 卡顿。
@@ -180,6 +227,14 @@ fun ExportScreen(
                         style = ZNoteType.Body,
                         color = palette.textSecondary,
                     )
+                    if (lastBackupAt > 0) {
+                        Text(
+                            text = "上次导出：${exportTimeLabel(lastBackupAt)}",
+                            style = ZNoteType.Body,
+                            color = palette.textTertiary,
+                            modifier = Modifier.padding(top = Space.xs),
+                        )
+                    }
                     Spacer(Modifier.height(Space.md))
                     ZNoteButton(
                         text = "导出 ${format.label}",
@@ -220,8 +275,14 @@ fun ExportScreen(
                                 }
                                 exporting = false
                                 result.onSuccess { text ->
-                                    shareExport(context, text, picked.label)
-                                    snackbar.show("已生成导出文件")
+                                    pendingText = text
+                                    val name = exportFileName(
+                                        isJson = picked == ExportFormat.JSON,
+                                        nowMillis = System.currentTimeMillis(),
+                                    )
+                                    // 交给系统文件选择器（SAF）—— 用户自己决定存到哪
+                                    if (picked == ExportFormat.JSON) jsonSaver.launch(name)
+                                    else mdSaver.launch(name)
                                 }.onFailure { error ->
                                     failed = true
                                     snackbar.show("导出失败：${error.message ?: "未知原因"}")
@@ -239,25 +300,11 @@ fun ExportScreen(
                 style = ZNoteType.Body,
                 color = palette.textTertiary,
             )
+            Text(
+                text = "导出文件会保存到你选择的位置（明文快照，请自行妥善保管）。",
+                style = ZNoteType.Body,
+                color = palette.textTertiary,
+            )
         }
     }
-}
-
-/**
- * 把导出内容交给系统分享 / 文件选择器。
- *
- * ⚠️ **不得把导出文件写进应用私有目录** —— 那等于没导出（用户拿不到）。
- * 走系统分享面板是最直接的「用户自己决定存到哪」。
- */
-private fun shareExport(context: Context, text: String, formatLabel: String) {
-    val intent = Intent(Intent.ACTION_SEND).apply {
-        type = if (formatLabel == "JSON") "application/json" else "text/markdown"
-        putExtra(Intent.EXTRA_SUBJECT, "Z-Note 导出")
-        putExtra(Intent.EXTRA_TEXT, text)
-    }
-    context.startActivity(
-        Intent.createChooser(intent, "导出到").apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        },
-    )
 }
