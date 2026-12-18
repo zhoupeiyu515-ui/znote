@@ -38,6 +38,8 @@ import app.znote.theme.Masthead
 import app.znote.theme.Radius
 import app.znote.theme.SectionLabel
 import app.znote.theme.Space
+import app.znote.theme.ZNoteEmptyState
+import app.znote.theme.ZNoteIcon
 import app.znote.theme.ZNoteType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -188,30 +190,16 @@ private fun ActionChip(
 }
 
 /**
- * 空状态 —— **不是空白页**（`SPEC-screens` §3.2 硬性要求 #5）：
- * 必须给出下一步动作。
+ * 空状态 —— **收编到 `theme/EmptyState`**（T-P1-22）。
+ *
+ * ⚠️ **不是空白页**（`SPEC-screens` §3.2 硬性要求 #5）：必须给出下一步动作。
  */
 @Composable
 private fun EmptyInbox() {
-    val p = LocalZNotePalette.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Space.xl, vertical = Space.xxl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            text = "都整理完了",
-            style = ZNoteType.Title,
-            color = p.textPrimary,
-            textAlign = TextAlign.Center,
-        )
-        Spacer(Modifier.height(Space.sm))
-        Text(
-            text = "新记的东西会先落在这里。点中央的 + 记一条，再回来归类。",
-            style = ZNoteType.Body,
-            color = p.textSecondary,
-            textAlign = TextAlign.Center,
-        )
-    }
+    ZNoteEmptyState(
+        title = "都整理完了",
+        description = "新记的东西会先落在这里。点中央的 + 记一条，再回来归类。",
+        icon = ZNoteIcon.INBOX,
+        modifier = Modifier.padding(vertical = Space.xxl),
+    )
 }

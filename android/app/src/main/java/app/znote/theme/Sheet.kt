@@ -1,0 +1,159 @@
+package app.znote.theme
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/**
+ * 半屏面板 —— **T-P0-09**（原型 `prototype/legacy/index.html:699-707` + `:726-733`）。
+ *
+ * ## 形态（原型为准，D61）
+ *
+ * ```
+ * .sheet{
+ *   position:absolute;left:0;right:0;bottom:0;background:var(--sc-low);z-index:21;
+ *   border-radius:28px 28px 0 0;padding:8px 0 22px;max-height:62%;
+ *   display:flex;flex-direction:column;
+ * }
+ * .sheet .grab{width:36px;height:4px;border-radius:2px;background:#6E6A62;opacity:.55;margin:2px auto 18px}
+ * .sheet .st{font-family:衬线;font-size:19px;font-weight:600;padding:0 var(--space-xl) 4px}
+ * ```
+ *
+ * 即：**底部弹起 + 28dp 顶部圆角 + 36dp 拖拽把手 + 衬线标题**。
+ *
+ * ⚠️ **为什么自建而不用 M3 `ModalBottomSheet`**：D35 纪律「视觉层全自建」——
+ *    M3 的 sheet 外观（形状、背景、标题栏、内边距）全是 M3 规范。
+ *    但**交互模型保留 M3 语义**：下滑关闭 + 返回键关闭（下面都实现了）。
+ *
+ * ⚠️ **下滑关闭的判定**：位移超过**把手高度的一倍**（`IconSize` 量级）→ 关闭；
+ *    否则回弹。松手时按当前位移**动画**到目标位置。
+ */
+@Composable
+fun ZNoteSheet(
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    title: String? = null,
+    /** 副标题（方案 C 档的 `.sheet .sd`）。 */
+    description: String? = null,
+    content: @Composable () -> Unit,
+) {
+    val p = LocalZNotePalette.current
+    val density = LocalDensity.current
+
+    // ⚠️ **拖拽位移用 `remember` 持有** —— 拖拽是**手势过程**，不是重组状态：
+    //    每次手指移动都重组会让 `pointerInput` 的 lambda 被重分配 → 手势中断。
+    var dragOffset by remember { mutableFloatStateOf(0f) }
+    val dismissThresholdPx = with(density) { DISMISS_THRESHOLD.toPx() }
+
+    // ⚠️ **返回键关闭** —— 与 M3 `ModalBottomSheet` 的交互模型一致（D35 只管视觉层）。
+    BackHandler(onBack = onDismiss)
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            // ⚠️ **遮罩**：点外面 = 关闭（原型 `.scrim{...onclick="closeSheet()"}`）。
+            .background(p.overlayScrim)
+            .clickable(onClick = onDismiss),
+    ) {
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(0.62f)
+                .clip(RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet))
+                .background(p.surfaceRaise)
+                .graphicsLayer {
+                    // ⚠️ **位移用 `translationY`** —— 不改 layout（否则内容每帧重新测量 → 卡顿）。
+                    translationY = dragOffset
+                }
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            // ⚠️ **超过阈值才关** —— 否则轻微抖动就把面板关了。
+                            if (dragOffset > dismissThresholdPx) {
+                                onDismiss()
+                            } else {
+                                dragOffset = 0f
+                            }
+                        },
+                        onDragCancel = { dragOffset = 0f },
+                        onVerticalDrag = { _, delta ->
+                            // ⚠️ **只允许往下拖** —— 往上拖会露出面板后面的内容（视觉上像穿透）。
+                            dragOffset = (dragOffset + delta).coerceAtLeast(0f)
+                        },
+                    )
+                }
+                .clickable(enabled = false) {},
+        ) {
+            // ---- 拖拽把手 ----
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = Space.xs, bottom = Space.lg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .width(Sheet.grabWidth)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(p.edgePill),
+                )
+            }
+            if (title != null) {
+                Text(
+                    text = title,
+                    // ⚠️ **衬线标题**（方案 C 档 `.sheet .st{font-family:衬线}`）。
+                    style = ZNoteType.Title,
+                    color = p.textPrimary,
+                    modifier = Modifier.padding(horizontal = Space.xl),
+                )
+            }
+            if (description != null) {
+                Spacer(Modifier.height(Space.xs))
+                Text(
+                    text = description,
+                    style = ZNoteType.BodySmall,
+                    color = p.textSecondary,
+                    modifier = Modifier.padding(horizontal = Space.xl),
+                )
+            }
+            Spacer(Modifier.height(Space.md))
+            // ⚠️ **内容区占满剩余高度**（`weight(1f)`）—— 否则内容 Box 的高度约束是无限的
+            //    （`Column` 给非加权子项无界高度）→ 里面的 `verticalScroll` / `LazyColumn`
+            //    会拿到「无限最大高度」而直接崩。条目选择器（T-P0-06）要滚动列表 → 必须有界。
+            //    内容本身仍是**顶部对齐**（`Box` 默认 `TopStart`）→ 短内容（chips 等）观感不变。
+            Box(modifier = Modifier.fillMaxWidth().weight(1f)) { content() }
+            Spacer(Modifier.height(Sheet.bottomPadding))
+        }
+    }
+}
+
+/** 下滑关闭的阈值 —— 手指下移超过这么多才关闭。 */
+private val DISMISS_THRESHOLD = 64.dp

@@ -28,8 +28,11 @@ import app.znote.data.NoteStore
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Space
+import app.znote.theme.SegmentedControl
 import app.znote.theme.ZNoteButton
 import app.znote.theme.ZNoteChip
+import app.znote.theme.ZNoteEmptyState
+import app.znote.theme.ZNoteIcon
 import app.znote.theme.ZNoteTopBar
 import app.znote.theme.ZNoteType
 import kotlinx.coroutines.Dispatchers
@@ -106,18 +109,14 @@ fun ExportScreen(
                 style = ZNoteType.Label,
                 color = palette.textSecondary,
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            // ⚠️ **收编到 `SegmentedControl`**（T-P1-20）—— 原来是手写的 chip 行，
+            //    与 `StateBar` / `InboxScreen` 的实现各写各的。
+            SegmentedControl(
+                items = ExportFormat.entries.map { it.label },
+                selectedIndex = ExportFormat.entries.indexOf(format),
                 modifier = Modifier.padding(top = Space.sm),
-            ) {
-                for (f in ExportFormat.entries) {
-                    ZNoteChip(
-                        text = f.label,
-                        selected = format == f,
-                        onClick = { format = f },
-                    )
-                }
-            }
+                onSelect = { format = ExportFormat.entries[it] },
+            )
 
             Spacer(Modifier.height(Space.md))
 
@@ -126,18 +125,12 @@ fun ExportScreen(
                 style = ZNoteType.Label,
                 color = palette.textSecondary,
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            SegmentedControl(
+                items = ExportScope.entries.map { it.label },
+                selectedIndex = ExportScope.entries.indexOf(scope),
                 modifier = Modifier.padding(top = Space.sm),
-            ) {
-                for (s in ExportScope.entries) {
-                    ZNoteChip(
-                        text = s.label,
-                        selected = scope == s,
-                        onClick = { scope = s },
-                    )
-                }
-            }
+                onSelect = { scope = ExportScope.entries[it] },
+            )
 
             if (scope == ExportScope.BY_TYPE && typeIds.isNotEmpty()) {
                 Row(
@@ -176,19 +169,11 @@ fun ExportScreen(
                     )
                 }
                 // ⚠️ **空态必须给出下一步动作**（硬性要求 #5：不得是死路）
-                blockCount == 0 -> Column {
-                    Text(
-                        text = "还没有可导出的内容",
-                        style = ZNoteType.Body,
-                        color = palette.textPrimary,
-                    )
-                    Text(
-                        text = "先记几条，再回来导出。",
-                        style = ZNoteType.Body,
-                        color = palette.textSecondary,
-                        modifier = Modifier.padding(top = Space.sm),
-                    )
-                }
+                blockCount == 0 -> ZNoteEmptyState(
+                    title = "还没有可导出的内容",
+                    description = "先记几条，再回来导出。",
+                    icon = ZNoteIcon.INBOX,
+                )
                 else -> Column {
                     Text(
                         text = "将导出 $blockCount 条（含回收站）。",

@@ -217,16 +217,6 @@ object ZNoteColor {
     /** Edge.Warm · 浅色形态。 */
     val EdgeWarmLight = Color(0x33C68A60)
 
-    // ---- 状态点 ----
-    /** Dot.Fill · 深色形态。 */
-    val DotFill = Color(0x42FFFFFF)
-    /** Dot.Fill · 浅色形态。 */
-    val DotFillLight = Color(0x42121218)
-    /** Dot.Ring · 深色形态。 */
-    val DotRing = Color(0xFF0A0A0C)
-    /** Dot.Ring · 浅色形态。 */
-    val DotRingLight = Color(0xFFF2F1EE)
-
     // ---- 时间线轨 ----
     /** Rail.SpecialTop · 深色形态。 */
     val RailSpecialTop = Color(0x47FFFFFF)
@@ -441,8 +431,6 @@ data class ZNotePalette(
     val edgeFabInner: Color,
     val edgeCool: Color,
     val edgeWarm: Color,
-    val dotFill: Color,
-    val dotRing: Color,
     val railSpecialTop: Color,
     val dockPill: Color,
     val dockPillLine: Color,
@@ -481,7 +469,7 @@ data class ZNotePalette(
     val brandDangerA48: Color,
 )
 
-/** 深色形态（默认） —— 全部 85 个 token 的取值。 */
+/** 深色形态（默认） —— 全部 83 个 token 的取值。 */
 val DarkPalette = ZNotePalette(
     brandAmber = ZNoteColor.BrandAmber,
     brandCyan = ZNoteColor.BrandCyan,
@@ -530,8 +518,6 @@ val DarkPalette = ZNotePalette(
     edgeFabInner = ZNoteColor.EdgeFabInner,
     edgeCool = ZNoteColor.EdgeCool,
     edgeWarm = ZNoteColor.EdgeWarm,
-    dotFill = ZNoteColor.DotFill,
-    dotRing = ZNoteColor.DotRing,
     railSpecialTop = ZNoteColor.RailSpecialTop,
     dockPill = ZNoteColor.DockPill,
     dockPillLine = ZNoteColor.DockPillLine,
@@ -570,7 +556,7 @@ val DarkPalette = ZNotePalette(
     brandDangerA48 = ZNoteColor.BrandDangerA48,
 )
 
-/** 浅色形态 —— 全部 85 个 token 的取值。 */
+/** 浅色形态 —— 全部 83 个 token 的取值。 */
 val LightPalette = ZNotePalette(
     brandAmber = ZNoteColor.BrandAmberLight,
     brandCyan = ZNoteColor.BrandCyanLight,
@@ -619,8 +605,6 @@ val LightPalette = ZNotePalette(
     edgeFabInner = ZNoteColor.EdgeFabInnerLight,
     edgeCool = ZNoteColor.EdgeCoolLight,
     edgeWarm = ZNoteColor.EdgeWarmLight,
-    dotFill = ZNoteColor.DotFillLight,
-    dotRing = ZNoteColor.DotRingLight,
     railSpecialTop = ZNoteColor.RailSpecialTopLight,
     dockPill = ZNoteColor.DockPillLight,
     dockPillLine = ZNoteColor.DockPillLineLight,

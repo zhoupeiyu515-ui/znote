@@ -19,7 +19,6 @@ import app.znote.ui.CaptureSettingsScreen
 import app.znote.ui.HomeScreen
 import app.znote.ui.InboxScreen
 import app.znote.ui.MeScreen
-import app.znote.ui.SearchScreen
 import app.znote.ui.TypesScreen
 import app.znote.ui.SnackbarController
 import app.znote.ui.ExportScreen
@@ -105,13 +104,17 @@ private fun navGraphBuilder(
             refreshToken = refreshToken(),
             snackbar = snackbar(),
             onOpen = { id -> navController.navigate(Routes.block(id)) },
-            onOpenSearch = { q -> navController.navigate(Routes.search(q)) },
-            onOpenTrash = { navController.navigate(Routes.TRASH) },
+            // 刊头「N 条待整理」→ S29（底栏一级页）。**复用底栏的切 tab 语义**：
+            // popUpTo(HOME) + restoreState → 不累积历史，返回键仍能一次退出 App。
+            onOpenInbox = {
+                navController.navigate(Routes.tabTarget(Routes.INBOX)) {
+                    popUpTo(Routes.HOME) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                }
+            },
+            // 刊头「N 项今天到期」→ S04 的「已逾期」预置视图（原型 `:2642` 的 `#/view/overdue`）
             onOpenView = { viewId -> navController.navigate(Routes.view(viewId)) },
-            onOpenExport = { navController.navigate(Routes.SETTINGS_EXPORT) },
-            onOpenAbout = { navController.navigate(Routes.SETTINGS_ABOUT) },
-            themeMode = themeMode,
-            onThemeModeChange = onThemeModeChange,
         )
     }
 
@@ -131,10 +134,17 @@ private fun navGraphBuilder(
     }
 
     // ------------------------------------- S04 全部（底栏一级格 3 · v1.3）
+    // ⚠️ **切视图用 `launchSingleTop`**（T-P1-04）—— 视图是同一屏的不同排布，
+    //    **不是新的目的地层级**。
     //
-    // ⚠️ **切视图用 `popUpTo(ALL) { inclusive = true }`** —— 视图是同一屏的不同排布，
-    //    不是新的目的地层级。不加这句的话 all?view=a → all?view=b 会**压栈**
-    //    （参数不同，`launchSingleTop` 不生效）→ 返回键要按多次才能退出。
+    //    ⚠️ **为什么改成 `launchSingleTop` 而不是 `popUpTo(ALL){inclusive=true}`**：
+    //    旧写法是「压一个新 entry 再把旧的弹掉」→ **composition 被重建** →
+    //    ① 屏内内容转场（`AnimatedContent`）**播不出来**（没有上一帧内容）；
+    //    ② 屏幕级转场（`crossFadeUp` 300ms + 1/4 屏位移）会**同时**播 →
+    //       **双重转场**，违背 `SPEC-ui.md` §3.3「视图切换 = 列表内容淡入淡出 + 8dp 上移」。
+    //
+    //    `launchSingleTop` 对**同一 destination（忽略参数）**复用现有 entry、只更新参数
+    //    → composition **不重建** → 屏内转场正常播，且**不压栈**（返回键一次就退出）。
     composable(
         route = Routes.ALL,
         arguments = listOf(
@@ -155,7 +165,8 @@ private fun navGraphBuilder(
             onOpen = { id -> navController.navigate(Routes.block(id)) },
             onSelectView = { next ->
                 navController.navigate(Routes.all(next)) {
-                    popUpTo(Routes.ALL) { inclusive = true }
+                    // ⚠️ **只更新参数，不重建、不压栈**（见上方注释）。
+                    launchSingleTop = true
                 }
             },
         )
@@ -177,7 +188,11 @@ private fun navGraphBuilder(
             refreshToken = refreshToken(),
             viewId = Routes.DEFAULT_ALL_VIEW,
             onOpen = { id -> navController.navigate(Routes.block(id)) },
-            onSelectView = { next -> navController.navigate(Routes.all(next)) },
+            // ⚠️ **`launchSingleTop`** —— 从旧别名切视图同样是「同一 destination 换参数」
+            //    → 复用 entry、不压栈（否则返回键要按多次才能退出）。
+            onSelectView = { next ->
+                navController.navigate(Routes.all(next)) { launchSingleTop = true }
+            },
         )
     }
 
@@ -192,6 +207,9 @@ private fun navGraphBuilder(
         TypesScreen(
             store = store,
             refreshToken = refreshToken(),
+            // ⚠️ **Snackbar 挂在 NavHost 之上**（`MainActivity`）→ 删除类型的「撤销」在
+            //    离开本页后仍可按（与 `InboxScreen` / `BlockDetailScreen` 同一机制）。
+            snackbar = snackbar(),
         )
     }
 
@@ -204,16 +222,26 @@ private fun navGraphBuilder(
         popExitTransition = { Motion.crossFadeOut() },
     ) {
         MeScreen(
+            store = store,
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
             onOpenTrash = { navController.navigate(Routes.TRASH) },
             onOpenExport = { navController.navigate(Routes.SETTINGS_EXPORT) },
             onOpenAbout = { navController.navigate(Routes.SETTINGS_ABOUT) },
             onOpenCapture = { navController.navigate(Routes.SETTINGS_CAPTURE) },
+            // ⚠️ **S09 的入口 = S13 我的 → 类型管理**（`SPEC-screens.md:324`）
+            onOpenTypes = { navController.navigate(Routes.TYPES) },
         )
     }
 
-    // ------------------------------------------------------------- S02 搜索
+    // ------------------------------------------------- S02 搜索（**别名** → S04 搜索模式）
+    //
+    // ⚠️ **S02 已下线为独立屏**（D61 / `SPEC-screens.md:201`）：搜索是 S04「全部」内的
+    //    一个**模式**，不是一级屏。这条路由**保留**是因为 `SPEC-screens.md:597` 明文要求
+    //    「旧深链 `search?q={q}` 保留 URL 兼容」—— 删掉它 = 旧深链落空 = 死路
+    //    （违反全局导航硬性要求 #5）。
+    //
+    // ⚠️ 渲染的是**同一个 `AllScreen`**，只是**预填了搜索词** → 旧深链落地即搜索模式。
     composable(
         route = Routes.SEARCH,
         arguments = listOf(
@@ -228,11 +256,17 @@ private fun navGraphBuilder(
         popEnterTransition = { Motion.searchIn() },
         popExitTransition = { Motion.searchOut() },
     ) { entry ->
-        SearchScreen(
+        AllScreen(
             store = store,
-            query = entry.arguments?.getString("q").orEmpty(),
-            onOpenBlock = { id -> navController.navigate(Routes.block(id)) },
-            onBack = { navController.popBackStack() },
+            refreshToken = refreshToken(),
+            viewId = Routes.DEFAULT_ALL_VIEW,
+            // ⚠️ **预填搜索词** —— 旧深链落地后**直接出结果**，不是落空。
+            initialQuery = entry.arguments?.getString("q").orEmpty(),
+            onOpen = { id -> navController.navigate(Routes.block(id)) },
+            // ⚠️ **`launchSingleTop`** —— 同上（从 S02 别名切视图也不压栈）。
+            onSelectView = { next ->
+                navController.navigate(Routes.all(next)) { launchSingleTop = true }
+            },
         )
     }
 
@@ -251,6 +285,11 @@ private fun navGraphBuilder(
             snackbar = snackbar(),
             onBack = { navController.popBackStack() },
             onDeleted = { navController.popBackStack() },
+            // ⚠️ **反向链接 / 来源行跳转**（T-P0-07）：跳到另一个条目详情。
+            //    ⚠️ 用 `launchSingleTop` —— 同一个条目不叠栈（连点两下不会开两屏）。
+            onOpenBlock = { id ->
+                navController.navigate(Routes.block(id)) { launchSingleTop = true }
+            },
         )
     }
 
@@ -286,10 +325,9 @@ private fun navGraphBuilder(
             viewId = entry.arguments?.getString("viewId").orEmpty()
                 .ifBlank { Routes.DEFAULT_ALL_VIEW },
             onOpen = { id -> navController.navigate(Routes.block(id)) },
+            // ⚠️ **`launchSingleTop`** —— 同上（从旧 `view/{viewId}` 别名切视图也不压栈）。
             onSelectView = { next ->
-                navController.navigate(Routes.all(next)) {
-                    popUpTo(Routes.VIEW) { inclusive = true }
-                }
+                navController.navigate(Routes.all(next)) { launchSingleTop = true }
             },
         )
     }

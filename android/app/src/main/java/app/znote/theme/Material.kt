@@ -362,6 +362,12 @@ fun StateBar(
 }
 /**
  * 刊头 —— 大标题 + 副标题 + 等宽编号 + 发丝线。
+ *
+ * @param subtitle 纯文本副标题
+ * @param subtitleContent **可交互的副标题**（T-P0-08）—— 给了它就用它替换 [subtitle]。
+ *   S01 的副行是「N 项今天到期 · N 条待整理」，**两个计数各自可点**
+ *   （原型 `index.html:2641-2644`）→ 纯 String 表达不了，只能给内容槽。
+ *   ⚠️ 传了这个槽就不要再传 [subtitle]（避免两行副标题）。
  */
 @Composable
 fun Masthead(
@@ -369,6 +375,7 @@ fun Masthead(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     index: String? = null,
+    subtitleContent: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val p = LocalZNotePalette.current
@@ -376,7 +383,10 @@ fun Masthead(
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 Text(text = title, style = ZNoteType.Display, color = p.textPrimary)
-                if (subtitle != null) {
+                if (subtitleContent != null) {
+                    Spacer(Modifier.height(Space.xs))
+                    subtitleContent()
+                } else if (subtitle != null) {
                     Spacer(Modifier.height(Space.xs))
                     Text(text = subtitle, style = ZNoteType.Body, color = p.textSecondary)
                 }

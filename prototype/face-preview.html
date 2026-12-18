@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Z-Note · 卡片背景三版对比（D55）</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:#EDEAE5;color:#1A1A1C;
+  font-family:system-ui,-apple-system,"Noto Sans SC","Microsoft YaHei",sans-serif}
+.pagehead{padding:20px 26px 12px;border-bottom:1px solid #DEDAD2}
+.pagehead h1{margin:0 0 6px;font-size:19px;font-weight:600}
+.pagehead p{margin:0;font-size:12.5px;color:#575A62;line-height:1.7}
+.pagehead b{color:#1A1A1C}
+.grid{display:flex;flex-wrap:wrap;gap:26px;padding:24px}
+.col{display:flex;flex-direction:column;gap:9px}
+.col h2{font-size:13.5px;font-weight:600;margin:0;display:flex;align-items:center;gap:8px}
+.col h2 .tg{font-size:11px;font-weight:600;padding:2px 8px;border-radius:6px;
+  background:#0E6B7E1F;color:#0E6B7E}
+.col h2 .tg.old{background:#8F5C1E1F;color:#8F5C1E}
+.col h2 .tg.flat{background:#4E525A1F;color:#4E525A}
+.col .note{font-size:12px;color:#6E726F;line-height:1.6;max-width:338px}
+/* legacy 自带缩放（--dev-scale:.82）且按视口宽度重算档位
+   → iframe 视口必须给足 412×880，外层再缩到展示尺寸（与 glass-preview.html 同规则） */
+.frame{width:338px;height:722px;position:relative;overflow:hidden;
+  border-radius:26px;border:8px solid #0B0B0D;background:#0B0B0D;
+  box-shadow:0 16px 44px rgba(38,34,28,.22)}
+.frame iframe{width:412px;height:880px;border:0;display:block;
+  transform:scale(.82);transform-origin:top left}
+</style>
+</head>
+<body>
+<div class="pagehead">
+  <h1>Z-Note · 卡片背景三版对比</h1>
+  <p>三列除<b>卡片背景</b>外完全相同（同一份 legacy、同一屏、同样几何/边框/投影）。
+   切换靠 legacy 的 query 参数 <code>?face=</code>，不需要改代码。<br>
+   用途：判断「玻璃感」到底来自哪一层 —— 是冷白透光、暖象牙、还是纯白平涂。</p>
+</div>
+<div class="grid">
+  <div class="col">
+    <h2><span class="tg">当前采用</span> ① 冷白玻璃</h2>
+    <div class="frame"><iframe src="legacy/index.html?bare=1&cb=1#/today"></iframe></div>
+    <div class="note">原 <code>.card</code> 配方：白 .55 → .275 → .62 + 上/左受光 1.5px + 角部高光。
+      更亮更透，能透出背景光斑。</div>
+  </div>
+  <div class="col">
+    <h2><span class="tg old">D50 旧值</span> ② 暖象牙</h2>
+    <div class="frame"><iframe src="legacy/index.html?bare=1&face=ivory&cb=1#/today"></iframe></div>
+    <div class="note">原 <code>.listrow</code> 配方：白 .26/.18 + 象牙 14% + 3px 顶缘白边。
+      更暖更实，像纸；透光弱。</div>
+  </div>
+  <div class="col">
+    <h2><span class="tg flat">对照</span> ③ 纯白实心</h2>
+    <div class="frame"><iframe src="legacy/index.html?bare=1&face=white&cb=1#/today"></iframe></div>
+    <div class="note">无受光边、不透光、无玻璃层 —— 纯 #FFF。
+      用来回答「不做玻璃会损失什么」。</div>
+  </div>
+</div>
+</body>
+</html>

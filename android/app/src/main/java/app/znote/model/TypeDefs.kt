@@ -196,7 +196,14 @@ object TypeDefCodec {
         return out
     }
 
-    private fun encodeProp(prop: PropDef): List<Pair<String, Value>> {
+    /**
+     * 单个属性 → 扁平条目。
+     *
+     * ⚠️ **`internal` 不是 `private`**：`DefaultTypePatches`（迁移补丁）要用它把
+     *    新属性补进**老库** —— 补丁写出的键值必须与新建库（`encode` 走同一条路径）
+     *    逐键一致，绝不能各写一份（两份定义迟早漂移）。
+     */
+    internal fun encodeProp(prop: PropDef): List<Pair<String, Value>> {
         val prefix = "prop/${prop.key}"
         val out = mutableListOf<Pair<String, Value>>()
 

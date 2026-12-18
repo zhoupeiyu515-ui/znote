@@ -64,13 +64,19 @@
 
 | Token | 深色 | 浅色 | 用途 | 深色下对比度 |
 |---|---|---|---|---|
-| `Brand.Amber` | `#E8B87A` | `#8F5C1E` | 强调 · 到期 · 关键数据 | 11.1 : 1 |
-| `Brand.Cyan` | `#7FD7E8` | `#0E6B7E` | 次强调 · 选中态 · 链接 | 12.2 : 1 |
-| `Brand.Green` | `#9CD5AE` | `#2E6B4F` | **完成**（D30.4 保留：固定，不随主题） | 13.6 : 1 |
-| `Brand.Danger` | `#E0705A` | `#A63A22` | 危险 · 删除确认 | 6.3 : 1 |
+| `Brand.Amber` | `#E8B87A` | `#8F5C1E` | 强调 · 到期 · 关键数据 | 11.08 : 1 |
+| `Brand.Cyan` | `#7FD7E8` | `#0E6B7E` | 次强调 · 选中态 · 链接 | 12.25 : 1 |
+| `Brand.Green` | `#9CD5AE` | `#2E6B4F` | **完成**（D30.4 保留：固定，不随主题） | 12.02 : 1 |
+| `Brand.Danger` | `#E0705A` | `#A63A22` | 危险 · 删除确认 | 6.36 : 1 |
 
-> **浅色版的强调色必须整体加深**：琥珀在白底上只有 3.4:1（浅色版取 `#8F5C1E`）；
-> 青色同理（`#7FD7E8` → `#0E6B7E`）。这不是"微调"，是**另一套值**。
+> **浅色版的强调色必须整体加深**：**深色档**的琥珀（`#E8B87A`）在**纯白底**上只有 **1.82 : 1**（几乎看不见），
+> 所以浅色版改取加深值 `#8F5C1E` —— 在实际承载面 `Surface.Base`（`#F2F1EE`）上 **5.00 : 1**，达正文级；
+> 青色同理（`#7FD7E8` → `#0E6B7E`，**5.43 : 1**）。这不是"微调"，是**另一套值**。
+>
+> ⚠️ **本表数字由 `tools/check_contrast.py` 实测产出**（2026-11-22 起）——
+> 此前是手工估算值（如琥珀曾写 3.4:1、绿色曾写 13.6:1），**与真实 WCAG 计算不符**。
+> 改色后**重跑脚本**更新本表，不要再手算。
+> ⚠️ **比值必须写清参照底** —— 同一色在不同底上差几倍（琥珀深色档：纯白底 1.82:1 vs `Surface.Base` 11.08:1）。
 
 ### 1.2 表面与文字
 
@@ -119,6 +125,27 @@
 > "完成"用固定的绿，是这套配色里**唯一必须钉死的语义**（D30.4 保留，D35 沿用）。
 > 深色版必须比浅色版亮 —— 由 `core-cli/tests/tokens.rs` 断言。
 
+### 1.6 对比度（**已由机器门禁守住**）
+
+| 项 | 要求 |
+|---|---|
+| 算式 | WCAG 2.1（`L = 0.2126R + 0.7152G + 0.0722B`，sRGB 归一后加权） |
+| **alpha 合成** | **必须先把带 alpha 的颜色合成到不透明底**再算 —— 本色板绝大多数 token 带 alpha（`Text.Secondary` = 白 65%） |
+| 合成层级 | `Surface.Base`（永远是不透明底）→ 叠加面 → 文字色 |
+| 正文级阈值 | **≥ 4.5:1**（`Text.Primary` / `Text.Strong` / 反白文字 / 品牌色作文字） |
+| 弱化大字级阈值 | **≥ 3.0:1**（`Text.Secondary` / `Text.Tertiary` / `Text.Flow` / `Brand.*Ink`） |
+| 门禁 | `tools/check_contrast.py` → 接进 `cargo test`（`core-cli/tests/contrast.rs`） |
+
+> ⚠️ **「弱化大字级」是本项目的取舍，不是 WCAG 的大字条款** ——
+> WCAG 1.4.3 的大字定义是「**≥18pt，或 ≥14pt 粗体**」，**不是「次要文字」**。
+> 本色板的 `Text.Tertiary` 实际是 11sp（`theme/Type.kt` `Caption`）→ **并非 WCAG 大字**。
+> 用 3:1 是为了让现役色板成立；**代价**：将来把这档调弱，机器**不会**拦 → 靠人工兜底。
+>
+> 配对规则**从 token 命名推导**（`Text.*` / `Brand.On*` / `Brand.*Ink` / `Dock.FabInk` ×
+> `Surface.*` / `Fill.*` / `Overlay.Sheet` / `Overlay.Message` / 品牌实底），
+> **不写人工配对表**（人工表会漂移，违背「事实只有一个定义处」）。
+> 详见 `docs/CHANGES-2026-11-22-contrast-gate.md`。
+
 ---
 
 ## 2 · 字阶
@@ -150,20 +177,44 @@
 | `GlassBackdrop` | 背景层 | 底色 + **三层径向渐变光斑**（代替 backdrop blur，见 §4.1） | ✅ |
 | `Masthead` | 刊头 | Display + 副标题 + 等宽编号 + 发丝线 | ✅ |
 | `StatTile` | 数据片 | 等宽数字 + 语义色 + 全大写标签 | ✅ |
-| `SearchSlot` | 搜索槽 | 玻璃面 + 内嵌输入 + 结果计数 | ✅ |
+| `SearchSlot` | 搜索槽 | 玻璃面 + 内嵌输入 + 结果计数 | ✅ **已接入 S04**（2026-11-22 —— S02 寄生 S04，搜索槽在「全部」屏的刊头下方；此前零调用方） |
 | `Chip`（`ZNoteChip`） | 胶囊标签 | 选中态 = 青色描边 + 半透明底；可带尾部插槽（删除标记） | ✅ |
 | `ZNoteTopBar` | 顶栏 | 返回/关闭（可选）+ 衬线标题 + 可选右侧操作 + 底部发丝线 | ✅ |
 | `ZNoteTextField` | 玻璃输入框 | 玻璃面 + 内嵌 `BasicTextField` + 占位符 + 错误文案 + 可自动聚焦 | ✅ |
 | `ZNoteDivider` | 发丝线 | 1dp，`glassHair` 色 | ✅ |
-| `ZNoteButton` | 按钮 | 主按钮 = 琥珀渐变实心；次按钮 = 玻璃面 | ✅ |
+| `ZNoteButton` | 按钮 | 主按钮 = **青色实心**（D62：以原型 `.btn{background:var(--primary)}` 为准）；次按钮 = 玻璃面 | ✅ |
 | `StateBar` | 底部状态条 | 三段（收集箱 / 进行中 / 完成），选中态青色描边 | ✅ |
 | `NoteRow` | 条目行 | 2dp 类型色竖条 + 标题 + 等宽时间 + 状态 pill | ⬜ 阶段 B |
 | `Dock`（`ZNoteDock`） | 底部导航 | **悬浮药丸** + 马鞍凹口 + 中央按钮 + 4 tab（2+2） | ✅ 组件，⬜ 挂载 |
-| `CaptureFab` | 悬浮捕获按钮 | 与 Dock 中央按钮同一视觉（实心圆 + 琥珀渐变 + 剪贴板图标） | ✅ |
+| `CaptureFab` | 悬浮捕获按钮 | ⚠️ **已删除**（2026-11-21 更正）—— `theme/Dock.kt:263`「原 CaptureFab 已删除」；捕获入口改为**底栏中央键 → 半屏「记一条」面板**（D41/D43） | ❌ 已删 |
 | `Sheet` / `Toast` | 底部弹层 / 提示条 | 弹层 = 实心面 + 发丝线顶边；提示条 = 浮起 + 中性投影 | ⬜ 阶段 B |
 | `Calendar` | 日历选择器 | 周期范围头 + 周/月分段 + 一周日期行 + 有内容的日子打点 | ⬜ 阶段 B |
 | `TimelineRail` | 竖向时间线轨 | 一天一个点；当前天 = 琥珀实心 + 光晕 | ⬜ 阶段 B |
 | `Bell` | 通知设置入口 | 刊头右上角铃铛 + 未读点 + 底部弹层 | ⬜ 阶段 B |
+| `TextLabel` | 全大写小标签 | 组件清单此前漏列；实际存在于 `theme/Material.kt` | ✅ |
+| `ZNoteProgressBar` | 进度条 | 组件清单此前漏列；实际存在于 `theme/Material.kt` | ✅ |
+| `StatusDot` | 状态小圆点 | 组件清单此前漏列；实际存在于 `theme/Components.kt` | ✅ |
+| `PropRow`（`PropRow.kt`） | **属性行**（详情页两列形态） | 标签列**定宽 76dp** + 值列自适应 + 右侧 20dp chevron + 空值弱化色「未设置」 | ✅ **T-P0-24** · 原型 `index.html:1547-1553,2918-2928` |
+| `PropChip`（`PropRow.kt`） | 值列内的小胶囊 | 选中态 = 青色底 + 青色字；未选中 = 弱底 | ✅ **T-P0-24** |
+| `BottomBar`（`BottomBar.kt`） | **详情页底部操作条** | 上边框 + 上下 10dp / 左右 16dp 内距 + 表面底色 + 内部按钮等分撑满；固定不随内容滚动 | ✅ **T-P1-18** · 原型 `index.html:1565-1570` |
+| `BottomBarPrimaryButton` / `BottomBarSecondaryButton` | 底条内的主 / 次按钮 | 主 = 实心面（禁用时弱化）；次 = 玻璃面 | ✅ **T-P1-18** |
+| `ZNoteEmptyState`（`EmptyState.kt`） | **空状态** | 48dp 图标 + 16dp 标题 + 13dp 说明 + **可选行动按钮** | ✅ **T-P1-22** · 原型 `index.html:691-694` |
+| `ZNoteDialog`（`ZNoteDialog.kt`） | **自建对话框** | 遮罩 + 居中 + 22dp 标题 + 14dp 正文 + 右对齐动作区 | ✅ **T-P1-19** · 原型 `index.html:1499-1507` |
+| `SegmentedControl`（`SegmentedControl.kt`） | **分段控件** | 容器 + 选中段高亮 | ✅ **T-P1-20** · 原型 `index.html:568-585` |
+| `ZNoteIcon` / `ZNoteIconView`（`Icons.kt`） | **描边图标** | 单一描边 path 体系（复用 `Dock.kt` 画法）+ 统一 `IconSize` | ✅ **T-P1-21** |
+| `ZNoteSheet`（`Sheet.kt`） | **底部半屏面板** | 实心面 + 顶部 28dp 圆角（`Radius.sheet`）+ 遮罩 + 下滑关闭 | ✅ **T-P0-09** |
+| `ZNoteSwitch`（`Components.kt`） | **开关**（Bool 输入器） | 44×26 轨道全胶囊 + 20dp 滑块 3dp 内缩；关 = `fillWeak4` / 开 = `brandCyan`；`toggleable(role = Role.Switch)` 走无障碍；滑块 120ms 位移 | ✅ **T-P0-08** · `SwitchMetrics` |
+| `PlanCard`（`PlanCard.kt`） | **计划卡**（今日屏「今日」页签） | 左 grip「⣿」20dp（点按开调整顺序半屏）+ 标题（done 删除线）+ 正文 2 行 + meta 胶囊列 + 右状态点；done 整卡 `alpha .55` | ✅ **T-P0-08** · 原型 `index.html:2521-2539` |
+| `PlanStatRow`（`PlanCard.kt`） | 今日页签统计行 | 「N 项 · N 已完成 · 预计 X」（工时只累计未完成；label 在前） | ✅ **T-P0-08** · 原型 `index.html:2616-2620` |
+| `Masthead.subtitleContent`（`Material.kt`） | 刊头**副行内容槽** | 副行里的多个可点计数用 `String` 表达不了 → 开一个 slot；旧调用方全部具名传参，未受影响 | ✅ **T-P0-08** |
+| `TypeRowCard`（`ui/TypesScreen.kt`） | **类型行**（S09 类型管理） | 左 grip「⣿」20dp（点按开「类型顺序与删除」半屏）+ 色点 + 类型名 + 「N 个属性 · M 条 · P%」+ type_id + 下方占比条 | ✅ **T-P0-05** · 原型 `index.html:3157-3168` |
+| `NewTypeSheet`（`ui/TypesScreen.kt`） | **新建类型半屏** | `ZNoteSheet` + 类型名输入 + **type_id 输入（ASCII 校验 + 即时错误提示）** + 创建/取消 | ✅ **T-P0-05** |
+| `TypeDraft`（`model/TypeDraft.kt`） | 类型管理的**判定规则**（**纯函数** → 可 JVM 单测） | type_id 三态校验 / 最小出厂属性集 / 删除影响计数 / 本机排序重排 | ✅ **T-P0-05** |
+| `TypeOrderStore`（`data/TypeOrderStore.kt`） | 类型页的**本机顺序表** | SharedPreferences（逗号分隔的 type_id）；**不写数据、不跨端同步**（与 `PlanOrderStore` 同口径） | ✅ **T-P0-05** |
+| `Refs`（`model/Refs.kt`） | **反向链接的判定规则**（**纯函数** → 可 JVM 单测） | `Ref` 属性识别（**不硬编码属性名** → 查任何 `value_type == Ref` 的属性）· 按 JSON **`t` 字段**判类型（`Text` 值即使内容与块 id 相同**不算引用**）· 值是否含目标 · 来源标题展示（实时解析 / 未设置 / 来源已删除） | ✅ **T-P0-07** |
+| `SourceProps`（`model/SourceProps.kt`） | **`source` 出厂属性定义** | `value_type = Ref` · `ui_hint = Row` · label「来源」；**一份定义两处消费**（出厂 `defaultTypeDef` + 老库幂等补丁 `DefaultTypePatches`）→ **新老库逐键一致** | ✅ **T-P0-07** |
+| `RefPicker`（`ui/RefPicker.kt`） | **条目选择器的判定规则**（**纯函数** → 可 JVM 单测） | 排除自身（**禁止自引用**）· 按更新时间倒序 · **三种空态分开**（「没有匹配的条目」/「还没有可引用的条目」/「没有别的条目可引用」）—— 文案混为一谈会让用户以为搜索坏了 | ✅ **T-P0-06 收口** |
+| `RefPickerEditor`（`ui/RefPickerEditor.kt`） | **`Ref` 输入器 · 条目选择器** | **半屏内就地展开**（不另开半屏 —— `SPEC-editor.md` §3.3 原则 3）· 当前来源（实时标题，可跳）+ `SearchSlot`（复用）+ 清除引用 chip + `GlassStrip` 列表 + `ZNoteEmptyState` 空态 · **只能选已存在的条目** | ✅ **T-P0-06 收口** |
 
 ### 3.1 底栏（Dock）几何 —— **照参考图，别改**
 

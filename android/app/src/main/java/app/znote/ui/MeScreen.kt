@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +21,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.znote.BuildConfig
 import app.znote.capture.CaptureEntries
+import app.znote.data.NoteStore
 import app.znote.theme.Dock
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
@@ -27,6 +29,8 @@ import app.znote.theme.Masthead
 import app.znote.theme.SectionLabel
 import app.znote.theme.Space
 import app.znote.theme.ThemeMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * 我的 —— 底栏一级页，设置与数据的**唯一收口**。
@@ -36,12 +40,15 @@ import app.znote.theme.ThemeMode
  */
 @Composable
 fun MeScreen(
+    store: NoteStore,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     onOpenTrash: () -> Unit,
     onOpenExport: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenCapture: () -> Unit,
+    /** S09 类型管理（`SPEC-screens.md:324`：S09 的入口 = S13 我的 → 类型管理）。 */
+    onOpenTypes: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showAppearance by remember { mutableStateOf(false) }
@@ -52,6 +59,13 @@ fun MeScreen(
     }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         captureReady = CaptureEntries.readyCount(CaptureEntries.detect(context))
+    }
+
+    // ⚠️ **类型数是真实读出来的**（类型是数据 → 数量会变，不能写死）。
+    //    在 IO 线程读，不在组合期查库。
+    var typeCount by remember { mutableStateOf(0) }
+    LaunchedEffect(store) {
+        typeCount = withContext(Dispatchers.IO) { store.allTypesForExport().size }
     }
 
     GlassBackdrop(modifier = modifier.fillMaxSize()) {
@@ -80,6 +94,14 @@ fun MeScreen(
             Spacer(Modifier.height(Space.xl))
 
             SectionLabel(text = "数据", modifier = Modifier.padding(bottom = Space.xs))
+            // ⚠️ **类型管理入口**（`SPEC-screens.md:324`：S09 的入口 = S13 我的 → 类型管理）
+            GlassStrip(
+                title = "类型管理",
+                // ⚠️ **摘要用真实类型数**（不写死）—— 类型是数据，数量会变。
+                meta = "$typeCount 个类型 · 改属性不需发版",
+                onClick = onOpenTypes,
+            )
+            Spacer(Modifier.height(Space.sm))
             GlassStrip(
                 title = "回收站",
                 meta = "已删除条目，可恢复",

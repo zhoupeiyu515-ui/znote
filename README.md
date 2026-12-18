@@ -3,7 +3,8 @@
 > 本地优先、端到端加密的个人捕获工作台。让「随手记一件事」的成本低到接近零，并且自动变成结构化的待办与笔记。
 
 **状态**：阶段 A（验证原型）已达标 → **阶段 B 进行中，已可装机日常使用**。
-规格 27 屏，已落地 10 条路由；导出 / filter 引擎 / 删除-撤销-回收站闭环已通。
+规格 27 屏（见 [`docs/SPEC-screens.md`](docs/SPEC-screens.md)），已落地 **13** 条路由；
+导出 / filter 引擎 / 删除-撤销-回收站闭环已通。
 同步中继尚未实现（见下方「当前边界」）。
 
 ---
@@ -24,8 +25,8 @@ Z-Note 的回答：**一切都记成同一种块**，分类和待办状态由数
 
 ```
 Android App (Kotlin + Compose)
-  ├─ 一级导航：四格底栏（今日 / 时间线 / 类型 / 我的）+ 中央捕获键
-  ├─ 二级：NavHost 路由（10 条已落地 / 规格 26 屏）
+  ├─ 一级导航：四格底栏（今日 / 待整理 / 全部 / 我的）+ 中央捕获键
+  ├─ 二级：NavHost 路由（13 条已落地 / 规格 27 屏）
   ├─ 捕获层：Share target · QS 磁贴 · 桌面快捷方式 · 小部件 · 通知胶囊
   ├─ 本地库：手写 SQLite + FTS5 trigram（运行期探测 + LIKE 降级）
   └─ 视觉体系：固定色板 + 全自建组件 + 玻璃材质（D35，深浅两套）
@@ -41,7 +42,7 @@ Cloudflare
   └─ Worker + Durable Object · 同步中继（**未写**，阶段 C：per-field LWW 仲裁）
 ```
 
-**验证级别**：Rust `cargo test` 210 全绿 + clippy 干净；Kotlin 105 测试全绿（含真调 Rust）；
+**验证级别**：Rust `cargo test` **237** 全绿 + clippy 干净；Kotlin **236** 测试全绿（含真调 Rust）；
 真机实测三轮（vivo / Android 11），冷启动 p95 = 334ms。
 `core-sync` 客户端**无真实对端**，其验证级别只能记为集成(mock)。
 
@@ -59,7 +60,7 @@ Cloudflare
 | 平台 | Android 优先 | 捕捉入口的价值高于桌面端能力 |
 | 找回 | **全文检索优先于分类** | 分类只解决「按维度找」，检索才解决「按内容找」 |
 | 视觉 | 固定色板 + 自建组件（D35） | 动态取色与玻璃材质原理互斥：界面被染成壁纸色后，玻璃背后没有可折射的内容 |
-| 导航 | 四格底栏 + 中央捕获键 | 按用户意图分区，不按数据形态分区（**第三格仍待定案**） |
+| 导航 | 四格底栏 + 中央捕获键 | 按用户意图分区，不按数据形态分区（D38 定案：第三格 = 全部） |
 | 验证 | 先做 2 周原型，再写同步内核 | 架构严谨 ≠ 会被使用；先证伪再投入 |
 
 ---
@@ -67,8 +68,9 @@ Cloudflare
 ## 当前边界（不要误读）
 
 - **同步不可用**：`relay/` 只有更新分发，DO + oplog + 仲裁 = 0 行。任何「同步已就绪」的表述都是错的。
-- **导航已定案（D38）**：今日 / 待整理 / 全部 / 我的 + 中央记录。规格已写入 `SPEC-screens` v1.3，**代码尚未按新结构改造**（S29 待建）。
-- **16 屏未实现**：canvas / capture / attachment / types 编辑 / settings 群 / onboarding / transfer / history / storage 等。
+- **导航已定案并已改造（D38）**：今日 / 待整理 / 全部 / 我的 + 中央记录，**已在真机渲染确认**（S29 待整理已建）。
+  ⚠️ **返回栈三项待真机复验**（返回键矩阵 / 根界面二次退出 / 返回栈不被清空）—— 见 `docs/HANDOFF.md` §3 的验证清单；删除与回收站已于 2026-11-15 验过。
+- **未落地的屏**：规格 27 屏 / 已落地 13 条路由，**逐屏对照见 `docs/SPEC-screens.md` §3.1.2**（canvas / 附件 / 类型编辑 / 属性编辑 / 唤醒 / 外观 / 隐私 / 存储 / 同步 / 换机 / 冲突旧值 / 首次设置 等）。
 - **未加密**：SQLCipher 与本地 oplog 在阶段 C/D，当前数据库明文。
 
 ---
@@ -84,8 +86,8 @@ core-cli/        命令行验证器（双设备）
 core-bridge/     UniFFI 绑定层（Rust → JNI）
 relay/           Cloudflare Worker（当前仅更新分发）
 docs/            规格体系（见下）
-prototype/       当前导航基线：architecture.html · nav-dock.html
-prototype/legacy/ 已被取代的原型（26 屏旧体系）
+prototype/       当前导航基线：architecture.html · legacy/index.html
+prototype/legacy/ 可交互原型（26 屏）—— UI 形态的唯一权威源（D61）
 archive/         归档：design-2026-11（D35 定案前的 17 个方向稿）
 tools/           构建 · 真机验证 · 更新分发脚本
 ```
@@ -98,16 +100,17 @@ tools/           构建 · 真机验证 · 更新分发脚本
 |---|---|
 | [`CLAUDE.md`](CLAUDE.md) | 项目级规范与硬性约束（AI 接手必读，自动加载） |
 | [`docs/PRODUCT-plan.md`](docs/PRODUCT-plan.md) | 产品层规划：定位 / 原则 / 成功标准 / MVP / 路线图 |
-| [`docs/DESIGN-decisions.md`](docs/DESIGN-decisions.md) | 决策史与理由（D1–D37） |
+| [`docs/DESIGN-decisions.md`](docs/DESIGN-decisions.md) | 决策史与理由（D1–D63） |
 | [`docs/DESIGN-ui.md`](docs/DESIGN-ui.md) | 设计系统（D35：固定色板 / 自建组件 / 字阶 / 玻璃） |
-| [`docs/SPEC-screens.md`](docs/SPEC-screens.md) | 屏幕清单与导航拓扑（26 屏） |
+| [`docs/SPEC-screens.md`](docs/SPEC-screens.md) | 屏幕清单与导航拓扑（27 屏）—— **屏幕清单与路由表的唯一权威源**（D61） |
+| [`prototype/legacy/index.html`](prototype/legacy/index.html) | 可交互原型 —— **UI 形态的唯一权威源**（D61）：屏内容 / 交互 / 组件形态 / 视觉 |
 | [`docs/SPEC-ui.md`](docs/SPEC-ui.md) | 布局骨架 / 转场 / 动效 token |
 | [`docs/SPEC-editor.md`](docs/SPEC-editor.md) | 属性行渲染与七种输入器 |
 | [`docs/SPEC-core-model.md`](docs/SPEC-core-model.md) | core-model 权威规格 |
 | [`docs/SPEC-core-crypto.md`](docs/SPEC-core-crypto.md) | core-crypto 权威规格 |
 | [`docs/SPEC-core-sync.md`](docs/SPEC-core-sync.md) | 同步与传输层规格 |
 | [`docs/SPEC-update.md`](docs/SPEC-update.md) | 更新链路规格 |
-| [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | 版本更新记录（V1.0–V2.28） |
+| [`docs/CHANGELOG.md`](docs/CHANGELOG.md) | 版本更新记录（V1.0 起）—— **版本与测试数快照的唯一落点** |
 | [`docs/HANDOFF.md`](docs/HANDOFF.md) | 交接说明 + 真机实测证据链 |
 | [`docs/design-tokens.json`](docs/design-tokens.json) | 跨端 token 唯一数据源 |
 

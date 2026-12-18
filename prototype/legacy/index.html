@@ -15,7 +15,7 @@
 /* ---------- 1. M3 基线色板（Material 3 baseline） ---------- */
 /* @generated:legacy-tokens */
 /* ---- M3 语义变量 → Z-Note 品牌 token（保留 M3 命名）----
-   主操作色单独用 --zn-action（琥珀）；--primary 作高亮色（青）。 */
+   D60：主操作与高亮统一用 --primary（青）；--zn-action（琥珀）是 token 别名，当前零引用。 */
 :root{
   --primary:#0E6B7EFF;
   --on-primary:#FFFFFFFF;
@@ -130,7 +130,7 @@
   --zn-dock-fab-lift:26px;
   --zn-dock-fab-icon-size:26px;
   --zn-dock-pill-radius:24px;
-  --zn-dock-notch-half-width:42px;
+  --zn-dock-notch-half-width:32px;
   --zn-dock-notch-depth:32px;
   --zn-dock-tab-icon-stroke:1.7;
   --zn-dock-tab-icon-stroke-active:2.2;
@@ -425,6 +425,10 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
   color:var(--on-surface);margin-top:6px;letter-spacing:-.2px;
 }
 .mast .s{font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:5px}
+/* 刊头计数里的**可点入口**（D59 补齐 · SPEC S01 规则②）——
+ * 虚线下划线表示「可点」，但颜色继承正文，避免把刊头副行染成高亮色。 */
+.mast .s a{color:inherit;text-decoration:none;cursor:pointer;border-bottom:1px dashed var(--outline)}
+.mast .s a:hover{color:var(--primary);border-bottom-color:var(--primary)}
 .mast .bell{
   width:34px;height:34px;border-radius:var(--shape-full);
   display:flex;align-items:center;justify-content:center;
@@ -441,29 +445,10 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
    玻璃面走 --zn-glass* token（深浅两档自动成立），深浅档的填充差异
    由 token 自己解决（深色档 .04/.05 淡，靠顶缘高光 + 边框表达玻璃片）。 */
 .idcard{
-  /* 上距 = 刊头自身 padding-bottom(8) + 本卡 margin-top(8) = 16px
-     → 与下方 .sectionlabel 的 --space-xl(24) 阶梯不冲突：
-     身份卡紧跟刊头（它是「我的」的第一句话），段标才拉开一档。 */
-  margin:var(--space-sm) var(--space-lg) var(--space-sm);
-  padding:var(--space-md) var(--space-lg);
-  border-radius:var(--shape-md);
-  /* D46：与 `.listrow` **同一族**材质（同一套玻璃面配方 + 同族亮边）——
-     身份卡只是「略大一档」（白玻璃层更厚一点 → 更亮），不是另一个体系。
-     ⚠️ D45 之前这里是「纯白半透明（奶白）」→ 与列表行的青灰不在一个光学体系。 */
-  background:
-    /* ⓪ 顶缘亮边 + 底沿冷暗边（D49：用渐变而非 inset 阴影 —— inset 不跟随 border-radius → 四角方尖）*/
-    linear-gradient(180deg, rgba(255,255,255,.98) 0 3px, rgba(255,255,255,0) 3px),
-    linear-gradient(0deg, var(--zn-edge-cool) 0 2px, transparent 2px),
-    /* 上层：白玻璃（比列表行略厚一档 → 主角感）*/
-    linear-gradient(168deg, rgba(255,255,255,.32) 0%, rgba(255,255,255,.22) 100%),
-    /* 下层：象牙白（与 .listrow 同色相基底）*/
-    linear-gradient(168deg,
-      color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 0%,
-      color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 100%);
-  border:1px solid var(--zn-glass-line);
-  box-shadow:
-    0 1px 2px rgba(38,34,28,.05),
-    0 8px 22px rgba(70,84,110,.12);
+  /* D50：玻璃面 / 内边距 / 圆角由「单一玻璃面」块统一（玻璃档）；
+     这里只留裸档（非玻璃）的实色底，与 .card 基础档一致。 */
+  margin:var(--space-sm) var(--space-lg);
+  background:var(--sc-low);border:1px solid var(--outline-variant);
 }
 .idcard__l1{
   font-size:calc(15px * var(--zn-fs-scale));color:var(--on-surface);line-height:1.5;
@@ -505,14 +490,21 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
  *   底栏高 + 离底边距 + **中央键上探量** + 一档呼吸
  *
  * ⚠️ **D49：还漏了「底栏渐隐幕」的高度**
- *   `.zndock__fade` 的高 = `dock-height + fab-lift + 96`（190px），
+ *   `.zndock__fade` 的高 = `dock-height + fab-lift + EXT`，
  *   而它的**不透明段从 56% 处开始**（106px 处就基本压满）→
  *   内容滚到底时仍会被渐隐幕**压住**（实测最后一行「关于与更新」
  *   底 673 vs 渐隐幕顶 627 → **被压 46px**，看着像「卡片被底栏吞掉」）。
  *   修法：留白改为 **覆盖整个渐隐幕** —— 用渐隐幕的同源公式
- *   （`dock-height + fab-lift + 96`）+ 离底 + 一档呼吸。
+ *   （`dock-height + fab-lift + EXT`）+ 离底 + 一档呼吸。
+ *
+ * ⚠️ **D54：EXT 96px → 40px**（用户：「模糊范围太大了」）
+ *   EXT 是渐隐幕**在 FAB 顶点之上额外多出的高度**。96px 意味着药丸上方
+ *   还有 88px 满强度模糊区（190px 总高、74% 满强度 = 140px），
+ *   底栏上方近 3 屏行的内容都被糊掉 → 观感是「底部一大片糊」。
+ *   现在 EXT=40px（总高 134px），满强度区刚好盖住到 FAB 顶点上方 10px。
+ *   ⚠️ 本行的 EXT 与 `.zndock__fade` 的 height 必须同步改（同源公式）。
  */
-.screen:has(> .zndock) .body{padding-bottom:calc(var(--zn-dock-height) + var(--zn-dock-fab-lift) + 96px + var(--zn-dock-bottom-margin) + var(--zn-s-xl))}
+.screen:has(> .zndock) .body{padding-bottom:calc(var(--zn-dock-height) + var(--zn-dock-fab-lift) + 40px + var(--zn-dock-bottom-margin) + var(--zn-s-xl))}
 /* ⚠️ **通栏底栏的留白算法不同**（方案 B · `?v=tabbar`）
  *   悬浮药丸版：内容要让出「底栏高 + 离底 + **FAB 上探量**」
  *   通栏版：中央键**不再上探**（在底栏内），但底栏**更高**（含安全区）
@@ -783,9 +775,11 @@ html[data-sheet] .sheet .primary{
  * ⚠️ **不透明度提到 .92**（vision：「底部中央有灰色透影，像渲染残影」）
  *   → 底层中央键不该透过来。玻璃感靠「模糊 + 顶缘高光」表达，不靠透出杂物。 */
 html[data-sheet][data-glass] .sheet{
-  background:rgba(252,251,248,.92)!important;
-  -webkit-backdrop-filter:blur(22px) saturate(1.6)!important;
-  backdrop-filter:blur(22px) saturate(1.6)!important;
+  /* D56：整体统一 —— 原来是 rgba(252,251,248,.92) 的**暖白**，
+     与卡片的冷白玻璃（白 .55/.62 族）不是同一色相。
+     D58：去掉 backdrop-filter（用户「不要模糊效果了」）后，背后内容会**清晰地**透上来 →
+          不透明度从 .92 提到 .97，保持「面板压住内容」的关系。 */
+  background:rgba(255,255,255,.97)!important;
   border-top:1px solid rgba(255,255,255,.92)!important;
 }
 
@@ -806,6 +800,177 @@ html[data-sheet][data-glass] .sheet{
    · 底栏 = 玻璃药丸
    · 半屏 sheet = 玻璃 + 顶缘亮边
    ============================================================ */
+
+/* ============================================================
+   单一玻璃面（Single Source of Truth）—— D50
+   ============================================================
+   问题（用户实测标注 + computed style 实测）：
+   `.card` / `.listrow` / `.tidystrip` / `.idcard` **各自写了一份玻璃配方**
+   → 四套参数漂移，同一台设备上像「两种材质」：
+
+     | 项        | .card            | .listrow             | .tidystrip |
+     |-----------|------------------|----------------------|------------|
+     | 顶缘亮边  | 1.5px α.92       | 3px α.98（白横带）   | 3px α.98   |
+     | 底缘暗边  | 1.5px 白 .16     | 2px 冷蓝 .24         | 2px 冷蓝 .24 |
+     | 主面      | 白 .55/.27/.62   | 白 .26/.18 + 象牙14% | 白 .24/.16 + 象牙13% |
+     | 卡间距    | 4px              | 8px                  | 8px        |
+     | 内边距    | 12/16            | 14/16                | 12/14      |
+     | 圆角      | 16px             | 16px                 | 12px       |
+
+   修法：**面 / 影 / 几何 只在这里定义一次**，
+   卡片类一律 `background:var(--zn-face)` / `margin:var(--zn-card-margin)`…
+   → 以后改一处，四类同步；新增卡片类只要加进下面的选择器组。
+   ============================================================ */
+html[data-glass]{
+  /* 几何：卡片外距 / 内距 / 圆角（走 Space 阶梯与 shape-md，不写裸 px） */
+  --zn-card-margin:0 var(--space-lg) var(--space-sm);
+  --zn-card-pad:var(--space-md) var(--space-lg);
+  --zn-card-radius:var(--shape-md);
+
+  /* 面：层序 = 第一层在最上。**取「第一个背景」= 原 `.card` 的冷白玻璃**（D55）
+     ① 顶缘受光 1.5px（**必须是 background 层**：inset 阴影不跟随圆角 → 四角方尖）
+     ② 左侧受光 1.5px（玻璃受光边只在上/左，不是整圈描边）
+     ③ 底缘折射冷暗边 1.5px
+     ④ 角部受光（左上局部，满强度 --zn-glass）
+     ⑤ 主面：白 .55 → .275 → 白 .62（中段最透、越往下越亮 = 玻璃厚度感）
+
+     ⚠️ 全程走 token（--zn-glass / --zn-glass-2 / --zn-glass-top），深浅两档自动成立；
+        不要写 rgba 字面量（D44 踩过：深色下 .55 白 = 一块惨白卡）。
+     ⚠️ D50 曾把四类卡片统一为「白 47/33 + 象牙 14/13」—— 那是原 `.listrow` 的暖象牙族；
+        用户指出「统一成的是第二个」，**D55 改回「第一个」= 原 `.card` 的冷白玻璃**。
+        两个配方的差别：象牙族更暖更实（纸张感），冷白族更亮更透（玻璃感）。 */
+  --zn-face:
+    linear-gradient(180deg, var(--zn-glass-top) 0 1.5px, transparent 1.5px),
+    linear-gradient(90deg, color-mix(in srgb, var(--zn-glass-top) 62%, transparent) 0 1.5px, transparent 1.5px),
+    linear-gradient(0deg, color-mix(in srgb, var(--zn-glass) 30%, transparent) 0 1.5px, transparent 1.5px),
+    /* D57 · 表面反光：**左上一道光**，沿水平方向推进。
+       ⚠️ 角度必须接近水平（100deg）—— 卡片只有 80~96px 高，
+          112deg 那类斜角在矮元素上 17% 就走完了，肉眼看不见（实测 vision：「没有清晰的斜向亮光带」）。
+       ⚠️ 必须是**静态渐变**（不引入 backdrop-filter / 动画）——
+          门禁 `legacy_玻璃_列表卡片不得用backdrop_filter` 禁止列表类 blur，
+          滚动帧率也是靠「零 GPU 成本」保住的。 */
+    linear-gradient(100deg, rgba(255,255,255,.28) 0%, rgba(255,255,255,.10) 24%, rgba(255,255,255,.02) 42%, transparent 56%),
+    /* D57 · 顶部柔光：光从上方来，上缘一段渐隐提亮（比 1.5px 硬边更像玻璃厚度） */
+    linear-gradient(180deg, rgba(255,255,255,.16) 0%, transparent 36%),
+    /* D57 · 右下角冷色折射：玻璃厚度处的偏色（与 --zn-edge-cool 同族，不引入新色相） */
+    radial-gradient(80% 62% at 104% 112%, rgba(86,132,190,.16) 0%, transparent 64%),
+    radial-gradient(120% 90% at 4% -14%, var(--zn-glass) 0%, transparent 56%),
+    linear-gradient(160deg,
+      var(--zn-glass) 0%,
+      color-mix(in srgb, var(--zn-glass) 50%, transparent) 46%,
+      var(--zn-glass-2) 100%);
+
+  /* 按下态：同结构、整体压暗一档（不是换材质） */
+  --zn-face-press:
+    linear-gradient(180deg, var(--zn-glass-top) 0 1.5px, transparent 1.5px),
+    linear-gradient(90deg, color-mix(in srgb, var(--zn-glass-top) 55%, transparent) 0 1.5px, transparent 1.5px),
+    linear-gradient(0deg, color-mix(in srgb, var(--zn-glass) 26%, transparent) 0 1.5px, transparent 1.5px),
+    linear-gradient(112deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.03) 17%, transparent 33%),
+    radial-gradient(72% 56% at 102% 110%, rgba(86,132,190,.10) 0%, transparent 66%),
+    linear-gradient(160deg,
+      color-mix(in srgb, var(--zn-glass) 85%, transparent) 0%,
+      color-mix(in srgb, var(--zn-glass) 42%, transparent) 46%,
+      color-mix(in srgb, var(--zn-glass-2) 85%, transparent) 100%);
+
+  /* 外投影：近距贴合 + 远距偏冷（外投影不受圆角影响，可安全使用） */
+  --zn-face-shadow:0 1px 2px rgba(38,34,28,.05), 0 6px 14px rgba(70,84,110,.13);
+
+  /* ---- 控件面（第二档：小面积玻璃，凸起）----
+     适用：芯片 / 分段控件 / 铃铛钮 / 分段选中块。
+     与卡片面同一「白玻璃 + 受光边」结构，只是不带象牙底色（小面积不需要色相）。 */
+  --zn-ctl-face:linear-gradient(160deg, var(--zn-glass-2) 0%, color-mix(in srgb, var(--zn-glass) 72%, transparent) 100%);
+  --zn-ctl-face-on:var(--zn-glass-2);
+  --zn-ctl-shadow:inset 0 1px 0 var(--zn-glass-top), 0 2px 8px rgba(38,34,28,.08);
+
+  /* ---- 内凹面（第三档：输入框 / 文本域 / 码块）----
+     凸起面是「受光」，内凹面是「进光」—— 必须同一套参数，否则三种输入控件三种深度。 */
+  --zn-inset-face:color-mix(in srgb, var(--zn-glass) 60%, transparent);
+  --zn-inset-shadow:inset 0 1px 3px rgba(38,34,28,.05);
+}
+/* ---- 背景对比档（`?face=ivory|white`，D55/D56）----
+   默认（不带参数 / `face=cold`）= 上面那套冷白玻璃。
+   ⚠️ **对比的是「整体」，不是只有列表卡片**（用户：「是整体统一，不是只有列表」）：
+      所以两档都覆盖**基础玻璃 token**（--zn-glass / -2 / -top / edge-cool），
+      卡片之外，底栏药丸、半屏 sheet、控件面、内凹输入框、appbar / bottombar / tag
+      全部一起跟随 —— 只改卡片的对比是假的。
+   只动颜色，几何 / 边框 / 投影一律不动。
+   ⚠️ 必须放在 `html[data-glass]` **块外**（块内插入会截断后续变量声明）。
+   ⚠️ `:not([data-theme="dark"])`：深色档永远走自己的冷瓷面，不被对比档污染。
+
+   ① ivory = D50 的暖象牙（原 `.listrow` 族：白 .26/.18 + 象牙 14%）
+      基础 token 换成同 alpha 的暖白 → 全界面偏暖，卡片面再用 listrow 结构。 */
+html[data-glass]:not([data-theme="dark"])[data-face="ivory"]{
+  --zn-glass:#FFF7EC8C;
+  --zn-glass-2:#FFF7EC9E;
+  --zn-glass-top:#FFF7ECEB;
+  --zn-edge-cool:#C9A87A3D;
+  --zn-face:
+    linear-gradient(180deg, rgba(255,255,255,.98) 0 3px, transparent 3px),
+    linear-gradient(0deg, var(--zn-edge-cool) 0 2px, transparent 2px),
+    linear-gradient(168deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.18) 100%),
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 0%,
+      color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 100%);
+  --zn-face-press:
+    linear-gradient(180deg, rgba(255,255,255,.98) 0 3px, transparent 3px),
+    linear-gradient(0deg, var(--zn-edge-cool) 0 2px, transparent 2px),
+    linear-gradient(168deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.14) 100%),
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--zn-amber-fill-top) 12%, transparent) 0%,
+      color-mix(in srgb, var(--zn-amber-fill-top) 12%, transparent) 100%);
+}
+/* ② white = 纯白实心（无受光边 / 无透光）—— 对照用：看玻璃体系到底贡献了什么
+   基础 token 全部改成**不透明**纯白 → 底栏 / 面板 / 输入框一起变成平涂白。 */
+html[data-glass]:not([data-theme="dark"])[data-face="white"]{
+  --zn-glass:#FFFFFF;
+  --zn-glass-2:#FFFFFF;
+  --zn-glass-top:#FFFFFF;
+  --zn-edge-cool:#DAD6CE;
+  --zn-face:linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 100%);
+  --zn-face-press:linear-gradient(180deg, #F4F2EF 0%, #F4F2EF 100%);
+  --zn-face-shadow:0 1px 2px rgba(38,34,28,.04), 0 6px 14px rgba(70,84,110,.10);
+  --zn-ctl-face:linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 100%);
+  --zn-ctl-face-on:#FFFFFF;
+  --zn-inset-face:#F4F2EE;
+}
+/* 深色档：同结构，色相相反（白高光 + 冷瓷暗面）—— 一处定义，全部卡片自动跟随 */
+html[data-theme="dark"][data-glass]{
+  --zn-face:
+    linear-gradient(180deg, var(--zn-glass-top) 0 1px, transparent 1px),
+    linear-gradient(0deg, color-mix(in srgb, var(--zn-edge-cool) 70%, transparent) 0 2px, transparent 2px),
+    linear-gradient(168deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.05) 100%),
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--zn-edge-cool) 26%, #1A1F28) 0%,
+      color-mix(in srgb, var(--zn-edge-cool) 18%, #1A1F28) 100%);
+  --zn-face-press:
+    linear-gradient(168deg, rgba(255,255,255,.07) 0%, rgba(255,255,255,.04) 100%),
+    linear-gradient(168deg,
+      color-mix(in srgb, var(--zn-edge-cool) 24%, #1A1F28) 0%,
+      color-mix(in srgb, var(--zn-edge-cool) 16%, #1A1F28) 100%);
+  --zn-face-shadow:0 1px 2px rgba(0,0,0,.30), 0 8px 20px rgba(0,0,0,.34);
+}
+/* 所有「卡片」= 同一材质 + 同一几何。新增卡片类只需加进这一组。 */
+html[data-glass] .card,
+html[data-glass] .listrow,
+html[data-glass] .tidystrip,
+html[data-glass] .idcard{
+  background:var(--zn-face)!important;
+  border:1px solid var(--zn-glass-line)!important;
+  border-radius:var(--zn-card-radius)!important;
+  padding:var(--zn-card-pad)!important;
+  box-shadow:var(--zn-face-shadow)!important;
+}
+html[data-glass] .card,
+html[data-glass] .listrow,
+html[data-glass] .tidystrip{
+  margin:var(--zn-card-margin)!important;
+}
+/* 身份卡保留「刊头下 16px 呼吸」，其余与卡片一致 */
+html[data-glass] .idcard{
+  margin:var(--space-sm) var(--space-lg)!important;
+}
+html[data-glass] .card:active,
+html[data-glass] .listrow:active{background:var(--zn-face-press)!important}
 /* ⚠️ **2026-11-19 D47 · 玻璃舞台的承载层从 `.screen` 上移到 `.device`**
  *
  * 根因（用户截图标注 + 我实测）：**状态条那条窄带是死灰的实色**，
@@ -957,25 +1122,9 @@ html[data-glass] .card{
    *    观感变化（**有意**）：浅色档填充 .58→.55、.26→.275（color-mix 50%）、
    *    .42→.62（--zn-glass-2 顶亮）—— 整体略提亮，顶缘更亮，是玻璃该有的方向。
    */
-  background:
-    /* ⓪ **受光边改为 background 渐变（D49）**
-     *   ⚠️⚠️ **inset box-shadow 不跟随 border-radius** —— 它在元素内画**矩形**，
-     *   受光边在四角处会**顶出圆角** → 形成方尖。
-     *   实测（D49 前）：`.listrow` 左上角 7×7 区内 33 个纯白像素（圆角外）。
-     *   修法：把「顶缘亮 + 左侧亮 + 底缘暗」三条 inset 阴影
-     *   改成 **background 渐变层**（渐变天然被 border-radius 裁切）。
-     *   ⚠️ 层序：这几条必须在**第一位 = 最上层**。 */
-    linear-gradient(180deg, var(--zn-glass-top) 0 1.5px, transparent 1.5px),
-    linear-gradient(90deg, color-mix(in srgb, var(--zn-glass-top) 62%, transparent) 0 1.5px, transparent 1.5px),
-    linear-gradient(0deg, color-mix(in srgb, var(--zn-glass) 30%, transparent) 0 1.5px, transparent 1.5px),
-    radial-gradient(120% 90% at 4% -14%, var(--zn-glass) 0%, transparent 56%),
-    linear-gradient(160deg, var(--zn-glass) 0%, color-mix(in srgb, var(--zn-glass) 50%, transparent) 46%, var(--zn-glass-2) 100%)!important;
-  border:1px solid var(--zn-glass-line)!important;
-  box-shadow:
-    0 1px 2px rgba(38,34,28,.04),
-    0 10px 26px rgba(70,84,110,.10)!important;
+  /* D50：面 / 几何由「单一玻璃面」块统一（见本段开头）——
+     顶缘 1.5px、底缘 2px 冷暗边、主面「白玻璃 + 象牙白」只在那里定义一次。 */
 }
-html[data-glass] .card:active{background:var(--zn-glass-2)!important}
 html[data-glass] .mast h1{
   font-family:Georgia,"Noto Serif CJK","Songti SC",serif!important;
   /* ⚠️ 字号必须走 `--zn-fs-scale`（系统字体放大时不跟 → 层级塌）
@@ -992,37 +1141,35 @@ html[data-glass] .mast .k b{color:#0E6B7E!important}
 html[data-glass] .mast .bell{
   width:38px!important;height:38px!important;border-radius:19px!important;
   /* D44：玻璃面改走 token（深色档自动成立）——
-   * 浅色档观感不变（--zn-glass 白 .55 ≈ 原 rgba(255,255,255,.55)）。 */
-  background:var(--zn-glass)!important;border:1px solid var(--zn-glass-line)!important;
-  -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
-  box-shadow:inset 0 1px 0 var(--zn-glass-top), 0 3px 10px rgba(38,34,28,.10)!important;
+   * 浅色档观感不变（--zn-glass 白 .55 ≈ 原 rgba(255,255,255,.55)）。
+   * D58：去掉 backdrop-filter（用户「不要模糊效果了」）—— 小面积背后是平滑光斑，无损失。 */
+  background:var(--zn-ctl-face)!important;border:1px solid var(--zn-glass-line)!important;
+  box-shadow:var(--zn-ctl-shadow)!important;
   color:var(--on-surface-variant)!important;
 }
 html[data-glass] .seg{
-  background:color-mix(in srgb, var(--zn-glass) 76%, transparent)!important;
+  /* D50：控件面走统一变量（原为 glass 76% 手写 alpha → 与芯片/铃铛不同档）
+     D58：去掉 blur（原来 10px）—— 背后是渐变光斑，模糊前后肉眼无差。 */
+  background:var(--zn-ctl-face)!important;
   border:1px solid var(--zn-glass-line)!important;
-  /* 小面积 + 静态（不随列表滚动）→ 保留 blur，但半径从 16 降到 10
-   *    （成本与半径线性相关 → 直接减 37%） */
-  -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
 }
 html[data-glass] .seg span.on{
-  background:var(--zn-glass-2)!important;
-  -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
-  box-shadow:inset 0 1px 0 var(--zn-glass-top), 0 2px 8px rgba(38,34,28,.13)!important;
+  background:var(--zn-ctl-face-on)!important;
+  box-shadow:var(--zn-ctl-shadow)!important;
   color:var(--primary)!important;
 }
 html[data-glass] .searchfield{
-  background:color-mix(in srgb, var(--zn-glass) 87%, transparent)!important;
+  /* D50：内凹面走统一变量（原 87% alpha，比文本域 55% / 码块 58% 深一档）
+     D58：去掉 blur */
+  background:var(--zn-inset-face)!important;
   border:1px solid var(--zn-glass-line)!important;
-  -webkit-backdrop-filter:blur(10px)!important;backdrop-filter:blur(10px)!important;
-  box-shadow:inset 0 1px 2px rgba(38,34,28,.05)!important;
+  box-shadow:var(--zn-inset-shadow)!important;
 }
 html[data-glass] .chip{
-  /* 同 .card —— 背后是纯渐变，blur 无视觉收益、有滚动成本；
-     用零成本的「微渐变 + 顶缘高光」表达玻璃感 */
-  background:linear-gradient(160deg, var(--zn-glass-2) 0%, color-mix(in srgb, var(--zn-glass) 72%, transparent) 100%)!important;
+  /* D50：控件面走统一变量（原与 .seg 各自手写一层渐变 → 同屏两种小面） */
+  background:var(--zn-ctl-face)!important;
   border:1px solid var(--zn-glass-line)!important;
-  box-shadow:inset 0 1px 0 var(--zn-glass-top), 0 2px 6px rgba(38,34,28,.07)!important;
+  box-shadow:var(--zn-ctl-shadow)!important;
   color:var(--on-surface-variant)!important;
 }
 html[data-glass] .chip.on{
@@ -1030,50 +1177,85 @@ html[data-glass] .chip.on{
   border-color:color-mix(in srgb, var(--primary) 36%, transparent)!important;
   color:var(--primary)!important;
 }
+/* D50：待整理的筛选芯片原先**没有玻璃面**（只有描边）→ 与其它屏的 .chip
+   同屏并排时像两个体系。这里补上统一的控件面；选中态仍走语义色。 */
+html[data-glass] .tidyfilters span{
+  background:var(--zn-ctl-face)!important;
+  border-color:var(--zn-glass-line)!important;
+  box-shadow:var(--zn-ctl-shadow)!important;
+}
+html[data-glass] .tidyfilters span.on{
+  background:var(--secondary-container)!important;
+  border-color:color-mix(in srgb, var(--primary) 36%, transparent)!important;
+  color:var(--primary)!important;
+  box-shadow:none!important;
+}
 html[data-glass] .sheet{
-  background:rgba(252,251,248,.82)!important;
-  /* 背后是整屏内容 → blur **有真实视觉收益**（内容被柔化，层次立刻出来）
-   * · 半径 26 → 18（成本线性 → 减 31%）
-   * · 半屏是**静态叠层**（不随列表滚动重算），成本可接受 */
-  -webkit-backdrop-filter:blur(18px) saturate(1.6)!important;
-  backdrop-filter:blur(18px) saturate(1.6)!important;
+  /* D50：与 `html[data-sheet][data-glass] .sheet` 统一到同一不透明度
+     （原来 82% / 92% 两档：带 ?v=sheet 时更实，默认档更透 → 同一元素两种面）
+     D56：颜色同步到冷白族 —— 原来 rgba(252,251,248,.92) 是暖白，
+         与卡片冷白玻璃不同色相 → 改走纯白。
+     D58：去掉 blur → 不透明度 .92 → .97（否则背后内容清晰透上来）。 */
+  background:rgba(255,255,255,.97)!important;
   border-top:1px solid rgba(255,255,255,.85)!important;
   box-shadow:0 -18px 50px rgba(38,34,28,.16)!important;
 }
+/* ⚠️ **D51：半屏 sheet 也是写死浅色**（rgba(252,251,248,.92)）——
+ * 深色档下会弹出一整块白面板。深色改为冷瓷暗面 + 弱白顶边。 */
+html[data-theme="dark"][data-glass] .sheet{
+  background:rgba(20,22,29,.94)!important;
+  border-top-color:rgba(255,255,255,.10)!important;
+  box-shadow:0 -18px 50px rgba(0,0,0,.50)!important;
+}
 html[data-glass] .zndock{
-  /* 底栏背后是**滚动中的列表** → blur 有真实视觉收益（列表内容从底栏下方透出）
+  /* ⚠️ **D50：容器层不再铺半透明白面** ——
    *
-   * ⚠️ **这是唯一「滚动时每帧都要重算」的 blur** —— 因为它盖在列表上方。
-   * 优化：
-   * ① 半径 24 → 16（成本线性 → 减 33%）
-   * ② `will-change: backdrop-filter` 提示浏览器**单独提升该层**，
-   *    避免每帧把它和整个列表重新合成
-   * ③ `transform: translateZ(0)` 强制独立层 → 列表滚动时底栏的 blur
-   *    只需重算自身，不必重新合成整屏
-   * ④ **不要纯白**（vision：「过于纯白 → 与玻璃体系不一致，形成很重的白色区域」）
-   *    → 降不透明度，让背景层次连续起来
+   * 根因（用户截图标注的三处白色尖角）：`.zndock` 是**矩形**容器，
+   * 而药丸是「圆角 + 中央缺口」的 SVG 形状。
+   * 容器铺一层 rgba(250,248,243,.62) 后，**药丸圆角之外**（四角）就露出
+   * 一块矩形白底 —— 圆角与白底交界处正是那两个「白色尖角」。
+   * 叠加 `.zndock__fade` 的外扩（左右 -16px / 下 -8px）后，白块从角部
+   * 延伸到屏幕边缘，成了一条白色竖带。
+   *
+   * 修法：容器的背景与 backdrop-filter 全部去掉 ——
+   * 底栏的可视面板**只有药丸**（`fill-opacity:.90` + 顶缘亮边 + 外投影）。
+   * 药丸内部的半透明由 SVG fill-opacity 表达；圆角之外不该有任何填充。
+   * 副作用（有意）：滚动时不再每帧重算一次全宽 blur —— 性能同时受益。
    */
-  -webkit-backdrop-filter:blur(16px) saturate(1.6)!important;
-  backdrop-filter:blur(16px) saturate(1.6)!important;
-  will-change:backdrop-filter;
-  transform:translateZ(0);
-  background:rgba(250,248,243,.62)!important;
-  box-shadow:0 8px 28px rgba(70,84,110,.15)!important;
+  background:transparent!important;
+  box-shadow:none!important;
 }
 /* ---- 底栏药丸（`.zndock__pill`）→ 与列表行**同一族**玻璃（D46）----
  * ⚠️ 药丸的 fill 走 SVG 属性 `fill:var(--zn-dock-fill)`（**不透明纯白** #FFFFFFFF）
  *    → 底栏是「一块亮白面板」，与列表的玻璃不在一个光学体系（vision 原话：
  *    「底部导航条又是较实的亮白面板，与列表的青灰毛玻璃不在同一个光学体系中」）。
  * ⚠️ **不能改 @generated 区块**（生成器会覆盖手改）→ 用 CSS 覆盖 SVG 的 fill。
- *    药丸是浮在内容上的**大面板**，比列表行略实一档，但仍走同一套「白玻璃 + 象牙白」配方。 */
+ *    药丸是浮在内容上的**大面板**，比列表行略实一档（D56 曾改纯白；2026-11-20 按用户要求回退象牙暖白）。 */
 html[data-glass] .zndock__pill path{
-  /* SVG fill 支持 CSS 颜色函数；用与列表行同族的象牙白 + 半透明 */
+  /* 2026-11-20 回退（用户指定「底栏回退到这个状态」）：
+     D56 曾把它改成 --zn-glass-top 纯白，用户对比后要的是**混 26% 琥珀的象牙暖白 + .90 半透明**
+     （能透出背景暖色，与壁纸同温）。深色档另有独立规则（下方 1248 行）。 */
   fill:color-mix(in srgb, var(--zn-amber-fill-top) 26%, #FFFFFF)!important;
   fill-opacity:.90!important;
 }
 html[data-glass] .zndock__pill{
   /* 给药丸补上与列表行同族的亮边（顶部受光）*/
   filter:drop-shadow(0 -1px 0 rgba(255,255,255,.92)) drop-shadow(0 10px 22px rgba(0,0,0,.30));
+}
+/* ⚠️ **D51：药丸必须分深浅两档** ——
+ * 上面那份 `color-mix(--zn-amber-fill-top 26%, #FFFFFF)` 是**写死的浅色**：
+ * `--zn-amber-fill-top` 在深色档变琥珀、但混 74% 纯白后仍是浅米白 →
+ * 深色模式下底栏成了整屏最亮的浅色块（用户截图：「咋还有浅色模式的组件」）。
+ * 深色档改为「冷瓷面」（与 `--zn-face` 深色档同族），亮度只比卡片高一档
+ * （药丸在遮罩层之上，是更靠近观察者的面板）。
+ */
+html[data-theme="dark"][data-glass] .zndock__pill path{
+  fill:color-mix(in srgb, var(--zn-edge-cool) 22%, #1E222C)!important;
+  fill-opacity:.94!important;
+}
+html[data-theme="dark"][data-glass] .zndock__pill{
+  /* 顶缘受光降到 α.16（浅色档 .92 在深底上会糊成一条白线） */
+  filter:drop-shadow(0 -1px 0 rgba(255,255,255,.16)) drop-shadow(0 10px 22px rgba(0,0,0,.45));
 }
 /* ============================================================
    D44 · 玻璃覆盖补全（**22 屏实色块的根因修法**）
@@ -1154,76 +1336,19 @@ html[data-glass] .appbar.sub{
    ⚠️ **绝不加 backdrop-filter** —— 列表滚动性能铁律（门禁 tokens.rs:2013）。
    ============================================================ */
 html[data-glass] .listrow{
-  /* ① 形态：独立玻璃卡（间隙来自 margin-bottom，不是 border）*/
-  margin:0 var(--space-lg) var(--space-sm)!important;
-  border-radius:var(--shape-md)!important;
-  border:1px solid var(--zn-glass-line)!important;
-  /* ② 玻璃面：**白玻璃在上（加光）+ 象牙白在下（给色相）**
-   * ⚠️ **D45 做成反了**：它用「品牌青 `--zn-accent` 34%」主导面 →
-   *    行面 rgb(184,206,207) sat=23 → 读作**低饱和青灰磨砂块**，
-   *    且比背后光斑**暗 31 级**（背光玻璃）。
-   * ⚠️ **层序很重要**：CSS 多层 background **第一层在最上**。
-   *    · 上层 = 半透明白玻璃 → 提亮（玻璃是受光体，必须比背板亮）
-   *    · 下层 = 象牙白（`--zn-amber-fill-top` 混白，明度接近白但带暖色相）
-   *      → 给**色相**（否则纯白 sat=0，透光判据不成立）
-   * ⚠️ **不要嵌套 color-mix 之外的用法**：`color-mix(color-mix(...), X)` 在
-   *    Chromium 里合法，但 **CSS 变量 + 嵌套会整条失效**（实测变体全部不生效）。
-   *    这里用「两层独立的 background 层」来实现，语义更清楚也更稳。 */
-  background:
-    /* ⓪ **顶缘亮边 + 底沿冷暗边（D49：都用 background 渐变，不用 inset 阴影）**
-     *   ⚠️⚠️ **inset box-shadow 不跟随 border-radius** —— 它在元素内画**矩形**，
-     *   3px 高的纯白亮带在四角处会**顶出圆角** → 形成**方尖白块**。
-     *   实测（D49 前）：卡片左上角 7×7 区内 **33 个纯白像素**、
-     *   右上角 5 个 → 圆角外有本不该有的纯白。
-     *   底沿的 `inset 0 -2px 0` 同理会顶出**冷色方尖** → 一并改成渐变。
-     *   修法：都用 **background 的线性渐变层**（渐变天然被 border-radius 裁切）。
-     *   ⚠️ 层序：这两条必须在**第一位 = 最上层**，否则会被白玻璃层盖掉。 */
-    linear-gradient(180deg, rgba(255,255,255,.98) 0 3px, rgba(255,255,255,0) 3px),
-    linear-gradient(0deg, var(--zn-edge-cool) 0 2px, transparent 2px),
-    /* 上层：白玻璃（加光）*/
-    linear-gradient(168deg, rgba(255,255,255,.26) 0%, rgba(255,255,255,.18) 100%),
-    /* 下层：象牙白（给色相，位置自适应偏色的基底）*/
-    linear-gradient(168deg,
-      color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 0%,
-      color-mix(in srgb, var(--zn-amber-fill-top) 14%, transparent) 100%)!important;
-  /* ③ 投影（外投影不受圆角影响，可安全使用） */
-  box-shadow:
-    0 1px 2px rgba(38,34,28,.05),
-    0 6px 14px rgba(70,84,110,.13)!important;
+  /* D50：面 / 几何由「单一玻璃面」块统一。
+     行内边距 14→12（与 .card 同一档），圆角 / 间距 / 亮边 / 投影全部同源。 */
 }
-/* 选中态：略深的玻璃（不是变色）—— 保持「同材质」的观感 */
-html[data-glass] .listrow:active{
-  background:
-    linear-gradient(168deg, rgba(255,255,255,.22) 0%, rgba(255,255,255,.14) 100%),
-    linear-gradient(168deg,
-      color-mix(in srgb, var(--zn-amber-fill-top) 12%, transparent) 0%,
-      color-mix(in srgb, var(--zn-amber-fill-top) 12%, transparent) 100%)!important;
-}
+/* D50：按下态统一走 `--zn-face-press`（深浅两套已由变量给出）——
+   原来这里另写一份「白 .22 + 象牙 12%」，在深色档下按下去会**变亮**（发光感）。 */
 
 /* ---- ③ .tidystrip（待整理的每条待办）—— 与 .listrow **同一族**玻璃（D46）----
  * ⚠️ D45 只改了 .listrow，这里仍是「连片轻玻璃」→ 同屏观感落差。
  *    本轮按 .listrow 的同一族配方改（保留它自己的圆角/间距/多选态）。 */
 html[data-glass] .tidystrip{
-  /* ⚠️ **D48：补左右外边距** —— D46 给 `.tidystrip` 加了玻璃卡配方
-   *   （圆角 + 边框 + 亮边 + 投影），但**漏了左右 margin** →
-   *   卡片左右**完全贴屏幕边**（实测 leftGap=0 / rightGap=0），
-   *   而 `.card` 与 `.listrow` 都是 16px（`var(--space-lg)`）。
-   *   结果：圆角 + 边框悬在屏幕边缘 → 视觉上「被切掉一半」的挤迫感。
-   *   修法：与 `.listrow` 同构 —— `margin: 0 var(--space-lg) var(--space-sm)`。
-   */
-  margin:0 var(--space-lg) var(--space-sm)!important;
-  background:
-    /* ⓪ 顶缘亮边 + 底沿冷暗边（D49：渐变而非 inset 阴影 —— inset 不跟随 border-radius → 四角方尖）*/
-    linear-gradient(180deg, rgba(255,255,255,.98) 0 3px, rgba(255,255,255,0) 3px),
-    linear-gradient(0deg, var(--zn-edge-cool) 0 2px, transparent 2px),
-    linear-gradient(168deg, rgba(255,255,255,.24) 0%, rgba(255,255,255,.16) 100%),
-    linear-gradient(168deg,
-      color-mix(in srgb, var(--zn-amber-fill-top) 13%, transparent) 0%,
-      color-mix(in srgb, var(--zn-amber-fill-top) 13%, transparent) 100%)!important;
-  border:1px solid var(--zn-glass-line)!important;
-  box-shadow:
-    0 1px 2px rgba(38,34,28,.05),
-    0 6px 14px rgba(70,84,110,.12)!important;
+  /* D50：面 / 几何由「单一玻璃面」块统一（圆角 12→16、内边距 14→16 已对齐）。
+     ⚠️ 这里**不要再写 background** —— 写一份就会与 .card 漂移一份。 */
+  position:relative;
 }
 html[data-glass] .tidystrip.on{
   background:var(--secondary-container)!important;
@@ -1241,16 +1366,18 @@ html[data-glass] .bottombar{
 
 /* ---- ⑤ .textarea（文本域）—— 内凹玻璃 ---- */
 html[data-glass] .textarea{
-  background:color-mix(in srgb, var(--zn-glass) 55%, transparent)!important;
+  /* D50：内凹面走统一变量 */
+  background:var(--zn-inset-face)!important;
   border:1px solid var(--zn-glass-line)!important;
-  box-shadow:inset 0 1px 3px rgba(38,34,28,.05)!important;
+  box-shadow:var(--zn-inset-shadow)!important;
 }
 
 /* ---- ⑥ .recovery（恢复码网格）—— 等宽码块，玻璃面 + 内凹 ---- */
 html[data-glass] .recovery{
-  background:color-mix(in srgb, var(--zn-glass) 58%, transparent)!important;
+  /* D50：内凹面走统一变量 */
+  background:var(--zn-inset-face)!important;
   border:1px solid var(--zn-glass-line)!important;
-  box-shadow:inset 0 1px 2px rgba(38,34,28,.04)!important;
+  box-shadow:var(--zn-inset-shadow)!important;
 }
 
 /* ---- ⑦ .btn.tonal（次级按钮）—— 玻璃按钮，不是实色容器 ----
@@ -1266,11 +1393,19 @@ html[data-glass] .btn.tonal:disabled{
   background:color-mix(in srgb, var(--zn-glass) 40%, transparent)!important;
   color:var(--on-surface)!important;
 }
-/* 底栏渐隐幕：原为写死的浅色 rgba(250,248,243,...) → 玻璃档下深色会露出白纱 */
-html[data-glass] .zndock__fade{
-  background:linear-gradient(180deg,transparent 0%,transparent 30%,
-    color-mix(in srgb, var(--zn-glass) 72%, transparent) 44%,
-    color-mix(in srgb, var(--zn-glass-2) 88%, transparent) 56%)!important;
+/* ⚠️ **D52：玻璃档不再给渐隐幕铺颜色** ——
+ * 原来这里是 `color-mix(--zn-glass 72% / --zn-glass-2 88%)`：
+ * 浅色下 = 一块白幕（用户：「白色渐变当滑下来的效果太差了」），
+ * 深色下 = α.03 白（等于没有，内容硬切，用户：「深色模式咋没有这种效果」）。
+ * 现在渐隐由 `backdrop-filter + mask-image` 完成，**模糊不带颜色** →
+ * 深浅两档自动成立，这里只需把旧的白幕关掉。
+ */
+html[data-glass] .zndock__fade{background:none!important}
+/* 低配兜底（`?perf=low`）：关掉 blur，退回一层**极淡**渐变 —— 只求内容不硬切，
+   宁可弱，也不要回到「白纱」那种明显的填充。 */
+html[data-glass][data-perf="low"] .zndock__fade{
+  -webkit-backdrop-filter:none!important;backdrop-filter:none!important;
+  background:linear-gradient(180deg,transparent 0%,transparent 40%,color-mix(in srgb,var(--zn-glass) 40%,transparent) 70%)!important;
 }
 /* ============================================================
    D46 · 深色档的玻璃条（**同一族配方，色相相反**）
@@ -1285,25 +1420,9 @@ html[data-glass] .zndock__fade{
    ⚠️ `#1A1F28` 是手写值（不是 token）—— 它是**深色玻璃的基色**、不是品牌色；
    门禁禁止在生成区间外定义 `--zn-*`，而它不属于 design-tokens.json 的语义。
    ============================================================ */
-html[data-theme="dark"][data-glass] .listrow{
-  background:
-    /* 上层：白玻璃高光层（深色档的「受光面」是白，不是彩）*/
-    linear-gradient(168deg, rgba(255,255,255,.10) 0%, rgba(255,255,255,.05) 100%),
-    /* 下层：冷调暗面（深色档用**冷瓷**，与浅色档的象牙白同一族、色相相反）
-     * ⚠️ **color-mix 的百分比不能 > 100%** —— 写了 190% 会让**整条声明失效**
-     *    （实测 background 变成 none，整行玻璃消失）。这里用「反向配比」表达
-     *    「以暗面为主、掺一点冷色」：冷色 26% + 暗面 74%。 */
-    linear-gradient(168deg,
-      color-mix(in srgb, var(--zn-edge-cool) 26%, #1A1F28) 0%,
-      color-mix(in srgb, var(--zn-edge-cool) 18%, #1A1F28) 100%)!important;
-}
-html[data-theme="dark"][data-glass] .idcard{
-  background:
-    linear-gradient(168deg, rgba(255,255,255,.12) 0%, rgba(255,255,255,.06) 100%),
-    linear-gradient(168deg,
-      color-mix(in srgb, var(--zn-edge-cool) 22%, #1A1F28) 0%,
-      color-mix(in srgb, var(--zn-edge-cool) 14%, #1A1F28) 100%)!important;
-}
+/* 深色档 `.listrow` / `.tidystrip` / `.card` / `.idcard` 的玻璃面
+   已由「单一玻璃面」变量统一定义（见本段开头）—— 不再逐类写第二份配方。 */
+/* 深色档卡片面由「单一玻璃面」变量统一给出（见本段开头）。 */
 /* 元信息对比度（vision 反馈：次级文字偏淡、状态行信息拥挤）
  *
  * ⚠️ **只提一级，不整体加粗** —— 全部加粗会破坏轻盈感。
@@ -1403,7 +1522,26 @@ html[data-bare] .canvas{display:none!important}
   background:var(--tertiary-container);color:var(--on-tertiary-container);
 }
 .statusbar-strip svg{width:16px;height:16px;fill:currentColor;flex:0 0 16px}
-.statusbar-strip .act{margin-left:auto;font-weight:500;cursor:pointer}
+.statusbar-strip .act{margin-left:auto;font-weight:500;cursor:pointer;color:inherit;text-decoration:none}
+
+/* 统计四宫格（B1 · 对齐 Android `StatTile`）—— 等宽数字 + 语义色 + 标签 */
+.stattiles{display:flex;justify-content:space-between;padding:0 var(--space-lg);margin-top:var(--space-md)}
+.stattile{display:flex;flex-direction:column;gap:3px}
+.stattile .v{font-family:var(--font-mono);font-size:calc(19px * var(--zn-fs-scale));font-weight:500;line-height:1.2}
+.stattile .l{font-size:calc(11px * var(--zn-fs-scale));color:var(--on-surface-variant);letter-spacing:.06em}
+/* 7 日滚动日均 —— **A1 判据的载体**（「日均 ≥ 8 条」）；
+   没有这一行，用户只能人工每天数「今日」，忘了就回看不了。 */
+.stat7d{padding:0 var(--space-lg);margin-top:var(--space-sm);font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant)}
+
+/* 日期轴（B2 · 对齐 Android `DateRail`）—— 星期 + 日号 + 有内容的小点 */
+.daterail{display:flex;gap:var(--space-xs);padding:0 var(--space-lg);margin-bottom:var(--space-sm)}
+.daterail__d{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:var(--space-sm) 0;border-radius:var(--shape-md);cursor:pointer}
+.daterail__d .w{font-size:calc(11px * var(--zn-fs-scale));color:var(--on-surface-variant)}
+.daterail__d .n{font-family:var(--font-mono);font-size:calc(17px * var(--zn-fs-scale));font-weight:500;color:var(--on-surface)}
+.daterail__d .p{width:3px;height:3px;border-radius:50%;background:var(--outline)}
+.daterail__d .p.off{background:transparent}
+.daterail__d.on{background:var(--primary-container)}
+.daterail__d.on .w,.daterail__d.on .n{color:var(--primary)}
 
 /* 属性行 */
 .prop{display:flex;align-items:center;gap:var(--space-md);padding:12px 0;cursor:pointer}
@@ -1488,18 +1626,12 @@ html[data-motion="reduced"] .screen.enter{opacity:1}
   bottom:var(--zn-dock-bottom-margin);height:var(--zn-dock-height);z-index:9;
   pointer-events:none;
 }
-.zndock__fade{
-  position:absolute;left:calc(-1 * var(--zn-dock-side-margin));right:calc(-1 * var(--zn-dock-side-margin));
-  bottom:calc(-1 * var(--zn-dock-bottom-margin));height:calc(var(--zn-dock-height) + var(--zn-dock-fab-lift) + 96px);
-  z-index:0;pointer-events:none;
-  background:linear-gradient(180deg,rgba(250,248,243,0) 0%,rgba(250,248,243,0) 30%,rgba(250,248,243,.92) 44%,rgba(250,248,243,.99) 56%);
-}
+.zndock__fade{display:none}
 /* ---- 方案 B：通栏底栏（?v=tabbar）---- */
 html[data-v="tabbar"] .zndock{
   left:0!important;right:0!important;bottom:0!important;
   height:calc(var(--zn-dock-height) + var(--zn-safe-bottom, 0px))!important;
-  background:rgba(250,248,243,.86)!important;
-  -webkit-backdrop-filter:blur(24px) saturate(1.6)!important;backdrop-filter:blur(24px) saturate(1.6)!important;
+  background:rgba(250,248,243,.96)!important;
   border-top:1px solid rgba(18,18,24,.10)!important;
   box-shadow:none!important;
 }
@@ -1542,9 +1674,10 @@ html[data-v="tabbar"] .zndock__fab{
   margin-left:calc(-1 * var(--zn-dock-fab-diameter) * var(--zn-screen-scale) / 2);border-radius:50%;
   display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;
   z-index:3;
-  background:linear-gradient(180deg,var(--zn-dock-fab-top),var(--zn-dock-fab-bottom));
+  background:
+    linear-gradient(180deg,var(--zn-dock-fab-top),var(--zn-dock-fab-bottom));
   color:var(--zn-dock-fab-ink);
-  box-shadow:0 6px 16px var(--zn-dock-fab-shadow), inset 0 1px 0 var(--zn-dock-fab-inner);
+  box-shadow:0 6px 16px var(--zn-dock-fab-shadow),inset 0 1px 0 var(--zn-dock-fab-inner);
 }
 .zndock__fab svg{width:var(--zn-dock-fab-icon-size);height:var(--zn-dock-fab-icon-size);
   fill:none;stroke:currentColor;stroke-width:var(--zn-dock-fab-icon-stroke);stroke-linecap:round;}/* @end @generated:legacy-dock-css */
@@ -1766,7 +1899,7 @@ let TRASH = [
   {id:"t3",type:"idea",title:"试过但不适用的想法",status:"inbox",tags:[],ts:"8 天前删除",left:"已淡出"},
 ];
 
-const STATE = { view:"recent", query:"", trash:[], toast:null, settings:{wakeLocal:true,wakeCloud:false,aiA:false,aiB:false,reduced:false}, onboarding:0, recoveryOk:false, updateStep:0, canvasZoom:1, planOrder:[], todayTab:"queue", tidySel:[] };
+const STATE = { view:"recent", query:"", trash:[], toast:null, settings:{wakeLocal:true,wakeCloud:false,aiA:false,aiB:false,reduced:false}, onboarding:0, recoveryOk:false, updateStep:0, canvasZoom:1, planOrder:[], todayTab:"queue", tidySel:[], typeOrder:[], todayOffline:false, dayFilter:null, qFilter:null };
 
 /* ---------- 通用组件 ---------- */
 function appbar(title, o){
@@ -1774,13 +1907,114 @@ function appbar(title, o){
   /* 返回箭头：优先回真实上一级（见 navBack），无历史时才用本屏声明的上级 */
   const backArg = o.backHash ? "'" + o.backHash + "'" : "";
   const left = o.back ? '<div class="ic" onclick="navBack(' + backArg + ')" role="button">'+svg("back")+'</div>' : '';
-  const right = (o.right||"") + (o.more ? '<div class="ic" onclick="openMenu()" role="button">'+svg("more")+'</div>' : "");
+  /* D61（2026-11-21）：全局「⋮ 菜单」已下线 —— `openMenu` 是死代码
+     （`o.more` 全文件从未有调用方传 true），全局入口统一归 S13「我的」的索引。
+     **详情页的 ⋮ 走 `o.right` + `openBlockMenu`（6 项），不受影响。** */
+  const right = o.right||"";
   return '<div class="appbar'+(o.sub?" sub":"")+'">'+left+
     '<div class="title'+(o.center?" center":"")+'">'+(o.title||title)+'</div>'+right+'</div>';
 }
 function chip(label, on, click, ico){
   return '<span class="chip'+(on?" on":"")+'" onclick="'+(click||"void 0")+'">'+(ico?svg(ico):"")+label+'</span>';
 }
+/* ---------- 通用工具：B1 统计 / B2 日期轴 ---------- */
+/** 原型模拟数据的基准日（与 S04 预置视图「今天 = 2026-11-18」同一基准）。 */
+const PROTO_TODAY = "2026-11-18";
+/** 本地日期 → ISO 串（不用 toISOString —— 那是 UTC，会整体差一天）。 */
+function isoDate(d){
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+/** ts（相对时间）→ 距基准日的天数；解析不出返回 null。 */
+function tsDaysAgo(ts){
+  if(!ts) return null;
+  if(/分钟前|小时前|刚刚/.test(ts)) return 0;
+  if(ts.indexOf("昨天")===0) return 1;
+  const d=/(\d+)\s*天前/.exec(ts); if(d) return parseInt(d[1],10);
+  const w=/(\d+)\s*周前/.exec(ts); if(w) return parseInt(w[1],10)*7;
+  return null;
+}
+/** ts → 捕获日期（ISO）；解析不出返回 null。 */
+function tsDate(ts){
+  const n = tsDaysAgo(ts);
+  if(n===null) return null;
+  const base = new Date(PROTO_TODAY+"T00:00:00");
+  base.setDate(base.getDate()-n);
+  return isoDate(base);
+}
+/** 最近 7 日（含今天）的捕获条数 —— A1 判据「日均 ≥ 8」的口径。 */
+function captured7Days(){
+  return BLOCKS.filter(b=>{ const n=tsDaysAgo(b.ts); return n!==null && n<7; }).length;
+}
+/** 统计四宫格 + 7 日滚动日均（B1 · 对齐 Android HomeScreen 的 `StatTile`）。
+ *  ⚠️ 原型数据量有限，数字只示意**形态**；真实数字来自 App 的 `usage_stats`。 */
+function statTiles(){
+  const n = f=>BLOCKS.filter(f).length;
+  const cells = [
+    [String(n(b=>tsDaysAgo(b.ts)===0)), "今日",   "var(--zn-action)"],
+    [String(n(b=>b.status==="inbox")), "收集箱", "var(--primary)"],
+    [String(n(b=>b.status==="open")),  "进行中", "var(--primary)"],
+    [String(n(b=>b.status==="done")),  "完成",   "var(--status-done)"]
+  ];
+  return '<div class="stattiles">'+cells.map(c=>
+      '<div class="stattile"><span class="v" style="color:'+c[2]+'">'+c[0]+'</span><span class="l">'+c[1]+'</span></div>'
+    ).join("")+'</div>'+
+    '<div class="stat7d">近 7 日 '+captured7Days()+' 条 · 日均 '+(captured7Days()/7).toFixed(1)+'</div>';
+}
+/** 最近 7 天（基准日往前推，含今天）。 */
+function recentDays(){
+  const out=[], base=new Date(PROTO_TODAY+"T00:00:00");
+  for(let i=0;i<7;i++){ const d=new Date(base.getTime()); d.setDate(base.getDate()-i); out.push(isoDate(d)); }
+  return out;
+}
+/** ISO 日期 + n 天。 */
+function nextDay(iso,n){
+  const d=new Date(iso+"T00:00:00"); d.setDate(d.getDate()+n); return isoDate(d);
+}
+function weekdayName(iso){
+  return ["日","一","二","三","四","五","六"][new Date(iso+"T00:00:00").getDay()];
+}
+/** 日期轴（B2 · 对齐 Android `DateRail`）—— 点一天筛选当天，再点取消。 */
+function dateRail(){
+  const sel = STATE.dayFilter;
+  return '<div class="daterail">'+recentDays().map(d=>{
+    const cnt = BLOCKS.filter(b=>tsDate(b.ts)===d).length;
+    const on = sel===d;
+    return '<div class="daterail__d'+(on?" on":"")+'" onclick="pickDay(\''+d+'\')">'+
+      '<span class="w">'+weekdayName(d)+'</span>'+
+      '<span class="n">'+parseInt(d.slice(8),10)+'</span>'+
+      '<span class="p'+(cnt?"":" off")+'"></span></div>';
+  }).join("")+'</div>';
+}
+function pickDay(d){ STATE.dayFilter = (STATE.dayFilter===d ? null : d); render(); }
+
+/** 搜索的**二次筛选**（SPEC S02 · D61：搜索不再有独立屏，二次筛选 chip 在 S04 的搜索态下呈现）。
+ *  全部 / 待办 / 笔记 / 灵感 / 代码 = 按类型收窄；「按时间」= 按捕获时间**倒序**（新的在前）。 */
+const Q_FILTERS = [
+  ["all","全部",null],
+  ["todo","待办",b=>b.type==="todo"],
+  ["note","笔记",b=>b.type==="note"],
+  ["idea","灵感",b=>b.type==="idea"],
+  ["snippet","代码",b=>b.type==="snippet"],
+  ["time","按时间",null]
+];
+function qFilterRows(list){
+  const k = STATE.qFilter || "all";
+  const out = (k==="time")
+    ? list.slice().sort((a,b)=>(tsDaysAgo(a.ts)||0)-(tsDaysAgo(b.ts)||0))
+    : list;
+  const f = (Q_FILTERS.find(x=>x[0]===k)||[])[2];
+  return f ? out.filter(f) : out;
+}
+function setQFilter(k){ STATE.qFilter = (STATE.qFilter===k ? null : k); render(); }
+/** 搜索态下的二次筛选 chip 行 —— 只在**有搜索词**时出现。 */
+function qFilterChips(q){
+  if(!q) return "";
+  const cur = STATE.qFilter || "all";
+  return '<div class="chiprow tight">'+Q_FILTERS.map(x=>
+    chip(x[1], cur===x[0], "setQFilter('"+x[0]+"')", x[0]==="time"?'sort':null)
+  ).join("")+'</div>';
+}
+
 function statusDot(st){
   const map = {inbox:"收集箱",open:"进行中",done:"完成"};
   const cls = st||"inbox";
@@ -1958,15 +2192,11 @@ function snack(msg, action, actionFn){
   clearTimeout(snackTimer);
   snackTimer = setTimeout(()=>s.classList.remove("show"), 3200);
 }
-function openMenu(){
-  openSheet("", [
-    listRow("settings","设置","", "", "go('#/settings');closeSheet()"),
-    listRow("category","类型管理","组织面 · 改类型不需发版","", "go('#/types');closeSheet()"),
-    listRow("restore","回收站","可见期 3 天","", "go('#/trash');closeSheet()"),
-    listRow("download","导出","Markdown / JSON","", "go('#/settings/export');closeSheet()"),
-    listRow("info","关于与更新","信任根 = Android 签名验证","", "go('#/settings/about');closeSheet()")
-  ].join(""));
-}
+/* ⚠️ D61（2026-11-21）：全局「⋮ 菜单」（`openMenu`）已下线并**删除**。
+ *  · 它本来就是**死代码** —— `appbar` 的 `o.more` 分支全文件从未有调用方传 true
+ *  · 它的 5 项（设置 / 类型管理 / 回收站 / 导出 / 关于与更新）**全部已由 S13「我的」的索引承载**
+ *  · 全局入口只留一处，避免两处入口指向同一批内容（D42「一屏两个回退出口」同源纪律）
+ * **详情页的 ⋮ 不受影响** —— 它走 `appbar({right:...})` + `openBlockMenu`（6 项操作）。 */
 function openBlockMenu(id){
   openSheet("", [
     listRow("edit","编辑","", "", "closeSheet()"),
@@ -1977,18 +2207,30 @@ function openBlockMenu(id){
     listRow("trash","删除","移入回收站","", "doDelete('"+id+"');closeSheet()")
   ].join(""));
 }
-function doDelete(id){
+/** 移入回收站（**块级墓碑** · D27）—— 返回被移走的块。
+ *  ⚠️ 回收站的数据源是 `TRASH` 数组，**不是** `BLOCKS.filter(status==="trash")`
+ *     —— 凡是「删除 / 丢弃」都必须走这里，否则条目在回收站里根本看不到。 */
+function moveToTrash(id){
   const i = BLOCKS.findIndex(b=>b.id===id);
-  if(i<0) return;
+  if(i<0) return null;
   const b = BLOCKS.splice(i,1)[0];
-  TRASH.unshift(Object.assign({},b,{ts:"刚刚删除",left:"剩余 3 天"}));
+  TRASH.unshift(Object.assign({},b,{ts:"刚刚删除",left:"剩余 3 天",prevStatus:b.status}));
+  return b;
+}
+function doDelete(id){
+  if(!moveToTrash(id)) return;
   go("#/home");
   setTimeout(()=>snack("已移入回收站","撤销","undoDelete('"+id+"')"),120);
 }
+/** 撤销删除：把块从 `TRASH` **取回**。
+ *  ⚠️ 原实现去 `BLOCKS` 里找 —— 而块已经被移走，恒找不到 → 撤销按钮**从来没生效过**。 */
 function undoDelete(id){
-  const b = BLOCKS.find(x=>x.id===id);
-  if(!b) return;
-  b.status = "inbox";
+  const i = TRASH.findIndex(b=>b.id===id);
+  if(i<0) return;
+  const b = TRASH.splice(i,1)[0];
+  b.status = b.prevStatus || "inbox";
+  delete b.left; delete b.prevStatus;
+  BLOCKS.unshift(b);
   go("#/home");
 }
 
@@ -1996,7 +2238,7 @@ function undoDelete(id){
 const SCREENS = {};
 const PAGES = [
   {g:"A 组 · 主干（捕获 → 找回 → 消费）", items:[
-    ["S01","今日（首屏 · 计划/队列）","#/home"],["S02","搜索结果","#/search"],
+    ["S01","今日（首屏 · 队列/今日）","#/home"],["S02","搜索结果（＝全部屏的搜索模式）","#/view"],
     ["S04","视图页","#/view"],["S05","条目详情","#/block/b1"],["S06","画布视图","#/canvas/todo"]]},
   {g:"B 组 · 捕获面", items:[
     ["S07","捕获页（App 内）","#/capture"],["S08","附件预览","#/attachment/b11"]]},
@@ -2073,7 +2315,7 @@ const TOP_LEVEL = {today:1,tidy:1,view:1,settings:1};
 const ZN_DOCK_HTML = `<div class="zndock">
   <div class="zndock__fade"></div>
   <svg class="zndock__pill" viewBox="0 0 364 68">
-    <path d="M24,0 H140 C152.85,0 164.86,32 182,32 C199.14,32 211.15,0 224,0 H340 A24,24 0 0 1 364,24 V44 A24,24 0 0 1 340,68 H24 A24,24 0 0 1 0,44 V24 A24,24 0 0 1 24,0 Z" style="fill:var(--zn-dock-fill);stroke:var(--zn-dock-line)" stroke-width="1"/>
+    <path d="M24,0 H150 C159.79,0 168.94,32 182,32 C195.06,32 204.21,0 214,0 H340 A24,24 0 0 1 364,24 V44 A24,24 0 0 1 340,68 H24 A24,24 0 0 1 0,44 V24 A24,24 0 0 1 24,0 Z" style="fill:var(--zn-dock-fill);stroke:var(--zn-dock-line)" stroke-width="1"/>
   </svg>
   <div class="zndock__tabs">
     <a href="#/today"><svg viewBox="0 0 24 24"><path d="M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>今日</a>
@@ -2101,7 +2343,12 @@ function render(){
   };
   /* D43：首屏 = 今日。`#/home` 归一成 today —— 深链不断，但没有任何独立的首屏形态。 */
   const rawNorm = parts[0]==="settings" ? (parts[1] ? "settings/"+parts[1] : "settings") : parts[0];
-  const norm = rawNorm === "home" ? "today" : rawNorm;
+  /* `#/home` → 今日（D43 后无独立首屏形态）；`#/search` → 全部屏的**搜索模式**（D61）。
+     搜索**不再有独立屏** —— 入口就是底栏第 3 格「全部」里的搜索槽，
+     二次筛选 chip 在该屏的搜索态下呈现。
+     旧深链 `#/search` 渲染为 S04 的搜索模式（**URL 保留旧地址**以兼容既有深链与分享链接，
+     查询词由 `STATE.query` 保留）；`SCREENS.search` 已随之删除。 */
+  const norm = rawNorm === "home" ? "today" : (rawNorm === "search" ? "view" : rawNorm);
   if(norm==="block" && parts[2]==="history"){ id="S24"; fn=SCREENS.conflict; trans="fade"; }
   else if(map[norm]){ id=map[norm]; fn=SCREENS[norm]; }
   if(!fn){ fn=SCREENS.today; id="S01"; }
@@ -2185,6 +2432,10 @@ window.addEventListener("hashchange", function(){
   if(/(?:^|[?&])v=tabbar(?:&|$)/.test(q)){
     document.documentElement.setAttribute("data-v","tabbar");
   }
+  /* 卡片背景对比档：`?face=ivory|white`（默认 = D55 冷白玻璃）
+     —— 只给对比页 / 人工比对用，不改变默认外观（样式见 CSS「背景对比档」段） */
+  var faceM = /(?:^|[?&])face=(ivory|white)(?:&|$)/.exec(q);
+  if(faceM){ document.documentElement.setAttribute("data-face", faceM[1]); }
 })();
 
 /* ============================================================
@@ -2232,24 +2483,13 @@ function openViews(){
 /* ============================================================
    S02 · 搜索结果
    ============================================================ */
-SCREENS.search = function(){
-  const q = STATE.query;
-  const res = BLOCKS.filter(b=>matchQuery(b,q));
-  /* ⚠️ 原来右侧还有一个 ✕（go('#/home')）—— 与左侧返回**功能完全重复**，
-     且它硬编码回首页，会丢掉真实来源（从今日进入搜索时返回就跳错了）。
-     2026-11-19：删掉 ✕，只留 ← 返回（走 navBack 回真实上一级）。 */
-  return appbar("搜索",{back:true,backHash:'#/home',center:true})+
-    '<div class="body">'+
-      '<div class="searchbar"><div class="searchfield">'+svg("search")+
-        '<input placeholder="搜索…" value="'+q+'" oninput="onSearch(this.value)"/></div></div>'+
-      '<div class="chiprow tight">'+
-        chip("全部",true)+chip("待办",false)+chip("笔记",false)+chip("灵感",false)+chip("代码",false)+chip("按时间",false,"void 0",'sort')+
-      '</div>'+
-      (res.length
-        ? '<div style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);padding:4px var(--space-lg) 8px">'+res.length+' 条结果 · 覆盖正文 / 标题 / 标签 / 类型名</div>'+res.map(b=>blockCard(b)).join("")
-        : emptyState("search","没找到匹配的内容","试试更短的关键词"))+
-    '</div>';
-};
+/* ⚠️ **独立的「搜索结果」屏已删除**（2026-11-21 · D61）。
+ * 搜索**不再有独立屏** —— 入口就是底栏第 3 格「全部」里的搜索槽（D38 底栏四格 + D61 权威源），
+ * 二次筛选 chip 在**该屏的搜索态下**呈现（`qFilterChips()` + `Q_FILTERS`）。
+ * 旧深链 `#/search` 由 `render()` **渲染为 S04 的搜索模式**（URL 保留旧地址以兼容深链与分享链接，
+ * 查询词由 `STATE.query` 保留），不产生断链。
+ * 旧实现留着会有两个问题：① 是个**进不去也用不上的死屏**（App 内零入口）；
+ * ② 它的二次筛选 chip 全是 `void 0` 死交互 —— 与原型里「不许放假按钮」的纪律冲突。 */
 
 /* ============================================================
    S03 · 今日
@@ -2285,6 +2525,7 @@ function planCard(b){
     '<div onclick="planGrip(\''+b.id+'\')" style="flex:0 0 20px;color:var(--outline);font-size:calc(17px * var(--zn-fs-scale));line-height:1.2;cursor:grab" title="调整顺序">⣿</div>'+
     '<div style="flex:1;min-width:0" onclick="go(\'#/block/'+b.id+'\')">'+
       '<div class="hd" style="margin-bottom:0;'+(done?"text-decoration:line-through;":"")+'">'+b.title+'</div>'+
+      (b.body?'<div class="bd" style="margin-top:4px">'+b.body+'</div>':"")+
       '<div class="meta" style="margin-top:6px">'+
         '<span class="tag">'+b.prio+'</span>'+
         '<span class="tag">'+fmtEst(b.est)+'</span>'+
@@ -2364,7 +2605,9 @@ function todayQueueTab(){
    */
   return (due.length||tidy.length)
     ? grp("到期",due)+grp("待整理",tidy)
-    : emptyState("today","今天没有要做的事","捕获到的东西会自动出现在这里");
+    : emptyState("today","今天没有要做的事","捕获到的东西会自动出现在这里")+
+      /* A2（SPEC S01 状态④）：空态要给**下一步动作**，不是只说「没事干」。 */
+      '<div class="pad" style="text-align:center;margin-top:-6px"><button class="btn tonal" onclick="openCaptureSheet()">记一条</button></div>';
 }
 function todayDayTab(){
   const list = planItems();
@@ -2375,7 +2618,12 @@ function todayDayTab(){
     '<span><b style="color:var(--on-surface);font-weight:500">'+done+'</b> 已完成</span>'+
     '<span>预计 <b style="color:var(--on-surface);font-weight:500">'+fmtEst(est)+'</b></span>'+
   '</div>';
-  return stat+list.map(b=>blockCard(b)).join("");
+  /* A3（D59 补齐 · SPEC S03）：今日页签改用 `planCard` —— 拖拽柄常驻左侧
+   * + 预估耗时 + 上移/下移。`planCard` 此前是**死代码**（定义了却没人调用），
+   * 于是 SPEC 要求的「计划」形态在原型里根本没接上。
+   * ⚠️ SPEC S03 还要求「左滑标记完成」—— 原型零手势基础设施（全库无 touchstart/move），
+   * 本轮不擅自发明手势，完成动作用状态点点按；「左滑」列入需求清单待办。 */
+  return stat+list.map(b=>planCard(b)).join("");
 }
 
 SCREENS.today = function(){
@@ -2384,20 +2632,37 @@ SCREENS.today = function(){
    * ⚠️ 第三页签「复盘」已删除（2026-11-18）。 */
   const due = BLOCKS.filter(b=>b.due && b.status!=="done").length;
   const tidy = BLOCKS.filter(b=>b.status==="inbox").length;
+  /* A1（D59 补齐 · SPEC S01 规则②）：刊头两个计数**可点**——
+   * 「N 条待整理」→ S29 待整理；「N 项今天到期」→ S04 的「已逾期」视图。 */
   const mast = '<div class="mast"><div class="head">'+
       '<div style="flex:1">'+
         '<div class="k">Z-NOTE / TODAY <b>01 / 04</b></div>'+
         '<h1>今日</h1>'+
-        '<div class="s">'+due+' 项今天到期 · '+tidy+' 条待整理</div>'+
+        '<div class="s">'+
+          '<a onclick="go(\'#/view/overdue\')">'+due+' 项今天到期</a>'+
+          ' · <a onclick="go(\'#/tidy\')">'+tidy+' 条待整理</a>'+
+        '</div>'+
       '</div>'+
       '<div class="bell" onclick="openBell()">'+svg("bell")+'</div>'+
     '</div></div>';
+  /* A2（SPEC S01 状态⑤）：离线 / 同步失败状态条 —— 复用既有 `.statusbar-strip`
+   *（样式早先已定义但零引用，本轮启用）。原型用「原型态」开关演示，不接真实网络。 */
+  const offline = STATE.todayOffline
+    ? '<div class="statusbar-strip">'+svg("cloud")+'<span>离线 · 本地数据照常可用，联网后自动补同步</span>'+
+      '<a class="act" onclick="STATE.todayOffline=false;render()">重试</a></div>'
+    : "";
   const seg = '<div class="seg">'+
       '<span class="'+(tab==="queue"?"on":"")+'" onclick="setTodayTab(\'queue\')">队列</span>'+
       '<span class="'+(tab==="day"?"on":"")+'" onclick="setTodayTab(\'day\')">今日</span>'+
     '</div>';
   const body = tab==="day" ? todayDayTab() : todayQueueTab();
-  return mast+'<div class="body">'+seg+body+'</div>';
+  const proto = '<div style="display:flex;gap:6px;align-items:center;padding:14px var(--space-lg);opacity:.6">'+
+      '<span style="font-size:calc(11px * var(--zn-fs-scale));color:var(--on-surface-variant)">原型态</span>'+
+      '<span class="chip'+(STATE.todayOffline?"":" on")+'" onclick="STATE.todayOffline=false;render()">在线</span>'+
+      '<span class="chip'+(STATE.todayOffline?" on":"")+'" onclick="STATE.todayOffline=true;render()">离线</span></div>';
+  /* B1：统计四宫格 + 7 日滚动日均 —— 放在刊头与页签**之间**，两个页签共享同一份上下文。
+     依据：Android 的 `HomeScreen` 把统计放在搜索槽之上（刊头 → 四宫格 → 7 日日均 → 搜索）。 */
+  return mast+offline+'<div class="body">'+statTiles()+seg+body+proto+'</div>';
 };
 
 /* ============================================================
@@ -2410,7 +2675,15 @@ function tidyAct(id, act){
   const oldType = b.type, oldStatus = b.status;
   if(act==="todo"){ b.type="todo"; b.status="open"; }
   else if(act==="note"){ b.type="note"; b.status="open"; }
-  else if(act==="drop"){ b.status="trash"; }
+  else if(act==="drop"){
+    /* X2 修复：丢弃 = **块级墓碑**（SPEC S29 规则②③），必须真的进回收站。
+       原来只改 `status="trash"` —— 而回收站读的是 `TRASH` 数组，
+       于是丢弃的条目在回收站里**根本看不到**（丢 = 消失，不可恢复）。 */
+    moveToTrash(id);
+    render();
+    setTimeout(()=>snack("已移入回收站 · 3 天内可恢复","撤销","undoDelete('"+id+"')"),80);
+    return;
+  }
   render();
   const label = {todo:"已转为待办",note:"已转为笔记",drop:"已丢弃"}[act];
   setTimeout(()=>snack(label,"撤销","tidyUndo('"+id+"','"+oldType+"','"+oldStatus+"')"),80);
@@ -2524,7 +2797,8 @@ function bulkAct(act){
     if(!b) return;
     if(act==="todo"){ b.type = "todo"; b.status = "open"; }
     else if(act==="note"){ b.type = "note"; b.status = "open"; }
-    else if(act==="drop"){ b.status = "trash"; }
+    /* X2 修复：批量丢弃同样要进回收站（块级墓碑），不能只改 status。 */
+    else if(act==="drop"){ moveToTrash(id); }
   });
   STATE.tidySel = [];
   closeSheet();
@@ -2535,7 +2809,14 @@ function bulkAct(act){
 function bulkUndo(){
   (__bulkSnap||[]).forEach(s=>{
     const b = BLOCKS.find(x=>x.id===s.id);
-    if(b){ b.type = s.type; b.status = s.status; }
+    if(b){ b.type = s.type; b.status = s.status; return; }
+    /* 丢弃的那批在 `TRASH` 里 —— 从回收站取回并还原类型 / 状态。 */
+    const i = TRASH.findIndex(x=>x.id===s.id);
+    if(i<0) return;
+    const t = TRASH.splice(i,1)[0];
+    t.type = s.type; t.status = s.status;
+    delete t.left; delete t.prevStatus;
+    BLOCKS.unshift(t);
   });
   __bulkSnap = null;
   render();
@@ -2579,7 +2860,7 @@ SCREENS.view = function(parts){
   let body = "", count = 0;
   if(tab==="filter"){
     const pre = presets[fid]||presets.inbox;
-    const rows = BLOCKS.filter(pre.f).filter(b=>matchQuery(b,q));
+    const rows = qFilterRows(BLOCKS.filter(pre.f).filter(b=>matchQuery(b,q)));
     count = rows.length;
     body = '<div class="chiprow tight">'+
         Object.keys(presets).map(k=>chip(presets[k].n, k===fid, "go('#/view/"+k+"')")).join("")+
@@ -2588,7 +2869,10 @@ SCREENS.view = function(parts){
       (rows.length ? rows.map(b=>blockCard(b)).join("")
                    : emptyState("filter","该视图暂无条目","换个预置视图，或先记一条"));
   } else {
-    const list = BLOCKS.filter(b=>matchQuery(b,q));
+    /* B2：日期轴筛选 —— 点一天只看那天，再点取消。只作用于**时间线**视图
+       （按类型 / 筛选视图有自己的分组语义，不叠加日期轴）。 */
+    const selDay = STATE.dayFilter;
+    const list = qFilterRows(BLOCKS.filter(b=>matchQuery(b,q)).filter(b=>!selDay || tsDate(b.ts)===selDay));
     count = list.length;
     if(!list.length){
       body = q ? emptyState("search","没找到匹配的内容","试试更短的关键词，或换个视图")
@@ -2605,10 +2889,11 @@ SCREENS.view = function(parts){
         return head+rows.map(b=>blockCard(b)).join("");
       }).join("");
     } else {
-      body = ["今天","昨天","更早"].map(g=>{
+      body = dateRail()+["今天","昨天","更早"].map(g=>{
         const rows = list.filter(b=>tsGroup(b.ts)===g);
         return rows.length ? sectionLabel(g, rows.length+" 条")+rows.map(b=>blockCard(b)).join("") : "";
-      }).join("");
+      }).join("")+
+        (selDay?'<div class="pad" style="text-align:center;padding-top:10px"><button class="btn text" onclick="pickDay(\''+selDay+'\')">取消日期筛选</button></div>':"");
     }
   }
 
@@ -2623,7 +2908,7 @@ SCREENS.view = function(parts){
       '<div class="searchbar"><div class="searchfield">'+svg("search")+
         '<input placeholder="搜索正文 / 标题 / 标签 / 类型名" value="'+q+'" oninput="onSearch(this.value)"/>'+
         '<span class="tag">'+count+'</span></div></div>'+
-      tabs+body+
+      qFilterChips(q)+tabs+body+
     '</div>';
 };
 
@@ -2748,7 +3033,16 @@ function openProp(type,key,mode,blockId){
     Bool:'<div class="pad"><div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0">'+
         '<span style="font-size:calc(15px * var(--zn-fs-scale))">开启</span>'+switchEl(true,"void 0")+'</div></div>',
     Date:'<div class="pad"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">'+
-        chip("今天",false)+chip("明天",false)+chip("下周",false)+chip("清除",false)+'</div>'+
+        /* B6（对齐 Android `BlockDetailScreen` 的截止日 chip 组）：
+           今天 / 明天 / 下周 / 选择… / 清除。
+           差异两处：① 补「选择…」（= 平台 DatePickerDialog，**不自绘日历** —— 系统组件不应在原型里重画）
+                      ② 「清除」**只在有值时出现**（没设过就不给一个无意义的按钮）。 */
+        chip("今天",false,"snack('设为 '+PROTO_TODAY)")+
+        chip("明天",false,"snack('设为 '+nextDay(PROTO_TODAY,1))")+
+        chip("下周",false,"snack('设为 '+nextDay(PROTO_TODAY,7))")+
+        chip("选择…",false,"snack('调起系统日期选择器 DatePickerDialog')")+
+        (valueOf(type,key,blockId)?chip("清除",false,"snack('已清除 · 写入属性级墓碑')"):"")+
+        '</div>'+
         '<div class="searchfield">'+svg("calendar")+'<input value="'+valueOf(type,key,blockId)+'" placeholder="YYYY-MM-DD"/></div></div>',
     Tags:'<div class="pad"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+
         (valueOf(type,key,blockId)||[]).map(x=>'<span class="tag">'+x+'</span>').join("")+'</div>'+
@@ -2856,10 +3150,22 @@ SCREENS.types = function(){
   /* SPEC S09 要求两态：① 正常列表 ② 空（"还没有类型，先用默认的收集箱"）
      原来只有正常列表 —— TYPES 是常量永远非空，空态分支根本不存在。 */
   const empty = !!STATE.typesEmpty;
-  const rows = TYPES.map(t=>
-    listRow(t.icon==="check"?"check":t.icon==="code"?"code":t.icon==="star"?"star":"text",
-      t.label, t.props.length+" 个属性 · "+BLOCKS.filter(b=>b.type===t.id).length+" 条",
-      '<span class="tag">'+t.id+'</span>', "go('#/type/"+t.id+"')")).join("");
+  const total = BLOCKS.length;
+  /* A4（D59 补齐 · SPEC S09）：类型可**排序 / 删除** —— 原来只有「新建」，
+     排序与删除两个动作根本没有入口。
+     排序 = 本机顺序（不写进数据、不跨端同步，与 `planOrder` 同一口径）。 */
+  const rows = orderedTypes().map(t=>{
+    const cnt = BLOCKS.filter(b=>b.type===t.id).length;
+    const pct = total ? Math.round(cnt*100/total) : 0;
+    /* B5（对齐 Android `DistributionRow`）：名称 + 「N 条 · P%」+ 下方占比条 */
+    return '<div class="prop prop-row" onclick="go(\'#/type/'+t.id+'\')">'+
+      '<span style="flex:0 0 20px;color:var(--outline);font-size:calc(17px * var(--zn-fs-scale));line-height:1.2;cursor:grab" onclick="event.stopPropagation();typeGrip(\''+t.id+'\')" title="排序 / 删除">⣿</span>'+
+      '<span class="k" style="width:auto;flex:1;color:var(--on-surface)">'+t.label+'</span>'+
+      '<span style="font-size:calc(12px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-left:auto">'+t.props.length+' 个属性 · '+cnt+' 条 · '+pct+'%</span>'+
+      '<span class="tag">'+t.id+'</span>'+
+      svg("chevron",'chev')+'</div>'+
+      '<div class="progress" style="margin:0 var(--space-lg) 10px"><i style="width:'+pct+'%"></i></div>';
+  }).join("");
   const proto = '<div style="display:flex;gap:6px;align-items:center;padding:14px var(--space-lg);opacity:.6">'+
       '<span style="font-size:calc(11px * var(--zn-fs-scale));color:var(--on-surface-variant)">原型态</span>'+
       '<span class="chip'+(empty?"":" on")+'" onclick="STATE.typesEmpty=false;render()">列表</span>'+
@@ -2879,6 +3185,52 @@ SCREENS.types = function(){
     '</div>'+
     '<div class="fab mini" onclick="snack(\'新建类型：先选一个模板，或从空白开始\')">'+svg("add")+'</div>';
 };
+
+/** 类型顺序：`STATE.typeOrder` 里的 id 优先，其余按定义序追加（与 `planOrder` 同一口径）。 */
+function orderedTypes(){
+  const order = STATE.typeOrder||[];
+  if(!order.length) return TYPES;
+  const head = order.map(id=>TYPES.find(t=>t.id===id)).filter(Boolean);
+  const rest = TYPES.filter(t=>order.indexOf(t.id)<0);
+  return head.concat(rest);
+}
+/** 拖拽柄 → 排序 / 删除面板（与计划卡的 `planGrip` 同一交互形态）。 */
+function typeGrip(id){
+  const list = orderedTypes();
+  const i = list.findIndex(t=>t.id===id);
+  const body =
+    '<div class="pad" style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.75;margin-bottom:12px">'+
+      '类型顺序是<b>本机 UI 状态</b> —— 只改本机排列，<b>不写进数据、不跨端同步</b>。<br>'+
+      '（类型定义本身是 <code>type_def</code> 数据；改属性才跨端同步。）</div>'+
+    '<div class="pad" style="display:flex;gap:10px;padding-left:0;padding-right:0">'+
+      '<button class="btn tonal" style="flex:1" '+(i<=0?"disabled":"")+' onclick="typeMove(\''+id+'\',-1)">上移</button>'+
+      '<button class="btn tonal" style="flex:1" '+(i>=list.length-1?"disabled":"")+' onclick="typeMove(\''+id+'\',1)">下移</button>'+
+    '</div>';
+  openSheet("类型顺序与删除", body,
+    '<div class="pad" style="padding-top:8px;display:flex;align-items:center;gap:10px">'+
+      '<button class="btn text" onclick="closeSheet()">关闭</button>'+
+      '<button class="btn text" style="color:var(--error);margin-left:auto" onclick="closeSheet();delTypeConfirm(\''+id+'\')">删除类型</button>'+
+    '</div>');
+}
+function typeMove(id,d){
+  const list = orderedTypes().slice();
+  const i = list.findIndex(t=>t.id===id), j = i+d;
+  if(i<0 || j<0 || j>=list.length){ closeSheet(); return; }
+  const tmp = list[i]; list[i]=list[j]; list[j]=tmp;
+  STATE.typeOrder = list.map(t=>t.id);
+  closeSheet(); render();
+  snack("类型顺序已更新 · 仅本机，不跨端同步");
+}
+function delTypeConfirm(id){
+  const t = TYPEMAP[id];
+  const n = BLOCKS.filter(b=>b.type===id).length;
+  openDialog("删除类型「"+(t?t.label:id)+"」？",
+    "类型定义会从 <code>type_def</code> 移除。<br><br>"+
+    (n ? "该类型下的 <b>"+n+" 条</b>条目不会消失 —— 它们落到收集箱，<b>内容保留</b>。<br><br>" : "")+
+    "删除类型 ≠ 删除条目（删除条目走回收站）。",
+    '<div class="pad" style="display:flex;gap:10px;padding-top:8px"><button class="btn text" onclick="closeDialog()">取消</button>'+
+    '<button class="btn full" onclick="closeDialog();snack(\'类型已删除 · 条目保留在收集箱\',\'撤销\',\'void 0\')">删除</button></div>');
+}
 
 /* ============================================================
    S10 · 类型编辑
@@ -3021,6 +3373,7 @@ SCREENS.settings = function(){
     '</div>';
   const cap = listRow("send","捕获入口","已启用 "+capFlags.filter(Boolean).length+" / "+capFlags.length,"", "go('#/settings/capture')");
   const data = [
+    listRow("category","类型管理",TYPES.length+" 个类型 · 改属性不需发版","", "go('#/types')"),
     listRow("restore","回收站",TRASH.length+" 条待清理","", "go('#/trash')"),
     listRow("download","导出","Markdown / JSON · 单向","", "go('#/settings/export')"),
     listRow("folder","存储管理","应用占用 · 可清理缓存","", "go('#/settings/storage')")
@@ -3047,24 +3400,32 @@ SCREENS.settings = function(){
    S14 · 捕获入口设置
    ============================================================ */
 SCREENS["settings/capture"] = function(){
-  const rows = [
+  const items = [
     ["分享菜单","系统标准入口 · 已就绪",true,"", "snack('无需额外设置')"],
     ["快捷磁贴","已添加到通知栏",true,"", "snack('长按通知栏磁贴区可重新排序')"],
     ["桌面快捷方式","已创建",true,"", "snack('长按桌面图标可拖到任意位置')"],
     ["桌面小部件","未添加",false,"未添加", "go('#/settings/capture');snack('长按桌面空白处 → 小组件 → 找到 Z-Note')"],
     ["通知胶囊","未授予通知权限",false,"未授予", "go('#/settings/capture');snack('去系统设置允许通知')"],
     ["输入法工具栏","未启用",false,"未启用", "go('#/settings/capture');snack('Gboard 设置 → 工具栏 → 添加 Z-Note')"]
-  ].map(r=>{
+  ];
+  const rows = items.map(r=>{
     const fixed = r[2];
     return '<div class="listrow" style="align-items:flex-start" onclick="'+r[4]+'">'+
       '<div class="txt"><div class="t1">'+r[0]+'</div><div class="t2">'+r[1]+'</div>'+
       (r[3]?'<div style="margin-top:6px"><span class="tag duedate">'+r[3]+' · 点此修复</span></div>':"")+
       '</div>'+switchEl(fixed,"void 0")+'</div>';
   }).join("");
+  /* B4（对齐 Android `CaptureSettingsScreen`）：顶部给**就绪计数 + 一键修复** ——
+     6 个入口散着看，用户不知道「我现在能用几个」。 */
+  const ready = items.filter(r=>r[2]).length;
+  const summary = '<div class="pad" style="display:flex;align-items:center;gap:10px;padding-bottom:12px">'+
+    '<span style="font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant)">'+ready+' / '+items.length+' 个入口就绪</span>'+
+    (ready<items.length?'<button class="btn text" style="margin-left:auto" onclick="snack(\'已尝试修复 '+(items.length-ready)+' 个未就绪入口\')">一键修复</button>':"")+
+  '</div>';
   return appbar("捕获入口",{back:true,backHash:'#/settings',center:true})+
     '<div class="body">'+
       '<div style="padding:0 var(--space-lg) 12px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.6">'+
-        '不可用的入口<b>不隐藏</b> —— 全部列出并给一键修复。</div>'+rows+
+        '不可用的入口<b>不隐藏</b> —— 全部列出并给一键修复。</div>'+summary+rows+
       '<div class="divider"></div>'+
       sectionLabel("捕获路径")+
       '<div class="pad" style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.8">'+
@@ -3263,7 +3624,19 @@ SCREENS["settings/about"] = function(){
 SCREENS.update = function(){
   const st = STATE.updateStep;
   const body = [
-    '<div class="empty">'+svg("refresh")+'<div class="t">正在检查更新…</div></div>',
+    /* B3（对齐 Android `update/` 的真实链路）：检查更新前先**选源** ——
+       多源按序尝试（上次成功 → 中继 → 手填 → 局域网自动发现），
+       取到清单的那个为准；**单个源失败不弹窗**（电脑没开机是正常情况）。
+       局域网那一档靠 UDP 广播自动发现（手机主动找电脑，不需要手填 IP）。 */
+    '<div class="pad"><div style="font-size:calc(16px * var(--zn-fs-scale));font-weight:500;margin-bottom:10px">选择更新源</div>'+
+      '<div style="font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7;margin-bottom:12px">'+
+      '按序尝试，<b>取到清单的那个为准</b>；单个源失败<b>不弹窗</b> —— 电脑没开机是正常情况。</div>'+
+      '<div class="listrow"><div class="txt"><div class="t1">上次成功的源</div><div class="t2">192.168.1.20:8000</div></div><span class="tag">优先</span></div>'+
+      '<div class="listrow"><div class="txt"><div class="t1">中继</div><div class="t2">更新分发 Worker（/latest.json）</div></div><span class="tag">次选</span></div>'+
+      '<div class="listrow"><div class="txt"><div class="t1">手填地址</div><div class="t2">局域网 http://…</div></div></div>'+
+      '<div class="listrow"><div class="txt"><div class="t1">局域网自动发现</div><div class="t2">UDP 广播探测 · 手机自动找到电脑</div></div><span class="tag">兜底</span></div>'+
+      '<div class="progress" style="margin-top:14px"><i style="width:35%"></i></div>'+
+      '<div style="font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);margin-top:8px">正在探测局域网…</div></div>',
     '<div class="pad"><div style="font-size:calc(20px * var(--zn-fs-scale));font-weight:500;margin-bottom:14px">发现新版本</div>'+
       kv("版本","0.3.0 (versionCode 3)")+kv("大小","2.4 MB")+
       kv("sha256","a1b2c3…9f")+kv("签名指纹","c4621987…9e4b")+
@@ -3510,7 +3883,7 @@ function syncDockPath(){
   const h    = cssNum("--zn-dock-height", 68);
   const sc   = cssNum("--zn-screen-scale", 1);
   const r    = cssNum("--zn-dock-pill-radius", 24) * sc;
-  const nw   = cssNum("--zn-dock-notch-half-width", 42) * sc;
+  const nw   = cssNum("--zn-dock-notch-half-width", 32) * sc;
   const nd   = cssNum("--zn-dock-notch-depth", 32) * sc;
   const pillW = screen.clientWidth - 2 * side;
   if(pillW <= 0) return;

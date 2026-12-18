@@ -2,11 +2,14 @@ package app.znote.data
 
 import android.content.ContentValues
 import android.database.Cursor
+import app.znote.model.DefaultTypePatches
 import app.znote.model.Dir
+import app.znote.model.PlanItem
 import app.znote.model.PropDef
 import app.znote.model.SortSpec
 import app.znote.model.TypeDef
 import app.znote.model.TypeDefCodec
+import app.znote.model.TypeDraft
 import app.znote.model.Value
 import app.znote.model.ValueCodec
 import app.znote.model.ValueType
@@ -23,26 +26,39 @@ data class BlockSummary(
     /**
      * 文本内容。
      *
-     * ⚠️ 阶段 A 只有一个文本属性 `body`（`ui_hint = Title`），**没有独立的标题字段** ——
-     *    字段名用 `body` 而不是 `title` 是为了避免这个误导（`title` 读起来像"标题"，
-     *    实际存的是用户写的那段内容）。
+     * ⚠️ 这是**正文**（`ui_hint = Body` 的 `body` 属性），**不是标题**。
+     *    标题是独立属性 `title`（`ui_hint = Title`），见 [BlockSummary.title]。
      */
     val body: String,
     val status: String?,
     val updatedAt: Long,
+    /**
+     * 条目标题（`ui_hint = Title` 的 `title` 属性）—— **T-P0-25**。
+     *
+     * ⚠️ **旧数据没有这个属性** → 回落规则见 [NoteStore.detail]：
+     *    `title` 为空时用 `body` 首行顶上（详见 `docs/TASKS.md` T-P0-25 的验收列）。
+     *    回落只发生在**读取侧**；落盘侧仍写 `title` 属性本身（不写库列 —— D31）。
+     */
+    val title: String = "",
 )
 
 /** 条目的详情。 */
 data class BlockDetail(
     val id: String,
     val typeId: String,
-    /** 同 [BlockSummary.body] —— 阶段 A 无独立标题字段。 */
+    /** 正文（`ui_hint = Body` 的 `body` 属性）。 */
     val body: String,
     val status: String?,
     val tags: List<String>,
     val due: String?,
     val createdAt: Long,
     val updatedAt: Long,
+    /**
+     * 条目标题（`ui_hint = Title` 的 `title` 属性）—— **T-P0-25**。
+     *
+     * ⚠️ 旧数据无此属性 → 读取侧回落（见 [NoteStore.detail]）。
+     */
+    val title: String = "",
 )
 
 /**
@@ -173,6 +189,150 @@ class NoteStore(private val db: ZNoteDb) {
         types[DEFAULT_TYPE_ID] = defaultTypeDef()
     }
 
+    // ------------------------------------------------- 类型定义的写操作（T-P0-05）
+
+    /**
+     * 新建一个类型 —— 写入 `type:<typeId>` 块 + 最小出厂属性集。
+     *
+     * ## 幂等
+     *
+     * 同一个 `typeId` **重复调用不产生副作用**：已存在（且未删）时直接返回 `false`，
+     * **一个键都不写**（与 [migrateDefaultType] 的「已是目标形态 → 连事务都不开」同一道保险）。
+     * ⚠️ **已删的类型**（块级墓碑）**不算存在** → 允许重建：块级墓碑 + 普通写入是
+     *    **同一层级** → LWW → **再写一次即复活**（`SPEC-core-model.md` §3.6.3 / §3.6.5）。
+     *
+     * ## 事务边界
+     *
+     * **整个类型定义在一个事务里写** —— 与 [migrateDefaultType] 同理：
+     * `label` / `schema_version` / `sort` 段 / `prop` 段都是**解码必填字段**
+     * （`TypeDefCodec` 缺任一个 → 整个类型解码失败 → **类型从注册表消失**）。
+     * 逐键裸写时进程在两个必填键之间被杀 → 老库留下半截定义 → 下次启动这个类型读不出来。
+     * 事务保证「要么全写进去，要么什么都没写」。
+     *
+     * ## 只改明确键
+     *
+     * 只写这个新类型自己的 `type:<typeId>` 块 —— **不碰任何其它块**（尤其不碰条目）。
+     *
+     * ## 注册表同步
+     *
+     * 写完**同步 `types` 注册表**（[loadTypes] 的同等路径）→ 类型**立即**出现在类型列表，
+     * 不需要重启 App（验收 A1）。
+     *
+     * @param typeId ASCII 标识符（`[A-Za-z0-9_-]{1,64}`）—— 校验走
+     *   [app.znote.model.TypeDefCodec.isValidIdentifier]，**中文只能作 label**。
+     * @param label 显示名（可空 → 回落成 type_id）。
+     * @return 是否真的建了（`false` = 已存在或 typeId 非法）。
+     */
+    fun createType(typeId: String, label: String): Boolean {
+        // ⚠️ **先校验再落库** —— 非法 type_id 写进去 = 一个解不回来的类型（解码失败 → 从注册表消失）。
+        if (!TypeDefCodec.isValidIdentifier(typeId)) return false
+        val blockId = typeBlockId(typeId)
+
+        // ---- 幂等：已存在（未删）→ 一个键都不写 ----
+        // ⚠️ 查「未删」而不是「存在」→ 已删的类型允许重建（块级墓碑 + 写入 = 同层级 → LWW 复活）。
+        if (typeExists(blockId)) return false
+
+        val now = System.currentTimeMillis()
+        // ⚠️ **块的写入用 CONFLICT_IGNORE**：已删的块行仍在（墓碑保留），
+        //    REPLACE 会把整行删掉重插 → 墓碑连同 `deleted_lamport` 一起消失（D14）。
+        //    IGNORE 命中已删的行 → 下面 `restoreBlock` 把它翻回存活。
+        writable.insertWithOnConflict(
+            ZNoteDb.TABLE_BLOCKS, null,
+            ContentValues().apply {
+                put("id", blockId)
+                put("type_id", TYPE_DEF_TYPE_ID)
+                put("created_at", now)
+                put("updated_at", now)
+            },
+            android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE,
+        )
+
+        val entries = TypeDraft.newTypeEntries(typeId, label)
+        writable.beginTransaction()
+        try {
+            for ((key, value) in entries) {
+                putProperty(blockId, key, value, now)
+            }
+            writable.setTransactionSuccessful()
+        } finally {
+            writable.endTransaction()
+        }
+
+        // ⚠️ **复活已删的块**（如果这个 type_id 之前被删过）——
+        //    块级墓碑 + 属性写入是同一层级 → 墓碑会被写入清掉（`putProperty` 里 `deleted = 0`），
+        //    但**块行自己的 `deleted` 标记**要显式翻回。
+        restoreBlock(blockId)
+
+        // 重新载入 → `types` 里的定义与库里一致（类型立即可见，验收 A1）
+        loadTypes()
+        return true
+    }
+
+    /**
+     * 删除一个类型 —— **写块级墓碑**（决策①）。
+     *
+     * ## 绝不物理删除
+     *
+     * 只对 `type:<typeId>` 块写 `deleted = 1`（[deleteBlock] 的语义）——
+     * 墓碑永远保留（D14 / `CLAUDE.md` §7.2）→ **可撤销**（[restoreType]）。
+     *
+     * ## 不碰条目（决策①）
+     *
+     * 该类型下的条目 `type_id` **不动**、`status` **不动** → 条目还在、内容保留。
+     * ⚠️ **不做「条目落到收集箱」**：那要改每条目的 `type_id` + `status`，
+     *    而条目是历史数据、类型定义可恢复 → 两者**无法同步恢复**；
+     *    「删除类型」与「迁移条目」是两件事。
+     *
+     * ## 幂等
+     *
+     * 已删的类型再删一次 → `false`（块级墓碑已写过了，不再写第二遍）。
+     *
+     * @return 是否真的删了（`false` = 不存在 / 已删 / 是出厂默认类型）。
+     */
+    fun deleteType(typeId: String): Boolean {
+        // ⚠️ **出厂默认类型不可删** —— 它是捕获的固定落点（`capture` 默认 `typeId = todo`）
+        //    与「待整理」的数据源（`status == inbox` 挂在 `type:todo` 上）。
+        //    删了它 = 捕获功能直接坏掉（捕获时找不到类型定义 → 属性写不进去）。
+        if (typeId == DEFAULT_TYPE_ID) return false
+        if (!TypeDefCodec.isValidIdentifier(typeId)) return false
+        val blockId = typeBlockId(typeId)
+        // ⚠️ **幂等**：已删（块级墓碑已写）→ 不重复写
+        if (!typeExists(blockId)) return false
+        val ok = deleteBlock(blockId)
+        if (ok) loadTypes()
+        return ok
+    }
+
+    /**
+     * 恢复一个类型 —— **翻转块级状态**（§3.6.5）。
+     *
+     * ⚠️ **不是「重新写一遍定义」** —— 那会覆盖用户在类型存活期间的任何改动
+     *    （虽然本轮没有编辑 UI，但语义上必须对）。
+     * ⚠️ `deleted_lamport` **必须大于删除时的值** → 逻辑时钟保证（§3.6.3 的大者胜）。
+     *
+     * ## 幂等
+     *
+     * 恢复一个**没被删**的类型 → `false`（不重复翻转状态）。
+     *
+     * @return 是否真的恢复了。
+     */
+    fun restoreType(typeId: String): Boolean {
+        if (!TypeDefCodec.isValidIdentifier(typeId)) return false
+        val blockId = typeBlockId(typeId)
+        val ok = restoreBlock(blockId)
+        if (ok) loadTypes()
+        return ok
+    }
+
+    /** 类型的块 id —— `type:<typeId>`。 */
+    private fun typeBlockId(typeId: String): String = "type:$typeId"
+
+    /** 该类型的块**是否存在且未删**（幂等判据）。 */
+    private fun typeExists(blockId: String): Boolean = writable.rawQuery(
+        "SELECT 1 FROM $TABLE_BLOCKS WHERE id = ? AND deleted = 0",
+        arrayOf(blockId),
+    ).use { c -> c.moveToFirst() }
+
     /**
      * 出厂默认类型的**定点补丁** —— 只改明确列出的键，**不碰用户的其它修改**。
      *
@@ -193,27 +353,77 @@ class NoteStore(private val db: ZNoteDb) {
      * ⚠️ **只改这一个扁平键** —— 不碰 `label` / `values` / `defaults` / `sort_spec`
      *    （那些用户可能改过；且「类型管理页」S10/S11 本轮未做 → 用户目前**没有能力**
      *    改 `ui_hint` → 这个补丁不会覆盖任何用户改动）。
+     *
+     * ## V2.46 的补丁（T-P0-25：标题属性）
+     *
+     * ① 补 `prop/title/...`（新属性：`label` / `value_type` / `ui_hint` / `required` / `max_len`）；
+     * ② 把 `prop/body/ui_hint` 从 `Title` 改成 `Body`（正文区）。
+     *
+     * ## V2.47 的补丁（T-P0-08：今日屏三属性）
+     *
+     * ④ 补 `prop/plan/…` / `prop/est/…` / `prop/prio/…`（含 Enum 的 `values/<字面量>/…` 扁平键）。
+     *    键值**不在本文件里写死** —— 由 `DefaultTypePatches` 从 [app.znote.model.PlanProps] 编码得出
+     *    → 与新建库（[defaultTypeDef]）同源，两处不可能漂移。
+     *
+     * ⚠️ **幂等**：补丁规则本体是 `DefaultTypePatches`（纯函数）→ 已是目标形态时差异集为空，
+     *    这里**连事务都不开**（第二道保险）。
+     * ⚠️ **不覆盖用户改动**：只补**缺失**的键；`body` 的 `label` / `required` / `max_len`
+     *    一律不碰（用户可能改过名字或必填性）。
      */
     private fun migrateDefaultType() {
         val blockId = "type:$DEFAULT_TYPE_ID"
-        val current = types[DEFAULT_TYPE_ID] ?: return
-        val dueProp = current.prop("due") ?: return
-        if (dueProp.uiHint == app.znote.model.UiHint.ROW) return
-        putProperty(
-            blockId,
-            "prop/due/ui_hint",
-            Value.Text(app.znote.model.UiHint.ROW.literal),
-            System.currentTimeMillis(),
-        )
+        if (!types.containsKey(DEFAULT_TYPE_ID)) return
+        val now = System.currentTimeMillis()
+
+        // ---- 第一步：算出「库现状 → 目标形态」的**差异**（规则本体是纯函数 → 可 JVM 单测）----
+        // ⚠️ `readTypeEntries` 已排除属性级墓碑 → 墓碑行算「不存在」，会被补丁（重新写入）复活。
+        val existing = readTypeEntries(blockId) ?: return
+        val before = existing.toMap()
+        val toWrite = DefaultTypePatches.apply(existing)
+            .filter { (key, value) -> before[key] != value }
+        // ⚠️ **已是目标形态 → 一个键都不写、连事务都不开**（幂等的第一道保险）
+        if (toWrite.isEmpty()) return
+
+        // ---- 第二步：一个事务写完全部差异 ----
+        // ⚠️ **必须事务包裹**：`prop/title/label` 与 `prop/title/value_type` 是**解码必填字段**
+        //    （`TypeDefCodec` 缺任一个 → 整个 `type:todo` 解码失败 → 类型从注册表消失）。
+        //    若逐键裸写，进程在两个必填键之间被杀 → 老库留下半截定义 → 下次启动整个类型读不出来。
+        //    事务保证「要么全写进去，要么什么都没写」。
+        writable.beginTransaction()
+        try {
+            for ((key, value) in toWrite) {
+                putProperty(blockId, key, value, now)
+            }
+            writable.setTransactionSuccessful()
+        } finally {
+            writable.endTransaction()
+        }
+
         // 重新载入 → `types` 里的定义与库里一致
         loadTypes()
     }
 
     /**
+     * 取文本的**首行** —— 标题回落规则的核心（T-P0-25）。
+     *
+     * ⚠️ 规则本体在 [app.znote.model.Titles]（纯函数 → 可 JVM 单测）；
+     *    这里只是转发，避免数据层与 model 层各写一份。
+     */
+    internal fun firstLine(text: String): String = app.znote.model.Titles.firstLine(text)
+
+    /**
      * 默认类型定义 —— `type:todo`。
      *
      * 与 `docs/SPEC-core-model.md` §1.4 的示例同构。
-     * **只保留阶段 A 用得到的属性**：正文（Title）、状态（Enum）、标签、截止。
+     * **只保留用得到的属性**：标题（Title）、正文（Body）、状态（Enum）、标签、截止，
+     * 外加今日屏的三个（`plan` / `est` / `prio` —— 定义在 [app.znote.model.PlanProps]，
+     * 与迁移补丁同源）与可持有 `Ref` 的 `source`（定义在 [app.znote.model.SourceProps]，
+     * 与迁移补丁同源 —— **反向链接的数据基础**）。
+     *
+     * ⚠️ **标题与正文是两个属性**（T-P0-25）：
+     *    `title` 是 `ui_hint = Title` 的**标题区**，`body` 是 `ui_hint = Body` 的**正文区**
+     *    （`docs/SPEC-editor.md` §3.1 的五区骨架）。
+     *    ⚠️ 此前 `body` 自己是 `Title` hint → 只有一个区，标题与正文挤在同一段里。
      */
     private fun defaultTypeDef(): TypeDef = TypeDef(
         typeId = DEFAULT_TYPE_ID,
@@ -221,9 +431,14 @@ class NoteStore(private val db: ZNoteDb) {
         icon = null,
         props = listOf(
             PropDef(
-                key = "body", label = "内容", valueType = ValueType.TEXT,
-                values = emptyList(), required = true, writer = app.znote.model.Writer.USER,
+                key = "title", label = "标题", valueType = ValueType.TEXT,
+                values = emptyList(), required = false, writer = app.znote.model.Writer.USER,
                 uiHint = app.znote.model.UiHint.TITLE, defaultValue = null, maxLen = 8192,
+            ),
+            PropDef(
+                key = "body", label = "正文", valueType = ValueType.TEXT,
+                values = emptyList(), required = false, writer = app.znote.model.Writer.USER,
+                uiHint = app.znote.model.UiHint.BODY, defaultValue = null, maxLen = 8192,
             ),
             PropDef(
                 key = "status", label = "状态", valueType = ValueType.ENUM,
@@ -248,7 +463,8 @@ class NoteStore(private val db: ZNoteDb) {
                 //    且 core-model §11.2 的预置视图把 `due` 当**日期维度**用。
                 uiHint = app.znote.model.UiHint.ROW, defaultValue = null, maxLen = null,
             ),
-        ),
+        ) + app.znote.model.PlanProps.all   // plan / est / prio（T-P0-08，见 PlanProps）
+            + app.znote.model.SourceProps.all,   // source（T-P0-07 · 可持有 Ref 的属性，见 SourceProps）
         defaults = mapOf("status" to Value.Enum("inbox")),
         sortSpec = SortSpec(primary = app.znote.model.SortKey("body", Dir.ASC), fallback = null),
         schemaVersion = 3,
@@ -301,6 +517,13 @@ class NoteStore(private val db: ZNoteDb) {
 
         // 正文
         putProperty(blockId, "body", Value.Text(text), now)
+        // 标题（T-P0-25）—— **同时写 title 与 body**：
+        // 捕获是一段连续文本 → 首行当标题、整段当正文；
+        // 旧数据（只有 body）靠**读取侧回落**补齐标题，不必回填写库。
+        val title = firstLine(text)
+        if (title.isNotEmpty()) {
+            putProperty(blockId, "title", Value.Text(title), now)
+        }
         // 默认值（阶段 A 只有 status）
         def?.defaults?.forEach { (k, v) -> putProperty(blockId, k, v, now) }
 
@@ -585,6 +808,127 @@ class NoteStore(private val db: ZNoteDb) {
         arrayOf(typeId, limit.toString()),
     )
 
+    /**
+     * 今日屏「今日」页签的计划项 —— `plan` 属性为 `true` 的块 —— **T-P0-08**。
+     *
+     * ## 为什么单独一条查询
+     *
+     * 需要的字段是 `title / body / status / due / est / prio` 六件套
+     * （[app.znote.data.BlockSummary] 只有前三件的一半），且这六件是**EAV 属性**不是表列
+     * （`CLAUDE.md` §1.3.8）→ 只能按块 id 批量取属性再装配。
+     *
+     * ## 排序
+     *
+     * 这里给的是**库侧默认顺序**（`updated_at DESC`，与其他列表查询一致）；
+     * 「今日」页签的最终顺序由本地顺序表决定 → 调用方用
+     * [app.znote.model.PlanText.order] 再排一次（纯函数，可单测）。
+     *
+     * ⚠️ **不过滤终态**：今日页签要显示已完成项（带删除线 + 降透明度，原型
+     *    `index.html:2521-2539` 的 `planCard`）→ 过滤会把用户刚划掉的项直接藏起来，
+     *    用户看不到「我刚才完成了什么」。
+     * ⚠️ **不限定 `type:todo`**：`plan` 是属性，谁挂上谁就进今日页；
+     *    硬编码类型 id 会让「自定义类型也能进计划」在将来失效。
+     */
+    fun listPlanItems(): List<PlanItem> {
+        val meta = mutableListOf<Triple<String, String, Long>>()
+        writable.rawQuery(
+            // ⚠️ 与 [listByStatus] 同理：**不依赖 JSON1**（AOSP 的 SQLite 是否带
+            //    json_extract 不能靠推算），改用对 JSON 编码的精确 LIKE 匹配。
+            //    `Value.Bool(true)` 编码为 `{"t":"Bool","v":true}` → 匹配 '%"v":true%'。
+            """
+            SELECT b.id, b.type_id, b.updated_at FROM $TABLE_BLOCKS b
+            JOIN $TABLE_PROPERTIES p ON p.block_id = b.id AND p.key = 'plan' AND p.deleted = 0
+            WHERE b.deleted = 0 AND p.value LIKE ?
+            ORDER BY b.updated_at DESC
+            """.trimIndent(),
+            arrayOf("%\"v\":true%"),
+        ).use { c ->
+            while (c.moveToNext()) {
+                meta += Triple(c.getString(0), c.getString(1), c.getLong(2))
+            }
+        }
+        if (meta.isEmpty()) return emptyList()
+
+        val props = propertiesOf(meta.map { it.first }, PLAN_ITEM_KEYS)
+        return meta.map { (id, _, updatedAt) ->
+            val p = props[id]
+            val body = (p?.get("body") as? Value.Text)?.v.orEmpty()
+            PlanItem(
+                id = id,
+                // ⚠️ 标题回落与 `detail` 同一条规则（T-P0-25）——
+                //    否则同一块在列表与详情页显示两个不同的标题。
+                title = app.znote.model.Titles.fallback((p?.get("title") as? Value.Text)?.v, body),
+                body = body,
+                status = (p?.get("status") as? Value.Enum)?.v,
+                due = (p?.get("due") as? Value.Date)?.v?.takeIf { it.isNotBlank() },
+                estMin = (p?.get("est") as? Value.Num)?.v?.toInt(),
+                prio = (p?.get("prio") as? Value.Enum)?.v,
+                updatedAt = updatedAt,
+            )
+        }
+    }
+
+    /**
+     * 队列页签的「到期」分组 —— `due` 非空且状态**不是终态** —— **T-P0-08**。
+     *
+     * ## 终态**从 `type_def` 推导**，不硬编码 `"done"`
+     *
+     * 「哪些状态算终态」是类型定义的一部分（`ValueOption.terminal`，`SPEC-core-model.md` §1.2）。
+     * 写死 `"done"` 的后果：用户自定义类型里把「已归档」等状态标成 terminal 时，
+     * 那些块会**继续出现在到期列表里** —— 而这正是「类型即数据」（D31）要消灭的那类硬编码。
+     *
+     * ⚠️ 终态集合取**所有已注册类型的并集**（查询不 JOIN 类型，无法逐块挑表）——
+     *    字面量都是全局语义（`done` / `archived` …），并集是安全的超集。
+     *    块没有 `status` 属性时**保留**（它没被标成终态）。
+     *
+     * ## 排序
+     *
+     * 按 `due` **升序**（越早越靠前）：`Value.Date` 编码为 `{"t":"Date","v":"<ISO8601>"}`，
+     * 前缀恒定 → 对 `p.value` 排序等价于按日期排序。
+     *
+     * @param limit 上限 —— 队列页只展示前几条，默认 100 足够（超出说明用户该去「全部」页）。
+     */
+    fun listDueOpen(limit: Int = 100): List<BlockSummary> {
+        val terminal = terminalStatusLiterals()
+        // ⚠️ 终态过滤用**参数化 LIKE**（字面量受 `[A-Za-z0-9_-]+` 约束 → 不含引号/通配符）；
+        //    不用 `json_extract`，理由同 [listByStatus]。
+        val terminalFilter = terminal.joinToString("") {
+            " AND NOT EXISTS (" +
+                "SELECT 1 FROM $TABLE_PROPERTIES s " +
+                "WHERE s.block_id = b.id AND s.key = 'status' AND s.deleted = 0 AND s.value LIKE ?)"
+        }
+        val args = mutableListOf(
+            "%\"t\":\"Date\"%",   // `due` 是 Date 而非别的类型
+            "%\"v\":\"\"%",       // 排除空串日期（`{"t":"Date","v":""}`）
+        )
+        terminal.forEach { args += "%\"v\":\"$it\"%" }
+        args += limit.toString()
+
+        return queryBlocks(
+            """
+            SELECT b.id, b.type_id, b.updated_at FROM $TABLE_BLOCKS b
+            JOIN $TABLE_PROPERTIES p ON p.block_id = b.id AND p.key = 'due' AND p.deleted = 0
+            WHERE b.deleted = 0 AND p.value LIKE ? AND p.value NOT LIKE ?$terminalFilter
+            ORDER BY p.value ASC LIMIT ?
+            """.trimIndent(),
+            args.toTypedArray(),
+        )
+    }
+
+    /**
+     * 所有已注册类型的 `status` 属性里 `terminal = true` 的字面量。
+     *
+     * ⚠️ 类型定义里没有 `status` 属性 → 该类型不贡献任何终态（它的块永远算「未完成」）。
+     *
+     * ⚠️ **公开**（T-P0-08 的 HomeScreen 要用）：今日屏的状态点要做「终态 ↔ 非终态」切换，
+     *    判断「现在是不是终态」必须按 `type_def` 推导 —— 在 UI 里写 `== "done"` 会
+     *    让自定义类型的新终态失效（D31「类型即数据」）。
+     */
+    fun terminalStatusLiterals(): Set<String> =
+        types.values.flatMap { def ->
+            def.prop("status")?.values?.filter { it.terminal }?.map { it.value }.orEmpty()
+        }.toSet()
+
     fun detail(blockId: String): BlockDetail? {
         writable.rawQuery(
             "SELECT id, type_id, created_at, updated_at FROM $TABLE_BLOCKS WHERE id = ? AND deleted = 0",
@@ -595,15 +939,19 @@ class NoteStore(private val db: ZNoteDb) {
             val typeId = c.getString(1)
             val createdAt = c.getLong(2)
             val updatedAt = c.getLong(3)
+            val body = propertyText(blockId, "body").orEmpty()
             return BlockDetail(
                 id = id,
                 typeId = typeId,
-                body = propertyText(blockId, "body").orEmpty(),
+                body = body,
                 status = propertyText(blockId, "status"),
                 tags = propertyTags(blockId, "tags"),
                 due = propertyText(blockId, "due"),
                 createdAt = createdAt,
                 updatedAt = updatedAt,
+                // ⚠️ **标题回落**（T-P0-25）：`title` 属性不存在（旧数据）→ 用正文首行顶上。
+                //    回落只在**读取侧**发生 → 不回写库里（不制造写放大，也不覆盖用户的空标题）。
+                title = app.znote.model.Titles.fallback(propertyText(blockId, "title"), body),
             )
         }
     }
@@ -965,14 +1313,17 @@ class NoteStore(private val db: ZNoteDb) {
     // ---------------------------------------------------------------- 视图与导出
 
     /**
-     * 一个参与 filter 求值的**候选块** —— 摘要 + 它��全部属性。
+     * 一个参与 filter 求值的**上下文** —— id + 类型 + 它的全部属性。
      *
      * ⚠️ filter 可能引用**任意属性**（不只是 body/status/tags/due）→
      *    所以必须带上**全部存活属性**（已删除的属性级墓碑不算 —— 属性不存在）。
+     *
+     * ⚠️ **不要摘要** —— 计数路径不需要 body/title（`status` 就在属性里）→
+     *    省掉逐块 `detail()` 的 N+1 读取。
      */
-    data class FilterCandidate(
-        /** 条目摘要。 */
-        val summary: BlockSummary,
+    data class FilterSubject(
+        /** 条目 ID。 */
+        val id: String,
         /** 类型 ID。 */
         val typeId: String,
         /** 全部存活属性（key → 值）。 */
@@ -980,39 +1331,94 @@ class NoteStore(private val db: ZNoteDb) {
     )
 
     /**
-     * 全部**存活**块的候选列表 —— 供 filter 求值用。
+     * 候选块（filter 求值用）—— **属性批量取**，不是逐块。
      *
      * ⚠️ **不为视图写第二套查询逻辑**（`SPEC-core-model.md` §11.2.2 的设计意图）：
      *    预置视图是**预置 filter**，筛选统一走 filter 表达式 → 用户改一个预置视图
      *    就变成用户自己的视图，底层仍是同一条表达式。
      *
-     * ⚠️ 个人自用工具的数据量下，逐块求值的开销可接受（IO 线程，不在首帧路径上）。
+     * @param propertyKey **结构性预筛**（如 `"due"`）：只取**确实有这个属性**的块。
+     *   ⚠️ 这**不是业务筛选** —— 只是把「`has due`」这类**存在性**条件提前到 SQL，
+     *      避免为了算一个计数把整表拉进内存。
+     *   ⚠️ `null` = 不预筛（全部存活块）。
      */
-    fun filterCandidates(): List<FilterCandidate> {
-        val out = mutableListOf<FilterCandidate>()
-        writable.rawQuery(
+    fun filterSubjects(propertyKey: String?): List<FilterSubject> {
+        val rows = mutableListOf<Pair<String, String>>()
+        val sql = if (propertyKey == null) {
             """
             SELECT b.id, b.type_id FROM $TABLE_BLOCKS b
             WHERE b.deleted = 0 AND b.type_id != ?
             ORDER BY b.updated_at DESC
-            """.trimIndent(),
-            arrayOf(TYPE_DEF_TYPE_ID),
-        ).use { c ->
+            """.trimIndent()
+        } else {
+            """
+            SELECT b.id, b.type_id FROM $TABLE_BLOCKS b
+            WHERE b.deleted = 0 AND b.type_id != ?
+              AND EXISTS (SELECT 1 FROM $TABLE_PROPERTIES p
+                          WHERE p.block_id = b.id AND p.key = ? AND p.deleted = 0)
+            ORDER BY b.updated_at DESC
+            """.trimIndent()
+        }
+        val args = if (propertyKey == null) {
+            arrayOf(TYPE_DEF_TYPE_ID)
+        } else {
+            arrayOf(TYPE_DEF_TYPE_ID, propertyKey)
+        }
+        writable.rawQuery(sql, args).use { c ->
             while (c.moveToNext()) {
-                val id = c.getString(0)
-                val typeId = c.getString(1)
-                val d = detail(id) ?: continue
-                out += FilterCandidate(
-                    summary = BlockSummary(
-                        id = d.id,
-                        typeId = d.typeId,
-                        body = d.body,
-                        status = d.status,
-                        updatedAt = d.updatedAt,
-                    ),
-                    typeId = typeId,
-                    properties = blockProperties(id),
-                )
+                rows += c.getString(0) to c.getString(1)
+            }
+        }
+        if (rows.isEmpty()) return emptyList()
+        // ⚠️ **批量取属性**（每 500 个一批）—— 逐块取就是 N+1。
+        val props = propertiesOfAll(rows.map { it.first })
+        return rows.map { (id, typeId) ->
+            FilterSubject(id = id, typeId = typeId, properties = props[id].orEmpty())
+        }
+    }
+
+    /**
+     * 按 ID 取条目摘要 —— **批量**（供「已筛出 id 列表 → 装配摘要」用）。
+     *
+     * ⚠️ 返回顺序 = **SQL 结果顺序**（不是入参顺序）→ 调用方要保序请自己按 id 映射。
+     */
+    fun summariesOf(ids: List<String>): List<BlockSummary> {
+        if (ids.isEmpty()) return emptyList()
+        val out = mutableListOf<BlockSummary>()
+        // ⚠️ `IN` 的参数个数有上限（老 SQLite 是 999）→ 按 500 分批。
+        ids.chunked(500).forEach { chunk ->
+            val placeholders = chunk.joinToString(",") { "?" }
+            out += queryBlocks(
+                """
+                SELECT b.id, b.type_id, b.updated_at FROM $TABLE_BLOCKS b
+                WHERE b.id IN ($placeholders) AND b.deleted = 0
+                """.trimIndent(),
+                chunk.toTypedArray(),
+            )
+        }
+        return out
+    }
+
+    /**
+     * 批量取一批块的**全部存活属性**（key → 值）—— 不按 key 过滤。
+     *
+     * ⚠️ 解码失败**跳过该属性**（与 [propertyText] 同一条纪律：脏数据不能让整屏崩）。
+     * ⚠️ `IN` 的参数个数有上限 → 按 500 分批（同 [summariesOf]）。
+     */
+    private fun propertiesOfAll(ids: List<String>): Map<String, List<Pair<String, Value>>> {
+        if (ids.isEmpty()) return emptyMap()
+        val out = HashMap<String, MutableList<Pair<String, Value>>>(ids.size)
+        ids.chunked(500).forEach { chunk ->
+            val placeholders = chunk.joinToString(",") { "?" }
+            writable.rawQuery(
+                "SELECT block_id, key, value FROM $TABLE_PROPERTIES " +
+                    "WHERE block_id IN ($placeholders) AND deleted = 0",
+                chunk.toTypedArray(),
+            ).use { c ->
+                while (c.moveToNext()) {
+                    val v = runCatching { ValueCodec.decode(c.getString(2)) }.getOrNull() ?: continue
+                    out.getOrPut(c.getString(0)) { mutableListOf() } += c.getString(1) to v
+                }
             }
         }
         return out
@@ -1170,7 +1576,7 @@ class NoteStore(private val db: ZNoteDb) {
         }
         if (meta.isEmpty()) return emptyList()
 
-        // ---- 第二步：一次拿回全部 body / status
+        // ---- 第二步：一次拿回全部 body / status / title
         val ids = meta.map { it.first }
         // ⚠️ **用「blockId → (key → 文本)」两层结构**，不要把 body/status 挤进同一个
         //    Pair —— 两者缺失时的 fallback 会互相串味（body 缺失时可能被填成 status 的值）。
@@ -1182,7 +1588,7 @@ class NoteStore(private val db: ZNoteDb) {
             writable.rawQuery(
                 """
                 SELECT block_id, key, value FROM $TABLE_PROPERTIES
-                WHERE block_id IN ($placeholders) AND key IN ('body','status') AND deleted = 0
+                WHERE block_id IN ($placeholders) AND key IN ('body','status','title') AND deleted = 0
                 """.trimIndent(),
                 chunk.toTypedArray(),
             ).use { c ->
@@ -1191,7 +1597,7 @@ class NoteStore(private val db: ZNoteDb) {
                     val key = c.getString(1)
                     val v = runCatching { ValueCodec.decode(c.getString(2)) }.getOrNull() ?: continue
                     val text = ValueCodec.asText(v) ?: continue
-                    props.getOrPut(blockId) { HashMap(2) }[key] = text
+                    props.getOrPut(blockId) { HashMap(3) }[key] = text
                 }
             }
         }
@@ -1199,14 +1605,17 @@ class NoteStore(private val db: ZNoteDb) {
         // ---- 装配
         return meta.map { (id, typeId, updatedAt) ->
             val p = props[id]
+            val body = p?.get("body").orEmpty()
             BlockSummary(
                 id = id,
                 typeId = typeId,
                 // ⚠️ **body 缺失 → 空串**（同 `detail` 的 `propertyText(...).orEmpty()`）
-                body = p?.get("body").orEmpty(),
+                body = body,
                 // ⚠️ **status 缺失 → null**（同 `detail` 的 `propertyText(...)`）
                 status = p?.get("status"),
                 updatedAt = updatedAt,
+                // ⚠️ **标题回落**（T-P0-25）：与 `detail` 同一规则 —— `title` 缺失 → 正文首行。
+                title = app.znote.model.Titles.fallback(p?.get("title"), body),
             )
         }
     }
@@ -1235,6 +1644,196 @@ class NoteStore(private val db: ZNoteDb) {
         }
     }
 
+    // ------------------------------------------------------- 反向链接（T-P0-07）
+
+    /**
+     * **谁引用了我** —— 引用了 `targetId` 的条目 —— **T-P0-07**。
+     *
+     * ## 判定规则（不硬编码属性名）
+     *
+     * ① **哪些属性算引用** → 由**类型定义**决定：任何 `value_type == Ref` 的属性
+     *    （[app.znote.model.Refs.refPropKeys]）。出厂的 `"source"` 只是其中一个；
+     *    自定义类型的任意 `Ref` 属性同样算数（D31「类型即数据」）。
+     * ② **值的类型怎么判** → **按值的 JSON `t` 字段**（`{"t":"Ref","v":[...]}`）。
+     *    一个 `Text` 值哪怕内容与块 id 一模一样，**不算引用**；
+     *    反过来，声明为 `Ref` 的属性若被写成 `Text`，**也不算引用**。
+     *    判定规则在 [app.znote.model.Refs]（纯函数 → 可 JVM 单测）。
+     *
+     * ## 为什么不用 JSON1
+     *
+     * `json_extract` 在 SQLite 3.38.0 之前是**编译期可选扩展**，AOSP 是否编译取决于分支
+     * —— **不能靠推算**（V2.4 的教训）。一旦不可用，`json_extract` 会抛
+     * `SQLiteException: no such function` → **整个关联区崩掉**。
+     * 因此这里**在 SQL 层不做类型判定**：SQL 只负责捞出「候选块 + 这些 `Ref` 属性的原始值」，
+     * 类型判定交给 Kotlin 侧按 `t` 字段做（[app.znote.model.Refs.isRefJson]）。
+     *
+     * ## 避免 N+1
+     *
+     * ① 候选块**一次查完**（不是逐块查）；
+     * ② 这些块的 `Ref` 属性**一次批量取**（[propertiesOf]）；
+     * ③ 命中的引用方**一次批量取摘要**（[summariesOf]）。
+     *
+     * @param targetId 被引用的条目 id。
+     * @param limit 最多返回几条（列表视图需要截断）。
+     * @return 引用了 `targetId` 的条目摘要（按 `updated_at` 倒序）。
+     */
+    fun referrersOf(targetId: String, limit: Int = 50): List<BlockSummary> {
+        if (targetId.isEmpty()) return emptyList()
+
+        // ---- ① 哪些属性可能是 `Ref`（由类型定义决定，不硬编码属性名）----
+        val refKeys = app.znote.model.Refs.refPropKeys(types.values)
+        if (refKeys.isEmpty()) return emptyList()
+
+        // ---- ② 一次查完「候选块 + 它们的 `Ref` 属性原始值」----
+        // ⚠️ SQL 只按**属性名**预筛（那是类型定义给出的键集合，不是业务硬编码）；
+        //    值的类型判定在 Kotlin 侧做（见上面的说明）。
+        val keyFilter = refKeys.joinToString(",", prefix = "(", postfix = ")") { "'$it'" }
+        val candidates = mutableListOf<Pair<String, String>>()   // blockId → 原始 JSON
+        writable.rawQuery(
+            """
+            SELECT p.block_id, p.value FROM $TABLE_PROPERTIES p
+            JOIN $TABLE_BLOCKS b ON b.id = p.block_id AND b.deleted = 0
+            WHERE p.deleted = 0 AND p.key IN $keyFilter
+            """.trimIndent(),
+            null,
+        ).use { c ->
+            while (c.moveToNext()) {
+                candidates += c.getString(0) to c.getString(1)
+            }
+        }
+        if (candidates.isEmpty()) return emptyList()
+
+        // ---- ③ 按值的 `t` 字段判类型 + 判是否引用了目标 ----
+        val referrerIds = LinkedHashSet<String>()
+        for ((blockId, json) in candidates) {
+            if (blockId == targetId) continue   // 自引用不算
+            // ⚠️ **一次解码判两件事**（是不是 `Ref` 值 + 是否含目标）——
+            //    解两次 = 每行候选白解一遍。
+            if (app.znote.model.Refs.jsonReferences(json, targetId)) {
+                referrerIds += blockId
+            }
+        }
+        if (referrerIds.isEmpty()) return emptyList()
+
+        // ---- ④ 一次批量取摘要 ----
+        return summariesOf(referrerIds.toList()).take(limit)
+    }
+
+    /**
+     * 解析某条目上的**引用目标** —— **实时解析**，不存标题快照。
+     *
+     * ## 为什么不存快照
+     *
+     * `SPEC-editor.md` §3.6.3 硬规则①：快照会与源标题分叉（改了标题，任务侧还显示旧名），
+     * 且快照是**纯 UI 派生数据**却要进同步载荷却不参与仲裁 → 一律**实时解析**。
+     *
+     * ## 解析规则
+     *
+     * - **逐个 `Ref` 属性**解析 → `属性 key → 目标列表`（每个属性各管各的，
+     *   不合并 —— 否则界面分不清「这一行的来源」是哪个属性的）；
+     * - 目标**存活** → 取它的**当前**标题（走 [Titles.fallback] 回落，与别处一致）；
+     * - 目标**已删** → `alive = false`，界面显示「来源已删除」
+     *   （`SPEC-editor.md` §3.6.2 操作④）。
+     *
+     * ## 避免 N+1
+     *
+     * 本条目的 `Ref` 属性**一次批量取**；所有目标的存活状态与标题**一次批量取**。
+     *
+     * @param blockId 持有引用的条目 id。
+     * @return `属性 key → 目标列表`（没有引用的属性不在结果里）。
+     */
+    fun resolveRefsOf(blockId: String): Map<String, List<app.znote.model.Refs.RefTarget>> {
+        val refKeys = app.znote.model.Refs.refPropKeys(types.values)
+        if (refKeys.isEmpty()) return emptyMap()
+
+        // ---- ① 一次取齐本条目的 `Ref` 属性 ----
+        val perProp = LinkedHashMap<String, LinkedHashSet<String>>()
+        val props = propertiesOf(listOf(blockId), refKeys)
+        props[blockId]?.forEach { (key, value) ->
+            if (!app.znote.model.Refs.isRefValue(value)) return@forEach
+            perProp.getOrPut(key) { LinkedHashSet() } += app.znote.model.Refs.refTargets(value)
+        }
+        if (perProp.isEmpty()) return emptyMap()
+
+        // ---- ② 一次批量取全部目标的存活状态与当前标题 ----
+        val allIds = perProp.values.flatten().distinct()
+        val alive = HashSet<String>(allIds.size)
+        val titles = HashMap<String, String>(allIds.size)
+        allIds.chunked(500).forEach { chunk ->
+            val placeholders = chunk.joinToString(",") { "?" }
+            writable.rawQuery(
+                "SELECT b.id, p.value FROM $TABLE_BLOCKS b " +
+                    "LEFT JOIN $TABLE_PROPERTIES p ON p.block_id = b.id AND p.key = 'title' AND p.deleted = 0 " +
+                    "WHERE b.id IN ($placeholders) AND b.deleted = 0",
+                chunk.toTypedArray(),
+            ).use { c ->
+                while (c.moveToNext()) {
+                    val id = c.getString(0)
+                    alive += id
+                    // ⚠️ LEFT JOIN 下 `p.value` 可能为 NULL（目标没有 `title` 属性）→ 空串。
+                    val raw = c.getString(1) ?: ""
+                    titles[id] = if (raw.isEmpty()) {
+                        ""
+                    } else {
+                        runCatching { ValueCodec.decode(raw) }
+                            .getOrNull()
+                            ?.let { ValueCodec.asText(it) }
+                            .orEmpty()
+                    }
+                }
+            }
+        }
+        // ⚠️ 正文用于标题回落（老数据没有 `title` 属性）—— 一次批量取。
+        val bodies = propertiesOf(allIds, listOf("body"))
+        return perProp.mapValues { (_, ids) ->
+            ids.sorted().map { id ->
+                val body = (bodies[id]?.get("body") as? Value.Text)?.v.orEmpty()
+                app.znote.model.Refs.RefTarget(
+                    blockId = id,
+                    title = app.znote.model.Titles.fallback(titles[id], body),
+                    alive = alive.contains(id),
+                )
+            }
+        }
+    }
+
+    /**
+     * 批量取多个块的属性**原值**（不解码成文本）→ `blockId → (key → Value)`。
+     *
+     * ## 与 `queryBlocks` 的两处差别
+     *
+     * ① **不转文本**：`queryBlocks` 用 `ValueCodec.asText` 只要 `body`/`status`/`title`；
+     *    今日屏还要 `est`（Num）/`prio`（Enum）/`due`（Date）→ 必须保留类型信息，
+     *    否则 `90` 会变成字符串、无法按分钟格式化。
+     * ② **键集合由调用方给定**：不同查询要的字段不同，一次只取需要的（少查就不慢）。
+     *
+     * ⚠️ 解码失败**跳过该属性**（与 `propertyText` 同一条纪律：脏数据不能让整屏崩）。
+     * ⚠️ `IN` 的参数个数有上限（`SQLITE_MAX_VARIABLE_NUMBER`）→ 按 500 分批（同 `queryBlocks`）。
+     */
+    private fun propertiesOf(
+        ids: List<String>,
+        keys: Collection<String>,
+    ): Map<String, Map<String, Value>> {
+        if (ids.isEmpty() || keys.isEmpty()) return emptyMap()
+        val out = HashMap<String, MutableMap<String, Value>>(ids.size)
+        // ⚠️ 键来自代码常量（不是用户输入）→ 拼接安全，且不能参数化（`IN` 的列值只能拼字面量）
+        val keyFilter = keys.joinToString(",", prefix = "(", postfix = ")") { "'$it'" }
+        ids.chunked(500).forEach { chunk ->
+            val placeholders = chunk.joinToString(",") { "?" }
+            writable.rawQuery(
+                "SELECT block_id, key, value FROM $TABLE_PROPERTIES " +
+                    "WHERE block_id IN ($placeholders) AND key IN $keyFilter AND deleted = 0",
+                chunk.toTypedArray(),
+            ).use { c ->
+                while (c.moveToNext()) {
+                    val v = runCatching { ValueCodec.decode(c.getString(2)) }.getOrNull() ?: continue
+                    out.getOrPut(c.getString(0)) { HashMap(keys.size) }[c.getString(1)] = v
+                }
+            }
+        }
+        return out
+    }
+
     companion object {
         const val DEFAULT_TYPE_ID = "todo"
         const val TYPE_DEF_TYPE_ID = "type_def"
@@ -1251,6 +1850,13 @@ class NoteStore(private val db: ZNoteDb) {
         const val LOCAL_INSTANCE = "a"
 
         private const val CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+        /**
+         * 「计划项」要读的属性键（`listPlanItems`）—— 与 [PlanItem] 的字段一一对应。
+         *
+         * ⚠️ **不是业务列的替代品**：这些仍是 EAV 属性的 key，查询照样走 `properties` 表。
+         */
+        private val PLAN_ITEM_KEYS = listOf("title", "body", "status", "due", "est", "prio")
 
         /** 生成块 ID —— ULID 形态（26 字符 Crockford Base32，字典序 ≈ 时间序）。 */
         fun newBlockId(ts: Long): String {

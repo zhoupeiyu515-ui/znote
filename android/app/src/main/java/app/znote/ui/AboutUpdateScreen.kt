@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -43,6 +42,9 @@ import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Space
 import app.znote.theme.TextLabel
 import app.znote.theme.ZNoteButton
+import app.znote.theme.ZNoteDialog
+import app.znote.theme.ZNoteDialogPrimaryAction
+import app.znote.theme.ZNoteDialogTextAction
 import app.znote.theme.ZNoteProgressBar
 import app.znote.theme.ZNoteType
 import app.znote.update.InstallOutcome
@@ -369,11 +371,18 @@ fun AboutUpdateScreen(
     val available = state as? UpdateUiState.Available
     if (available != null) {
         val manifest = available.manifest
-        AlertDialog(
-            onDismissRequest = { vm.reset() },
-            title = { Text("发现新版本 ${manifest.versionName}") },
-            text = {
-                Column {
+        // ⚠️ **收编到 `ZNoteDialog`**（T-P1-19）—— 原用 M3 `AlertDialog`，
+        //    形状 / 配色 / 按钮排布全是 M3 规范，与本项目自建体系不一致。
+        ZNoteDialog(
+            title = "发现新版本 ${manifest.versionName}",
+            onDismiss = { vm.reset() },
+            actions = {
+                // 不提供"跳过此版本" —— 单人自用，跳过只会让自己卡在旧版
+                ZNoteDialogTextAction(text = "稍后再说", onClick = { vm.reset() })
+                ZNoteDialogPrimaryAction(text = "立即更新", onClick = { vm.download() })
+            },
+            content = {
+                Column(modifier = Modifier.fillMaxWidth()) {
                     // ---- 版本对比：一眼看出跨了几个版本（SPEC §8.2）----
                     Text(
                         text = "当前 ${installedVersionName(context)} → ${manifest.versionName}",
@@ -406,13 +415,6 @@ fun AboutUpdateScreen(
                         color = palette.textTertiary,
                     )
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = { vm.download() }) { Text("立即更新") }
-            },
-            dismissButton = {
-                // 不提供"跳过此版本" —— 单人自用，跳过只会让自己卡在旧版
-                TextButton(onClick = { vm.reset() }) { Text("稍后再说") }
             },
         )
     }

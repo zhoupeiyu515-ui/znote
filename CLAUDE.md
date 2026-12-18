@@ -106,10 +106,11 @@ Z-Note/
 │   └── src/
 ├── core-cli/                  # core 的命令行封装 = 同步内核测试驱动器 + 桌面入口 —— **唯一允许引入 HTTP 依赖的 crate**（reqwest / axum / tokio）
 │   └── src/
+├── core-bridge/               # Rust NDK 绑定层（UniFFI / JNI）—— **在仓库根，不在 android/ 下**；Gradle 交叉编译产物 .so 进 APK
 ├── android/                   # Android App（Kotlin + Compose）
 │   ├── app/                   # 主模块：UI + 系统集成
 │   │   └── src/main/java/app/znote/theme/  # D35 视觉层：固定色板（Color.kt，**由生成器产出**）+ 自建字阶（Type.kt）+ 间距/圆角/底栏几何（Spacing.kt）+ 主题（Theme.kt）+ 玻璃材质与基础组件（Material.kt）+ 底栏与自绘图标（Dock.kt）+ 状态标记（Components.kt）
-│   └── core-bridge/           # Rust NDK 绑定层（UniFFI / JNI）—— **阶段 B/C 接 Rust core 时才创建**
+│   └── (无 core-bridge 子目录)  # ⚠️ core-bridge/ 是**仓库根的 Rust crate**（V2.18 已通），不是 android/ 的子目录
 ├── relay/                     # Cloudflare Worker（**更新分发**）+ wrangler 配置
 │   ├── src/index.ts           # Worker：GET /latest.json + /apk/*（R2）+ /v1/health
 │   └── wrangler.toml          # R2 桶绑定（⚠️ 部署需 Zpy 的 CF 账号 —— 当前唯一外部阻塞项）
@@ -118,7 +119,7 @@ Z-Note/
     ├── SPEC-core-crypto.md    # core-crypto 权威规格（密钥派生 / AEAD / 签名 / 换机 / 威胁模型）
     ├── SPEC-core-sync.md      # core-sync 权威规格（同步状态机 / 传输层 / 重试退避 / 附件通道 / 失败可见性）
     ├── SPEC-editor.md         # 编辑器交互规格（属性行渲染 / 类型化输入器 / AI 属性 / v1 边界裁决）
-    ├── SPEC-screens.md        # 屏幕清单与导航拓扑（26 屏 / 路由表 / 状态覆盖矩阵）—— **页面清单唯一权威源**
+    ├── SPEC-screens.md        # 屏幕清单与导航拓扑（27 屏 / 路由表 / 状态覆盖矩阵）—— **页面清单唯一权威源**
     ├── SPEC-ui.md             # UI 布局与动效规格（屏幕结构 / 转场 / 动效 token / 手势 / 无障碍）
     ├── SPEC-update.md         # 应用内更新规格（版本清单 / 信任根 / 安装路径 / 失败文案）
     ├── AUDIT-stageA.md        # 阶段 A 审查报告（逐条对照规格 → 21 项发现 → 处置）
@@ -128,14 +129,20 @@ Z-Note/
     ├── DESIGN-ui.md           # 设计系统（色彩 / 排版 / 间距 token / 组件 / 图标）
     ├── design-tokens.json     # 跨端设计 token 唯一数据源（颜色 / 尺寸）
     └── HANDOFF.md             # 交接说明（新会话入口）
-├── prototype/                # 可交互 UI 原型（HTML 单文件，零依赖）—— 阶段 B 实现前的设计评审载体
-│   └── index.html            # 26 屏全覆盖 · 对应 docs/SPEC-screens.md
+├── prototype/                # 可交互 UI 原型（HTML 单文件，零依赖）
+│   ├── legacy/index.html     # **UI 形态的唯一权威源**（D61）· 27 屏 · 对应 docs/SPEC-screens.md
+│   ├── architecture.html     # 导航四层与形态规则的设计依据（已画 6 台设备，覆盖 22%）
+│   ├── shots/                # 评审截图证据
+│   └── face-preview.html     # D55 卡片背景三版对比页
+├── archive/                  # 归档：design-2026-11（D35 定案前的 17 个方向稿）
 ├── tools/                    # 离线验证工具（Python，无第三方依赖）
 │   ├── repro_startup_sql.py  # 复刻 Android 启动路径全部 SQL（--no-trigram 模拟 Android 12/13）
 │   ├── check_dex_links.py    # dex 链接检查器：扫「调用了 APK 内不存在的方法」
 │   ├── gen_color_kt.py      # **由 design-tokens.json 生成 theme/Color.kt**（改 token 后必跑，见 §1.3 约束 18）
 │   ├── gen_launcher_icons.py # **生成 launcher 图标的位图回退**（各密度 + 圆形；adaptive icon 不覆盖所有 launcher）
 │   ├── serve_update.py       # 应用内更新：算 APK sha256 + 签名证书指纹 → 生成 latest.json → 起局域网服务（**同端口 UDP 广播应答** → 手机自动发现）
+│   ├── check_docs_consistency.py # **文档一致性门禁**（屏数/路由数/测试数/FFI 数/决策编号/失效路径/断链）→ 提交前必跑
+│   ├── check_contrast.py        # **对比度审计门禁**（WCAG 文字色×背景色，alpha 先合成）→ 接进 `cargo test`
 │   └── measure_cold_start.py # **冷启动首帧测量**（A4 判据 p95 < 800ms）→ adb 多轮采样出 p50/p95
 ```
 
@@ -256,14 +263,18 @@ Z-Note/
 | `docs/SPEC-core-crypto.md` | core-crypto 权威规格（密钥派生 / AEAD / 签名 / 换机 / 黄金向量清单） | **改规格先改文档** |
 | `docs/SPEC-core-sync.md` | core-sync 权威规格（同步状态机 / 传输层 / 重试退避 / 附件通道 / 失败可见性） | **改规格先改文档** |
 | `docs/SPEC-editor.md` | 编辑器交互规格（属性行 / 输入器 / AI 属性展示 / v1 边界裁决） | **改规格先改文档** |
-| `docs/SPEC-screens.md` | 屏幕清单与导航拓扑（26 屏 / 路由表 / 状态覆盖矩阵 / 功能→页面映射） | **改规格先改文档** |
+| `docs/SPEC-screens.md` | 屏幕清单与导航拓扑（27 屏 / 路由表 / 状态覆盖矩阵 / 功能→页面映射）—— **页面清单与路由表的唯一权威源** | **改规格先改文档** |
 | `docs/SPEC-ui.md` | UI 布局与动效规格（屏幕结构 / 导航 / 转场 / 动效 token / 手势 / 无障碍基线） | **改规格先改文档** |
 | `docs/SPEC-update.md` | 应用内更新规格（版本清单协议 / 信任根 / 安装路径 / 失败文案 / 发版流程） | **改规格先改文档** |
+| `docs/TASKS.md` | **任务清单的唯一落点**（P0/P1/P2 排序 · 已定不做 · 待 Zpy 拍板） | 每轮迭代后重排优先级 |
 | `docs/archive/AUDIT-stageA.md` | 阶段 A 审查报告（规格逐条对照 / 21 项发现 / 本次改动 / 剩余待办） | 阶段变更时更新 |
 | `docs/DESIGN-ui.md` | 设计系统（**D35：固定品牌色板 + 全自建组件 + 自建字阶 + 玻璃材质，深浅两套**） | 追加不删改 |
 | `docs/design-tokens.json` | 跨端 token 唯一数据源（**85 色 token × 深浅 2 套 + 8 级字阶 + 27 尺寸 + 交互状态 + 响应式**） | 与 `DESIGN-ui.md` 同步 |
 | `docs/design-motion.json` | 动效 token（**与 token 并列但独立** —— 时长跨端不共享，SPEC-ui §5 决策） | 与 `SPEC-ui.md` §3.2 同步 |
-| `docs/SCREEN-MAP.md` | **26 屏对照表**（legacy 现状 / 定案 / SPEC 条目 / 状态）—— 改 legacy 前必查 | 逐屏核对时更新 |
+| `docs/SCREEN-MAP.md` | **27 屏对照表**（**原型现状** / 定案 / SPEC 条目 / 状态）—— 改原型前必查 | 逐屏核对时更新 |
+| `prototype/legacy/index.html` | **UI 形态的唯一权威源**（D61）—— 屏内容 / 交互动作 / 组件形态 / 视觉 | 改形态先改原型，再回写 `SPEC-screens.md` |
+| `docs/REQUIREMENTS-round3.md` | 本轮需求清单（原型为权威后的待办总表 + 逐条证据 + App 侧待办） | 每轮需求讨论后更新 |
+| `docs/AUDIT-docs-2026-11-21.md` | 文档一致性核查报告（14 项发现的逐条核实 + 判定反转 + 防复发机制） | 追加不删改 |
 | `docs/DESIGN-decisions.md` | 决策史（定了什么 / 为什么 / 否决了什么） | 追加不删改 |
 | `docs/RESEARCH-competitors.md` | 竞品借鉴清单 | 追加不删改 |
 | `docs/HANDOFF.md` | 交接说明（主入口） | 每次阶段变更更新 |
@@ -318,13 +329,13 @@ Z-Note/
 | **差异化共存模型** | ✅ **已定（D31）** | `docs/PRODUCT-plan.md` §5.7 —— 底座统一 + 差异落在 `type_def`（数据）层；四类人群 / 四种范式 / 三条价值链路的落点 |
 | **UI 布局与动效** | ✅ **规格已补齐（V2.5）** | 见 `docs/SPEC-ui.md`（屏幕结构 / 导航 / 转场 / 动效 token / 减弱动效 / 无障碍 + 16 项现状差距清单）。**阶段 A 代码尚未按它改造** |
 | core-model 规格 | ✅ 已完成 | 见 `docs/SPEC-core-model.md`（v1.7：§3.3.1 删除语义定案、§3.6 属性级删除、§3.7 回收站、§11 产品层规格扩展、**§6 用例 20 / INV-11 `Value::Num` 有限值约束**） |
-| core-model 实现 | 🟡 进行中 | 类型 + 合并算法 + 类型定义扁平编解码（D22）+ 仲裁比较器去墙钟（D23）+ `Value::Num` 有限值校验（用例 20 / INV-11）+ **V2.25 删除语义按 D27 读法 A' 重写**（`cmp_block_deletion` / `apply_block_deletion` / `cmp_property` + `Property` 5 个属性级墓碑字段 + `trash` 可见期模块；**旧的 `deletion_wins` / `cmp_deletion_vs_prop` 已删除**）+ **V2.28 视图 filter 引擎**（`core-model/src/filter.rs`：递归下降解析 + 求值 + `prop_key` 存在性校验 + 相对日期基准 `today`/`today+N d` + 8 个预置视图）+ **V2.28 导出格式**（`core-model/src/export.rs`：JSON 完整镜像 + Markdown 按类型分组，**纯函数无 IO**）；`cargo clippy -D warnings` 干净，**210 测试全绿** |
-| core-crypto | 🟡 进行中 | 密钥派生 / AEAD / Ed25519 签名 / 12 词恢复码已实现，21 条黄金向量测试；**换机密钥传递（X25519）、设备担保注册、§3.6 签名链待做** |
+| core-model 实现 | 🟡 进行中 | 类型 + 合并算法 + 类型定义扁平编解码（D22）+ 仲裁比较器去墙钟（D23）+ `Value::Num` 有限值校验（用例 20 / INV-11）+ **V2.25 删除语义按 D27 读法 A' 重写**（`cmp_block_deletion` / `apply_block_deletion` / `cmp_property` + `Property` 5 个属性级墓碑字段 + `trash` 可见期模块；**旧的 `deletion_wins` / `cmp_deletion_vs_prop` 已删除**）+ **V2.28 视图 filter 引擎**（`core-model/src/filter.rs`：递归下降解析 + 求值 + `prop_key` 存在性校验 + 相对日期基准 `today`/`today+N d` + 8 个预置视图）+ **V2.28 导出格式**（`core-model/src/export.rs`：JSON 完整镜像 + Markdown 按类型分组，**纯函数无 IO**）；`cargo clippy -D warnings` 干净；测试数见 `docs/CHANGELOG.md` 最新条目 |
+| core-crypto | 🟡 进行中 | 密钥派生 / AEAD / Ed25519 签名 / 12 词恢复码已实现，21 条黄金向量测试；**签名链已实装**（`canonical.rs::build_sign_msg_v2` 把 32 字节 `prev_hash` 纳入签名消息 + `verify.rs::verify_device_chain` 逐条验链）；**换机密钥传递（X25519）、设备担保注册待做** |
 | core-sync | 🟡 进行中 | 9 步同步状态机 + **两个链头锚点**（`chain_head` / `verified_head`）+ **客户端侧验签验链**（T3 下中继的校验不可信）+ 退避重试（§4.1）+ **oplog 折叠与磁盘背压（§4.4，V2.17）**+ **V2.25 恢复 op + `apply_remote` 三路路由**（按**形态**判别 —— `key` 是否为空，**绝不按 `deleted` 布尔**；修掉了「恢复 op 掉进属性分支 → 块永远恢复不了」）；`cargo clippy -D warnings` 干净。**未做**：附件通道（R2）· 换机 join（X25519）· 同步触发时机表（§4.2）· 网络切换自适应（§4.3）· **属性级墓碑的 wire 形态（阶段 C）** |
-| core-bridge | ✅ **V2.18 已通 · V2.25/28 扩展** | UniFFI 绑定层（Rust → .so → JNA → Kotlin）；typedef 编解码 4 个 + **V2.25 新增 6 个**（`lamport_next_after` / `cmp_arbitration_meta` / `is_visible_in_trash` / `remaining_visibility_days` / `merge_property` / `merge_block_deletion`）+ **V2.28 新增 7 个**（`parse_filter` / `eval_filter` / `preset_views` / `preset_view_expr` / `preset_view_label` / `export_json` / `export_markdown`）+ 4 个扁平 record（`UProperty` / `UBlockDeletion` / `UExportBlock` / `UFilterContext`）；Gradle 自动交叉编译 + 自动生成 Kotlin 绑定（**每次构建重新生成 → 不可能漂移**）；**31 条 JVM 单测真调 Rust**（加载宿主 `.dll`，**不需要真机**）。**未接**：core-crypto（B-2）· core-sync（B-3）· Android 侧改用 Rust 实现（当前手写实现仍在用） |
+| core-bridge | ✅ **V2.18 已通 · V2.25/28 扩展** | UniFFI 绑定层（Rust → .so → JNA → Kotlin）；typedef 编解码 4 个 + **V2.25 新增 6 个**（`lamport_next_after` / `cmp_arbitration_meta` / `is_visible_in_trash` / `remaining_visibility_days` / `merge_property` / `merge_block_deletion`）+ **V2.28 新增 7 个**（`parse_filter` / `eval_filter` / `preset_views` / `preset_view_expr` / `preset_view_label` / `export_json` / `export_markdown`）+ 4 个扁平 record（`UProperty` / `UBlockDeletion` / `UExportBlock` / `UFilterContext`）；Gradle 自动交叉编译 + 自动生成 Kotlin 绑定（**每次构建重新生成 → 不可能漂移**）；**28 条 JVM 单测真调 Rust**（加载宿主 `.dll`，**不需要真机**）。**未接**：core-crypto（B-2）· core-sync（B-3）· Android 侧改用 Rust 实现（当前手写实现仍在用） |
 | core-cli | 🟡 进行中 | **HTTP 传输**（reqwest+rustls）+ **真 HTTP 双设备验证器**（`core-cli relay` / `core-cli sync-demo`）+ 退避重试端到端 + token 门禁；**未做**：中继 R2 源 |
 | 中继（`relay/`） | 🟡 **更新分发已写**（V2.20） | **更新分发 Worker + R2 已写完**（`/latest.json` + `/apk/*` + `/v1/health`；零密钥零鉴权 —— 信任根是 Android 签名验证）。**⚠️ 同步中继（DO + oplog + 仲裁）仍未写**（阶段 C）；**部署验证阻塞在 Zpy 的 CF 账号 + `wrangler` 登录** |
-| Android App | 🟡 **阶段 B 进行中（V2.25 地基三件套已落地）** | 工程骨架 + 数据层（手写 SQLite + **FTS5 trigram，带运行期探测与 LIKE 降级**）+ Share target / QS 磁贴 + 三视图 + 标签/截止编辑；**V2.25 阶段 B 地基三件套**：① **core-model/core-sync 删除语义按 D27 读法 A' 重写**（旧的 `deletion_wins` 已删）+ **core-bridge 扩到 10 个 FFI 导出**（lamport / 仲裁比较 / 回收站可见期 / 属性与块级合并）；② **Android 数据层**：`DB_VERSION` 1→2（`properties` 表补 5 个**属性级墓碑**列，`onUpgrade` 只做 `ALTER TABLE ADD COLUMN`，**绝不 DROP 表**）+ **lamport 改逻辑时钟**（墙钟做不到「恢复严格大于删除」→ 撤销会失效）+ 块级/属性级删除与恢复 + 回收站查询 + **所有读取路径加 `deleted = 0`**；③ **导航骨架**：`MainActivity` 的 if-else 硬切 → **NavHost + 26 屏路由表**（V2.28 后共 **10 条**：home / search / block / trash / view / settings-export / settings-about / timeline / types / me）+ **返回键双机制互斥**（栈深 1 = 再按一次退出 / 栈深 > 1 = 逐级回退）+ **详情页 ⋮ 菜单 → 删除 → Snackbar 撤销 → 回收站 → 恢复**的完整闭环 + `BlockDetailScreen` ViewModel 化（`SPEC-ui` #16）；验证：`cargo test` **162 全绿** + clippy 干净 · Kotlin **87 测试全绿**（含 12 条**真调 Rust** 的删除语义测试）· `assembleDebug`/`assembleRelease` ✅（versionCode **17** / 0.17.0）· `tools/repro_startup_sql.py` 三模式全绿（v2 新库 / **v1→v2 迁移不丢数据** / 无 trigram）；**⚠️ 待真机复验**（导航返回栈 / 撤销 / 回收站 —— 见 `docs/HANDOFF.md` §3） |
+| Android App | 🟡 **阶段 B 进行中（V2.25 地基三件套已落地）** | 工程骨架 + 数据层（手写 SQLite + **FTS5 trigram，带运行期探测与 LIKE 降级**）+ Share target / QS 磁贴 + 三视图 + 标签/截止编辑；**V2.25 阶段 B 地基三件套**：① **core-model/core-sync 删除语义按 D27 读法 A' 重写**（旧的 `deletion_wins` 已删）；② **Android 数据层**：`DB_VERSION` 1→2（`properties` 表补 5 个**属性级墓碑**列，`onUpgrade` 只做 `ALTER TABLE ADD COLUMN`，**绝不 DROP 表**）+ **lamport 改逻辑时钟**（墙钟做不到「恢复严格大于删除」→ 撤销会失效）+ 块级/属性级删除与恢复 + 回收站查询 + **所有读取路径加 `deleted = 0`**；③ **导航骨架**：`MainActivity` 的 if-else 硬切 → **NavHost + 27 屏路由表**（**已落地 13 条** + 2 个迁移期别名 `timeline` / `view/{viewId}`；逐条见 `docs/SPEC-screens.md` §3.1）+ **返回键双机制互斥**（栈深 1 = 再按一次退出 / 栈深 > 1 = 逐级回退）+ **详情页 ⋮ 菜单 → 删除 → Snackbar 撤销 → 回收站 → 恢复**的完整闭环 + `BlockDetailScreen` ViewModel 化（`SPEC-ui` #16）；验证：测试数见 `docs/CHANGELOG.md` 最新条目 · `assembleDebug`/`assembleRelease` ✅（versionCode **17** / 0.17.0）· `tools/repro_startup_sql.py` 三模式全绿（v2 新库 / **v1→v2 迁移不丢数据** / 无 trigram）；**⚠️ 待真机复验**（**返回栈三项** —— 返回键矩阵 / 根界面二次退出 / 返回栈不被清空；**删除与回收站已于 2026-11-15 验过**，见 `docs/HANDOFF.md` §3） |
 | **阶段 A 审查** | ✅ **已完成（V2.7）** | 见 [`docs/archive/AUDIT-stageA.md`](docs/archive/AUDIT-stageA.md) —— 对照 §7.1（7 项）· §6.2（9 项）· E1–E15 · `SPEC-core-model` §11.1.2 · `CLAUDE.md` §1.3/§3.4/§7.2。**21 项发现**：🔴 5（全部已修）· 🟡 11（4 已修 / 7 归阶段 B）· 🟢 5 |
 | **用户行为验证** | 🟢 **阶段 A 已达标** | Zpy 确认 A1 / A3 通过 → **阶段 B 开工**（V2.25）。⚠️ 阶段 B 的新功能**仍需真机验证**（导航返回栈 / 撤销 / 回收站） |
 
@@ -334,7 +345,7 @@ Z-Note/
 > 阶段 B 的核心不是继续铺屏，是**先把导航定案写进规格**。
 
 1. ~~导航定案并回写规格~~ ✅ **已完成（V2.29 · D38）** —— 方案 A：**今日 / 待整理 / 全部 / 我的 + 中央记录**，已写入 `docs/SPEC-screens.md` v1.3（新增 S29、S01 收窄、S03 并入、§3 拓扑重画为四层）。**代码落地进度**：① S29 待整理屏 ✅ 已建（`fa69e44`）；② 底栏四格 + 中央记录键 ✅ 已渲染（真机确认）；③ **导航收尾 ✅ 已完成（V2.33）**：`all?view=` 路由 + 底栏第 3 格「全部」+ 时间线降为视图（旧 `timeline` / `view/{viewId}` 保留别名一个版本）；④ **仍待做**：S01 收窄为执行队列（搜索框与视图切换要移入 S04）· `types` 降为设置子页。
-2. **阶段 B 剩余屏幕** —— 27 屏规格已落地 **11 条路由**（home / inbox / timeline / types / me / search / block / trash / view / settings-export / settings-about）；其余按批次补。**timeline / types / me 三屏在 `SPEC-screens` 中无登记**，属待补登记项（其中 timeline / types 按 D38 最终要降为 `all?view=` 与设置子页，登记时一并处理）。
+2. **阶段 B 剩余屏幕** —— 27 屏规格已落地 **13 条路由**（home / inbox / all?view= / types / me / search?q= / block / trash / settings-capture / settings-export / settings/about + `CaptureActivity` + 错误页；另有 `timeline` / `view/{viewId}` 两个迁移期别名）；其余按批次补，**逐屏清单见 `docs/SPEC-screens.md` §3.1.2**。
 3. **阶段 B 剩余能力** —— 提醒与过期策略（C-6 已定 A 档）/ 附件 / 属性级墓碑的 wire 形态（阶段 C）。
 4. **阶段 C · 同步与加密收敛** —— `relay/` 目前只有更新分发（`/latest.json` + APK + health），**DO + oplog + per-field LWW 仲裁仍是 0 行**；`core-sync` 客户端已写但**无真实对端** → 验证级别只能记为「集成(mock)」，**不得在任何交付里写「同步已就绪」**。
 5. **阶段 E · 桌面端与多端** —— 桌面捕获入口（浏览器扩展 / 全局快捷键）优先于灵动岛；README 承诺的「电脑↔手机两个端」目前只有 CLI 驱动器。
@@ -346,7 +357,22 @@ Z-Note/
 1. `CLAUDE.md`（本文件，自动加载）—— 硬性约束在这里
 2. `docs/PRODUCT-plan.md` —— **产品是什么、为谁做、做成什么样算成功、按什么顺序做**（含成功标准与放弃条件）
 3. `docs/DESIGN-decisions.md` —— 为什么是这样，不要重复讨论已定的事
+   （**当前到 D63**；D39–D61 是视觉 / 导航 / 权威源那一批，本文件只引用到 D38 —— **不要漏读**）
 4. `docs/SPEC-core-model.md` —— 当前实现依据
+5. `prototype/legacy/index.html` —— **UI 形态的唯一权威源**（D61）：改界面先看它，别照着过期截图改
+
+**改文档的纪律（防止同一事实被两处各自维护）**：
+- **屏数 / 路由数 / 测试数 / FFI 数 / 决策编号范围** 这些**会变的数**只在唯一落点写
+  （`SPEC-screens.md` §1+§3.1 · `CHANGELOG.md` 最新条目 · `DESIGN-decisions.md` · `core-bridge/src/lib.rs`），
+  其余文档**只引用**，不重复写数字。
+- 提交前必须跑 **`python tools/check_docs_consistency.py`**（门禁：屏数 / 路由数 / 测试数 / FFI 数 /
+  决策编号 / 失效路径 / 断链 —— 全绿才算过）。
+- **改色必须自己核**这条已**由机器门禁守住**：`cargo test` 会跑 `tools/check_contrast.py`
+  （WCAG 2.1 · alpha 先合成到不透明底 · 正文级 ≥ 4.5:1 / 弱化大字级 ≥ 3:1）→
+  改出色觉问题 = 门禁变红。**改 token 的顺序固定**：改 `docs/design-tokens.json` →
+  `python tools/gen_color_kt.py` → `python tools/gen_html_css.py` → `cargo test`。
+  ⚠️ **禁止为了让门禁过而放宽阈值或删断言**（阈值分档是本项目的显式取舍，见脚本头部文档）。
+- 详见 `docs/AUDIT-docs-2026-11-21.md`（一次完整核查 + 判定反转 + 防复发机制）。
 
 **已定不要再问的事**（会浪费 Zpy 时间）：同步走自建中继、中继用 CF Workers + DO + R2、Android 优先手机为主、AI 混合分层、自动整理放在「打开 App 时」、端到端加密不可降级、写入者分区、schema 准入、墓碑不清理。
 
@@ -355,7 +381,7 @@ Z-Note/
 
 ## 九、版本更新记录（Update Log）
 
-> **已迁移** → [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（V2.1–V2.28 全部条目）。
+> **已迁移** → [`docs/CHANGELOG.md`](docs/CHANGELOG.md)（**V1.0** 起全部条目；**当前最新条目 = 版本 / 测试数 / 计数快照的唯一落点**）。
 > 版本日志曾占本文件约 76% 的字节，把规范淹没在历史里。
 > **新条目一律写进 `docs/CHANGELOG.md`，不再写入本文件。**
 

@@ -27,9 +27,15 @@ object Space {
     val xxl = 32.dp
 }
 
-/** 图标尺寸 token —— 固定尺寸的图标（空状态大图标）。 */
+/** 图标尺寸 token —— 固定尺寸的图标。 */
 object IconSize {
-    /** 空状态的大图标。 */
+    /** 20dp —— 属性行右侧的进入箭头（原型 `.prop .chev` 20px）。 */
+    val small = 20.dp
+
+    /** 24dp —— 行内图标（列表行 / 顶栏按钮，原型 `.listrow .ic` 24px）。 */
+    val medium = 24.dp
+
+    /** 48dp —— 空状态的大图标（原型 `.empty svg` 48px）。 */
     val large = 48.dp
 }
 
@@ -50,6 +56,70 @@ object Radius {
 
     /** 34dp —— 底部悬浮药丸（= 高 68dp 的一半，即完全胶囊）。 */
     val pill = 34.dp
+}
+
+/**
+ * 开关几何 —— **T-P0-08**（D35 弃用 M3 视觉后，开关必须自建 → 几何要进 token）。
+ *
+ * 44 × 26 是 Material 系列开关的通行比例：轨道高 26dp 保证 13dp 圆角仍是全胶囊，
+ * 滑块 20dp + 两侧 3dp 内缩 → 视觉上滑块「浮」在轨道里，不贴边。
+ */
+object SwitchMetrics {
+    /** 44dp —— 轨道宽。 */
+    val trackWidth = 44.dp
+
+    /** 26dp —— 轨道高（= 圆角半径 13dp 的两倍 → 全胶囊）。 */
+    val trackHeight = 26.dp
+
+    /** 20dp —— 滑块直径。 */
+    val thumbSize = 20.dp
+
+    /** 3dp —— 滑块与轨道边缘的间隙。 */
+    val thumbInset = 3.dp
+}
+
+/**
+ * 属性行几何 —— **T-P0-24 / T-P1-24**（原型 `prototype/legacy/index.html:1547-1553`）。
+ *
+ * ⚠️ **标签列宽定死 76dp** —— 原型 `.prop .k{width:76px;flex:0 0 76px}`：
+ *    定宽保证多行的值列起始位置一致（否则值的左边缘会随标签字数跳动）。
+ */
+object PropRow {
+    /** 76dp —— 标签列宽（定宽，原型 `.prop .k`）。 */
+    val labelWidth = 76.dp
+}
+
+/**
+ * 底部操作条几何 —— **T-P1-18**（原型 `prototype/legacy/index.html:1565-1570`）。
+ *
+ * ⚠️ 上下内距 **10dp**（不是 12）—— 原型 `.bottombar{padding:10px var(--space-lg)}`：
+ *    底条比常规卡片内距更紧 → 内容区让位给操作按钮。
+ */
+object BottomBar {
+    /** 10dp —— 上下内距。 */
+    val verticalPadding = 10.dp
+
+    /** 10dp —— 按钮之间的间隙（S05 的「标记完成 / 更多」用 10，其余用 8）。 */
+    val gap = 10.dp
+}
+
+/**
+ * 半屏面板几何 —— **T-P0-09**（原型 `prototype/legacy/index.html:699-707` + `:726-733`）。
+ */
+object Sheet {
+    /** 36dp —— 顶部拖拽把手宽度（方案 C 档，`.sheet .grab`）。 */
+    val grabWidth = 36.dp
+
+    /** 22dp —— 面板底部留白。 */
+    val bottomPadding = 22.dp
+}
+
+/**
+ * 对话框几何 —— **T-P1-19**（原型 `prototype/legacy/index.html:1499-1507`）。
+ */
+object Dialog {
+    /** 280dp —— 对话框宽度（原型 `.dialog{width:280px}`）。 */
+    val width = 280.dp
 }
 
 /**
@@ -77,8 +147,16 @@ object Dock {
     /** 26dp —— 按钮顶端高出药丸顶边的距离（其余 44dp 沉进药丸）。 */
     val fabLift = 26.dp
 
-    /** 42dp —— 凹口半宽（比按钮半径 35dp 宽 → 露出一圈窝边）。 */
-    val notchHalfWidth = 42.dp
+    /**
+     * 32dp —— 凹口半宽。
+     *
+     * ⚠️ D58：**必须 < 按钮半径 35dp**，让圆钮把凹口边缘完全盖住。
+     *    几何：按钮圆心在药丸顶边下方 9dp（fabLift 26 − 半径 35），
+     *    半径 35 的圆与药丸顶边交点 = ±√(35² − 9²) = ±33.8dp。
+     *    取 34dp 仍有 1~2px 亚像素缝（实测放大图可见）；收到 32dp 后圆钮边缘压在凹口之外，无缝。
+     *    原值 42dp（「露出一圈窝边」）在去掉底栏模糊后缝隙变得明显，用户截图标注「缺了一块」。
+     */
+    val notchHalfWidth = 32.dp
 
     /** 32dp —— 凹口深度。 */
     val notchDepth = 32.dp

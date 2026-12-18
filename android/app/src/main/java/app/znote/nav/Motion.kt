@@ -41,6 +41,15 @@ object Motion {
     /** 长 —— 容器转场、跨层级共享元素。 */
     const val LONG = 400
 
+    /**
+     * 视图切换 —— **200ms**（`SPEC-ui.md` §3.3 转场表「视图切换（chip）」那一行）。
+     *
+     * ⚠️ **这不是通用时长档位** —— 上面五档（100/150/250/300/400）是
+     *    `SPEC-ui.md` §3.2 的通用档；200ms 是 §3.3 里**视图切换这一行单列的值**，
+     *    所以单独立一个常量，**不用 `MEDIUM`(250) 顶替**（那是「展开/折叠/筛选切换」的档）。
+     */
+    const val VIEW_SWITCH = 200
+
     // ---------------------------------------------------------- 缓动
 
     /** standard —— 屏幕内的位置/尺寸变化（两端都慢、中间快）。 */
@@ -73,26 +82,42 @@ object Motion {
         fadeOut(tween(durationMillis = durationMs, easing = Standard)) +
             slideOutVertically(tween(durationMillis = durationMs, easing = Standard)) { it / 4 }
 
-    /** 视图切换 —— 淡入淡出 + 8dp 上移，**200ms**（SPEC-ui §3.3）。 */
+    /**
+     * 视图切换 —— 淡入淡出 + 8dp 上移，**[VIEW_SWITCH]ms**（`SPEC-ui.md` §3.3）。
+     *
+     * ⚠️ **这是「内容级」转场**，不是屏幕转场 —— 用在 `AnimatedContent` 里包裹
+     *    列表区（`ui/AllScreen.kt`）。SPEC §3.3 说的是「**列表内容**淡入淡出 + 8dp 上移」。
+     * ⚠️ **8dp = `it` 的偏移量** → 进入时内容从下方 8dp 处滑入 = 视觉上「往上顶」。
+     */
     @Composable
     fun viewSwitchIn(): EnterTransition {
         val density = LocalDensity.current
-        return fadeIn(tween(durationMillis = 200, easing = Standard)) +
-            slideInVertically(tween(durationMillis = 200, easing = Standard)) { with(density) { 8.dp.roundToPx() } }
+        return fadeIn(tween(durationMillis = VIEW_SWITCH, easing = Standard)) +
+            slideInVertically(tween(durationMillis = VIEW_SWITCH, easing = Standard)) {
+                with(density) { 8.dp.roundToPx() }
+            }
     }
 
-    /** 视图切换的退出。 */
+    /** 视图切换的退出（向下 8dp，与进入方向相反）。 */
     @Composable
     fun viewSwitchOut(): ExitTransition {
         val density = LocalDensity.current
-        return fadeOut(tween(durationMillis = 200, easing = Standard)) +
-            slideOutVertically(tween(durationMillis = 200, easing = Standard)) { -with(density) { 8.dp.roundToPx() } }
+        return fadeOut(tween(durationMillis = VIEW_SWITCH, easing = Standard)) +
+            slideOutVertically(tween(durationMillis = VIEW_SWITCH, easing = Standard)) {
+                -with(density) { 8.dp.roundToPx() }
+            }
     }
 
-    /** 搜索结果 —— 淡入淡出**不位移**，150ms（SPEC-ui §3.3）。 */
+    /**
+     * 搜索模式 —— 淡入淡出**不位移**，150ms（SPEC-ui §3.3）。
+     *
+     * ⚠️ **只用于「进入搜索模式」这条路由**（旧深链 `search?q=` 落地）。
+     *    搜索本身是**就地过滤、不换屏**（`SPEC-screens.md:201`）→ 在屏里输入时
+     *    **没有转场**，只是当前屏的内容变了。
+     */
     fun searchIn(): EnterTransition = fadeIn(tween(durationMillis = SHORT, easing = Standard))
 
-    /** 搜索结果的退出。 */
+    /** 搜索模式的退出。 */
     fun searchOut(): ExitTransition = fadeOut(tween(durationMillis = SHORT, easing = Standard))
 
     /** 底部弹层 —— 上滑 + 淡入 250ms decelerate（SPEC-ui §3.3）。 */

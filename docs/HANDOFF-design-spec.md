@@ -9,7 +9,7 @@
 ## 0. 三句话摘要
 
 1. **设计规范已从「文档」变成「代码里会红的东西」** —— `design-tokens.json`（唯一数据源）→ 生成器 → Kotlin/HTML/legacy 三端同源 → `tokens.rs` **21 项**断言拦漂移（数值 13 + 结构 4 + 响应式 2 + 可访问性 2，见 §3 第 14–21 行）。
-2. **`prototype/architecture.html` 是定案源**（导航架构 + 形态 + 视觉规范），**`prototype/legacy/index.html` 是实现蓝本**（26 屏可交互）—— **两者合起来才是完整蓝本，单用任一都不准**。
+2. **`prototype/legacy/index.html` 是 UI 形态的唯一权威源**（26 屏可交互 · 默认档）—— 形态以它为准，规划文档跟随它回写（**D61**）；`prototype/architecture.html` 降级为**导航四层与形态规则的设计依据**（已画 6 台设备，仅覆盖 22%）。
 3. **蓝本升级已完成 2/4 个底栏一级页**（今日 ✅、待整理 ✅），剩「全部」「我的」两屏；第二轮还有 22 个非底栏屏。
 
 ---
@@ -18,15 +18,15 @@
 
 | 文件 | 角色 | 提供什么 | **不能**拿它干什么 |
 |---|---|---|---|
-| `prototype/architecture.html` | **定案源** | 导航架构（四层）、形态规则（常驻/全屏/半屏/独立）、6 个关键屏的样子、全部 token 数值 | ❌ 不能当实现蓝本（只有 6 屏，且是静态的） |
-| `prototype/legacy/index.html` | **实现蓝本** | 26 屏全可交互、屏清单、页面结构、交互流程 | ❌ 不能单独当规范（它是旧架构残留，视觉未 token 化前会跑偏） |
+| `prototype/architecture.html` | **设计依据** | 导航架构（四层）、形态规则（常驻/全屏/半屏/独立）、6 个关键屏的样子、全部 token 数值 | ❌ 不能当形态权威源（只有 6 屏 / 覆盖 22%，且已漂移） |
+| `prototype/legacy/index.html` | **形态权威源** | 26 屏全可交互、屏清单、页面结构、交互流程、组件形态与视觉 | ❌ 不能管功能分级 / 业务规则 / 路线图（那些归 `PRODUCT-plan.md`） |
 | `docs/SPEC-screens.md` | **规格** | 每屏的条目号（S01…S26）、字段、验收 | ❌ 不能当视觉依据（它不写样式） |
 | `docs/design-tokens.json` | **唯一数据源** | 颜色 / 尺寸 / 字阶 / 交互状态 / 响应式 | — |
 | `docs/design-motion.json` | 动效 token（**独立**） | 时长 / 缓动 / 关键帧 | ⚠️ 见 §5「动效为什么不进 token」 |
 
 **判据顺序**（每屏改造都按这个来）：
 ```
-读 architecture 定案 → 测 legacy 现状 → 查 SPEC 条目 → 改 legacy → 浏览器实测 → 更新 SCREEN-MAP.md
+读 legacy 原型定形态 → 查 SPEC 条目 → 必要时读 architecture（导航四层与形态规则）→ 改 legacy → 浏览器实测 → 更新 SCREEN-MAP.md
 ```
 
 ---
@@ -141,7 +141,7 @@ cd android && gradlew.bat testDebugUnitTest --offline   # 108 用例
 
 ### P2 · 其它
 
-- `docs/SPEC-components.md` —— 组件规范文档（用户最初问的「严格的组件规范文档」）
+- `docs/DESIGN-ui.md` —— 组件规范文档（用户最初问的「严格的组件规范文档」；⚠️ 历史上曾指向一个**从未创建**的 `SPEC-components.md`，已改正）
 - 响应式落到 Kotlin 侧（现在只有 HTML 有屏宽切换器）
 - `nav-schemes.html` / `nav-dock.html` / `legacy/redesign.html` 三个文件**已被删除**（非本轮操作，用户确认不用恢复）
 - **真机侧落地玻璃体系**（2026-11-18 定案：原型已选玻璃版）
@@ -273,8 +273,8 @@ cargo build -p core-cli --test tokens # 然后跑 deps\tokens-*.exe（应 21/21 
 ```
 
 浏览器打开两个文件确认现状：
-- `file:///E:/claude/Z-Note/prototype/architecture.html` —— 定案源（6 屏 + 屏宽切换器 + 主题切换）
-- `file:///E:/claude/Z-Note/prototype/legacy/index.html#/today` —— 实现蓝本（今日屏已按定案重做）
+- `file:///E:/claude/Z-Note/prototype/legacy/index.html#/today` —— **形态权威源**（26 屏可交互，默认档）
+- `file:///E:/claude/Z-Note/prototype/architecture.html` —— 设计依据（6 屏 + 屏宽切换器 + 主题切换，覆盖 22%）
 
 然后读 `docs/SCREEN-MAP.md`，从「③ 全部」继续。
 

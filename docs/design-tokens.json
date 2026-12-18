@@ -194,14 +194,6 @@
       "dark": "#FFBE962E",
       "light": "#C68A6033"
     },
-    "Dot.Fill": {
-      "dark": "#FFFFFF42",
-      "light": "#12121842"
-    },
-    "Dot.Ring": {
-      "dark": "#0A0A0CFF",
-      "light": "#F2F1EEFF"
-    },
     "Rail.SpecialTop": {
       "dark": "#FFFFFF47",
       "light": "#FFFFFFCC"
@@ -421,15 +413,27 @@
     "Space.lg": 16,
     "Space.xl": 24,
     "Space.xxl": 32,
+    "IconSize.small": 20,
+    "IconSize.medium": 24,
     "IconSize.large": 48,
     "Radius.control": 12,
     "Radius.card": 16,
     "Radius.sheet": 28,
     "Radius.pill": 34,
+    "SwitchMetrics.trackWidth": 44,
+    "SwitchMetrics.trackHeight": 26,
+    "SwitchMetrics.thumbSize": 20,
+    "SwitchMetrics.thumbInset": 3,
+    "PropRow.labelWidth": 76,
+    "BottomBar.verticalPadding": 10,
+    "BottomBar.gap": 10,
+    "Sheet.grabWidth": 36,
+    "Sheet.bottomPadding": 22,
+    "Dialog.width": 280,
     "Dock.height": 68,
     "Dock.fabDiameter": 70,
     "Dock.fabLift": 26,
-    "Dock.notchHalfWidth": 42,
+    "Dock.notchHalfWidth": 32,
     "Dock.notchDepth": 32,
     "Dock.sideMargin": 16,
     "Dock.bottomMargin": 8,
@@ -490,14 +494,30 @@
     },
     "$fontScale_note": "**系统字体倍率**（Android 的 fontScale / iOS 的动态字体）。它只放大**字号**，不放大间距与尺寸 —— 与屏宽缩放是两件事，不能合并。原型用 `--zn-fs-scale` 模拟；Android 侧 sp 单位天然支持，无需额外代码。",
     "fontScale": {
-      "levels": [1.0, 1.15, 1.3],
+      "levels": [
+        1.0,
+        1.15,
+        1.3
+      ],
       "default": 1.0
     },
     "$safeArea_note": "**安全区**（状态栏 / 手势条 / 刘海）。原型里 .statusbar 与 .navbar 是模拟件，高度必须跟随档位 —— 否则「刘海机型上内容被顶掉」这类问题在评审时看不见。Android 侧用 statusBarsPadding()/navigationBarsPadding() 取真实值。",
     "safeArea": {
-      "none": { "top": 24, "bottom": 16, "label": "无刘海 · 三键" },
-      "notch": { "top": 44, "bottom": 24, "label": "挖孔屏 · 手势条" },
-      "island": { "top": 54, "bottom": 34, "label": "大刘海 · 手势条" }
+      "none": {
+        "top": 24,
+        "bottom": 16,
+        "label": "无刘海 · 三键"
+      },
+      "notch": {
+        "top": 44,
+        "bottom": 24,
+        "label": "挖孔屏 · 手势条"
+      },
+      "island": {
+        "top": 54,
+        "bottom": 34,
+        "label": "大刘海 · 手势条"
+      }
     }
   }
 }

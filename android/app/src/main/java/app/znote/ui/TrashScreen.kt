@@ -32,6 +32,8 @@ import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Space
+import app.znote.theme.ZNoteEmptyState
+import app.znote.theme.ZNoteIcon
 import app.znote.theme.ZNoteTopBar
 import app.znote.theme.ZNoteType
 import kotlinx.coroutines.Dispatchers
@@ -92,19 +94,12 @@ fun TrashScreen(
                     style = ZNoteType.Body,
                     color = palette.textTertiary,
                 )
-                listing.isEmpty -> Column(modifier = Modifier.padding(top = Space.lg)) {
-                    Text(
-                        text = "回收站是空的",
-                        style = ZNoteType.Body,
-                        color = palette.textPrimary,
-                    )
-                    Text(
-                        text = "删掉的东西会在这里保留几天，可以随时恢复。",
-                        style = ZNoteType.Body,
-                        color = palette.textSecondary,
-                        modifier = Modifier.padding(top = Space.sm),
-                    )
-                }
+                listing.isEmpty -> ZNoteEmptyState(
+                    title = "回收站是空的",
+                    description = "删掉的东西会在这里保留几天，可以随时恢复。",
+                    icon = ZNoteIcon.INBOX,
+                    modifier = Modifier.padding(top = Space.lg),
+                )
                 else -> LazyColumn(
                     verticalArrangement = Arrangement.spacedBy(Space.sm),
                     modifier = Modifier.padding(top = Space.sm),

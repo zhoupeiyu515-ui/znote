@@ -630,13 +630,18 @@ def fmt_scale(v: float) -> str:
 #
 # **语义映射的坑**
 # ----------------
-# `--primary` 一个角色在 Z-Note 里**拆成了两个**：
+# `--primary` 一个角色在 Z-Note 里**曾经**拆成两个：
 #   · 主操作 / 强调动作（按钮、强调态）→ `--zn-action`（琥珀）
 #   · 选中 / 高亮 / 焦点（开关、状态点、输入框聚焦）→ `--zn-accent`（青）
 # 直接把 `--primary` 映射到单一颜色会让 22 处全变成同一个色相 —— 其中大半
 # 是 AI 属性标签、步骤条这类**从没被设计过**的地方。
-# 所以这里保留 `--primary` 作为**高亮色**（青），另加 `--zn-action` 供
-# 主按钮显式使用。
+#
+# ⚠️ **D60（2026-11-21）统一到青** —— 上面这个「主操作色 vs 高亮色」的分工
+#    **声明与实现分裂了**：
+#      · 实际 CSS 里 `.btn` 用的是 `--primary`（青），`--zn-action`（琥珀）**零引用**
+#      · Android 侧照着「意图」实现成了**琥珀**主按钮（`ZNoteButton`）
+#    Zpy 裁定以**代码**为准 → 主操作与高亮统一用青。
+#    `--zn-action` 保留（= `Brand.Amber` 的 CSS 别名，属 token 层的合法产物）。
 #
 LEGACY_COLOR_MAP = {
     # —— 品牌强调 ——
@@ -774,7 +779,7 @@ def build_legacy_css(doc: dict, motion: dict) -> str:
     out: list[str] = []
     w = out.append
     w("/* ---- M3 语义变量 → Z-Note 品牌 token（保留 M3 命名）----")
-    w("   主操作色单独用 --zn-action（琥珀）；--primary 作高亮色（青）。 */")
+    w("   D60：主操作与高亮统一用 --primary（青）；--zn-action（琥珀）是 token 别名，当前零引用。 */")
     w(":root{")
     for legacy_name, html_name in LEGACY_COLOR_MAP.items():
         w("  %s:%s;" % (legacy_name, brand_value(html_name, "light")))
@@ -947,24 +952,15 @@ def build_legacy_dock_css(doc: dict) -> str:
     w("  bottom:var(--zn-dock-bottom-margin);height:var(--zn-dock-height);z-index:9;")
     w("  pointer-events:none;")
     w("}")
-    # ---- 底栏渐隐遮罩（2026-11-18 加）----
-    # 浮层底栏的固有代价：滚动时内容从底栏下方穿过 → 被硬切断。
-    # 一道渐隐让内容「溶进」底栏 → 无硬冲突（iOS / Material 的标准做法）。
-    # ✅ 与 architecture.html 的 `.dockfade` 同源。
-    w(".zndock__fade{")
-    w("  position:absolute;left:calc(-1 * var(--zn-dock-side-margin));right:calc(-1 * var(--zn-dock-side-margin));")
-    # ⚠️ **渐隐必须「盖住 FAB 上沿以下」**（vision 连续三轮：「底栏上沿还有残缺半行字」）
-    #   残字的根因：渐隐起点在 580px，但**底栏上沿在 641px** ——
-    #   中间这 61px 里文字「已淡但仍可见」，进到底栏时就被硬切 → 半行残字。
-    #   → 渐隐高度改为「底栏高 + FAB 上探 + 96px」，
-    #     **上移覆盖到 FAB 顶部之上**，让文字在到达底栏上沿前就完全消失。
-    w("  bottom:calc(-1 * var(--zn-dock-bottom-margin));height:calc(var(--zn-dock-height) + var(--zn-dock-fab-lift) + 96px);")
-    w("  z-index:0;pointer-events:none;")
-    #   曲线：**实色起点必须早于底栏上沿**（实测：底栏上沿 621px，
-    #   渐隐实色起点若在 663px → 上沿处只有 60% 实度 → 残字透出）。
-    #   → 实色起点提到 44%（≈614px），底栏上沿处已接近实底 → 残字消失。
-    w("  background:linear-gradient(180deg,rgba(250,248,243,0) 0%,rgba(250,248,243,0) 30%,rgba(250,248,243,.92) 44%,rgba(250,248,243,.99) 56%);")
-    w("}")
+    # ---- 底栏渐隐遮罩（D58 起 **不渲染**）----
+    # 历史：白幕渐变（用户「像白纱」）→ D52 只模糊不铺色 → D53/D54 调范围与强度
+    #       → **D58 用户明确「不要模糊效果了」→ 整层关掉**。
+    # 关掉后的行为：滚动内容直接到药丸边缘（无过渡）。留白仍由
+    #   `.screen:has(> .zndock) .body{padding-bottom: …+40px+…}` 保证，滚到底时最后一行不被遮。
+    # ⚠️ 若要恢复「渐隐」而不是模糊：**不要**用 backdrop-filter（用户已否决），
+    #    改用极淡的 `linear-gradient` 白幕，并接受「白纱」这个已知缺点（D52 的原始问题）。
+    # ⚠️ 本段在 @generated:legacy-dock-css 区间，必须改这里再重新生成（D54 实测过）。
+    w(".zndock__fade{display:none}")
     # ============================================================
     # 方案 B · 通栏底栏（`?v=tabbar`）—— 更 iOS
     # ============================================================
@@ -982,8 +978,8 @@ def build_legacy_dock_css(doc: dict) -> str:
     w("  height:calc(var(--zn-dock-height) + var(--zn-safe-bottom, 0px))!important;")
     # ⚠️ 玻璃版 `html[data-glass] .zndock` 的 background / backdrop-filter 带 !important，
     #   且**写在这段之后** → 同优先级后者胜 → 必须这里也带 !important 才能覆盖。
-    w("  background:rgba(250,248,243,.86)!important;")
-    w("  -webkit-backdrop-filter:blur(24px) saturate(1.6)!important;backdrop-filter:blur(24px) saturate(1.6)!important;")
+    # D58：模糊去掉（用户「不要模糊效果了」）→ 从 .86 半透明提到 .96，避免内容清晰透上来
+    w("  background:rgba(250,248,243,.96)!important;")
     w("  border-top:1px solid rgba(18,18,24,.10)!important;")
     w("  box-shadow:none!important;")
     w("}")
@@ -1036,9 +1032,16 @@ def build_legacy_dock_css(doc: dict) -> str:
     w("  margin-left:calc(-1 * var(--zn-dock-fab-diameter) * var(--zn-screen-scale) / 2);border-radius:50%;")
     w("  display:flex;align-items:center;justify-content:center;cursor:pointer;pointer-events:auto;")
     w("  z-index:3;")
-    w("  background:linear-gradient(180deg,var(--zn-dock-fab-top),var(--zn-dock-fab-bottom));")
+    # D57 · 中央添加入口也进玻璃体系（原来只有「深色实心 + inset 顶边」，
+    #        与卡片的受光/反光不在一个光学体系）。
+    #   手法与卡片 `--zn-face` 同源：顶缘受光 → 表面反光（100deg，矮元素上才看得见）→ 主面。
+    #   ⚠️ 受光边用 **background 层**而不是 inset 阴影：inset 在圆角处会被裁成方角（D49）。
+    w("  background:")
+    # ✅ 2026-11-20 定案（用户指定「底栏回退到这个状态」）：圆钮 = **纯渐变 + 1px 内受光**，与 HEAD 一致。
+    #    D57 加的 100deg 表面反光 / 180deg 顶部柔光已随本次回退移除（它们在圆上成了顶部一条亮带）。
+    w("    linear-gradient(180deg,var(--zn-dock-fab-top),var(--zn-dock-fab-bottom));")
     w("  color:var(--zn-dock-fab-ink);")
-    w("  box-shadow:0 6px 16px var(--zn-dock-fab-shadow), inset 0 1px 0 var(--zn-dock-fab-inner);")
+    w("  box-shadow:0 6px 16px var(--zn-dock-fab-shadow),inset 0 1px 0 var(--zn-dock-fab-inner);")
     w("}")
     w(".zndock__fab svg{width:var(--zn-dock-fab-icon-size);height:var(--zn-dock-fab-icon-size);")
     w("  fill:none;stroke:currentColor;stroke-width:var(--zn-dock-fab-icon-stroke);stroke-linecap:round;}")

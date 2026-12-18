@@ -1,17 +1,23 @@
 package app.znote.theme
 
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -72,5 +78,60 @@ fun SectionLabel(
                 modifier = Modifier.padding(start = Space.sm),
             )
         }
+    }
+}
+
+/**
+ * 开关 —— **D35 自建视觉**（M3 的 `Switch` 是 M3 视觉规范的一部分，不许用）。
+ *
+ * ## 形态
+ *
+ * ```
+ * 轨道 trackWidth × trackHeight，全胶囊；关闭 = `fillWeak4`，打开 = `brandCyan`
+ * 滑块 thumbSize 圆形，左侧内缩 thumbInset；打开时滑到右端
+ * ```
+ *
+ * 几何常量在 `SwitchMetrics`（不在这里写裸 dp —— D35 的 token 纪律）。
+ *
+ * ⚠️ 滑块位移走 `animateDpAsState`（120ms）—— 没有过渡时「点一下换个位置」
+ *    看起来像重绘，而开关的**状态变化必须是可见的动作**。
+ * ⚠️ **无障碍**：用 `toggleable(role = Role.Switch)`（而不是 `clickable`）——
+ *    读屏会播报「开关 / 已关闭」，且整块轨道都是触控区。
+ */
+@Composable
+fun ZNoteSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    val p = LocalZNotePalette.current
+    val trackShape = CircleShape
+    // 位移上限 = 轨道宽 - 两侧内缩 - 滑块直径
+    val travel = SwitchMetrics.trackWidth - SwitchMetrics.thumbInset * 2 - SwitchMetrics.thumbSize
+    val offsetX by animateDpAsState(
+        targetValue = if (checked) travel else 0.dp,
+        label = "switchThumb",
+    )
+    Box(
+        modifier = modifier
+            .size(SwitchMetrics.trackWidth, SwitchMetrics.trackHeight)
+            .clip(trackShape)
+            .background(if (checked) p.brandCyan else p.fillWeak4)
+            .toggleable(
+                value = checked,
+                enabled = enabled,
+                role = Role.Switch,
+                onValueChange = onCheckedChange,
+            )
+            .padding(SwitchMetrics.thumbInset),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(
+            modifier = Modifier
+                .offset(x = offsetX)
+                .size(SwitchMetrics.thumbSize)
+                .background(if (checked) p.brandOnCyan else p.textTertiary, CircleShape),
+        )
     }
 }

@@ -64,4 +64,21 @@ class RoutesTest {
         assertEquals("all?view=timeline", Routes.all())
         assertEquals("all?view=overdue", Routes.all("overdue"))
     }
+
+    // ---- S02 下线为独立屏（D61）· 旧深链仍要落地 ----
+
+    @Test
+    fun `旧搜索深链的 URL 形态不变`() {
+        // ⚠️ **URL 必须保留**（`SPEC-screens.md:597`）：旧深链与分享链接要仍能落地。
+        //    下线的是「独立搜索屏」，不是这条 URL。
+        assertEquals("search?q={q}", Routes.SEARCH)
+    }
+
+    @Test
+    fun `搜索深链与全部屏是两条不同的路由`() {
+        // ⚠️ 搜索深链是 `all?view=` 的**别名**（不是同一个 pattern）：
+        //    它多带一个 `q` 参数 → 落地时预填搜索词。
+        assertTrue("搜索深链必须是独立 pattern", Routes.SEARCH != Routes.ALL)
+        assertTrue("搜索深链必须带 q 参数", Routes.SEARCH.contains("q"))
+    }
 }
