@@ -57,6 +57,20 @@
 
 > 以下为原始记录，回溯三轮真机验证（2026-11-11 / 11-12 / 11-13）。**平台行为一律以实测为准，禁止推算。**
 
+### ✅ 模拟器验证（2026-12-19 · AOSP Android 11 / API 30 · Pixel 5 AVD）
+
+> 本机此前**没有装模拟器**（SDK 只有 build-tools / platforms / platform-tools）→ 2026-12-19 补装 `emulator` + `system-images;android-30;default;x86_64`（AVD 名 `znote_api30`）→ 电脑上的手机尺寸窗口 = **真机前第一道验证层**。
+> 这是 AOSP 镜像，**不是** vivo / 红米 的 ROM —— 能验 App 自身逻辑，不能验厂商系统层行为。
+
+| # | 项 | 结果 | 证据 |
+|---|---|---|---|
+| 1 | 安装 + 启动 | ✅ | `adb install -r app-release.apk` Success；`am start -n app.znote/.MainActivity` → mResumedActivity = app.znote/.MainActivity；crash buffer 空 |
+| 2 | 今日屏空态 | ✅ | 刊头「今日 / 01 / 04」+ 统计四宫格全 0 + 队列/今日页签 + 空态「今天没有要做的事」+「记一条」 |
+| 3 | 捕获 → 保存 | ✅ | 中央 + → 半屏「此刻想到什么？」→ 输入 → 保存 → 首页计数 0→1（今日 1 / 收集箱 1）·「待整理 1」卡片出现 |
+| 4 | 导出 SAF（V2.56 新改动） | ✅ | 我的 → 导出 → JSON → documentsui PickActivity → SAVE → `/sdcard/Download/z-note-backup-20261219-0233.json`（3018 B，JSON 含刚捕获的条目）→ 回屏显示「上次导出：2026-12-19 02:33」+ snackbar「已保存导出文件」 |
+
+**未验（留给真机 / 红米）**：分享菜单 · QS 磁贴 · 通知胶囊 · 小部件 · 中文 IME · 冷启动耗时 · 国产 ROM 权限与后台行为。
+
 ### ✅ 真机实测结果（2026-11-11，vivo V2080A / Android 11 / API 30）
 
 **设备**：vivo V2080A · Android 11（API 30）· 1080×2400 · AOSP SQLite **3.28**（**无 FTS5 模块**）。
