@@ -1,0 +1,360 @@
+#!/usr/bin/env python3
+"""模拟器「用户操作」冒烟走查 —— 用 adb 模拟手指，把主链路从头到尾走一遍。
+
+**是什么**：不是 JVM 单测，也不是 Compose instrumentation test —— 而是通过
+`adb shell input` + `uiautomator dump`，像用户一样点按钮、输入文字，逐屏断言。
+每一步都记录耗时；走完打印一张报告。
+
+**覆盖的链路**（和 2026-12-19 手工走查一致）：
+    今日空态 → FAB 捕获 → 保存 → 待整理「→ 待办」→ 全部屏搜索（命中/空结果）
+    → 详情页「标记完成」→ 更多 → 删除 → 我的 → 回收站 → 恢复
+
+**用法**：
+    python tools/walkthrough_smoke.py --serial emulator-5554
+    python tools/walkthrough_smoke.py --serial emulator-5554 --reset   # 先 pm clear 清空数据
+
+  --reset: 先 `pm clear app.znote` 再启动（会处理首次启动的「添加小部件」和
+  「开启通知胶囊？」两个弹窗）。不带 --reset 则要求 App 当前是「今日」屏空态。
+
+**已知坑（2026-12-19 实测）**：
+  - 详情页底部「标记完成 / 更多」按钮下缘三键导航栏：[42,2281][859,2407] 的
+    按钮中心 (450,2344) 落在 navigationBars（y≥2298）里，点中心会触发系统
+    Home 键。本脚本的 tap 会自动把落进导航栏的 y 往回收 8px（点按钮上缘），
+    这只是绕开，不是修复 —— 根因见走查报告。
+  - Git Bash 直接跑 adb 时 /sdcard 会被 MSYS 改写成 C:/Program Files/Git/...；
+    本脚本用 subprocess 调 adb（不走 shell），不受影响。
+
+只依赖 Python 标准库。
+"""
+
+from __future__ import annotations
+
+import argparse
+import dataclasses
+import re
+import shutil
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PACKAGE = "app.znote"
+ACTIVITY = "app.znote/.MainActivity"
+CAPTURE_TEXT = "walkthrough01"
+
+# 找不到 adb 时的兜底（本项目机器的 Android SDK）
+ADB_FALLBACKS = [
+    r"E:\dev\android-sdk\platform-tools\adb.exe",
+    r"C:\Users\wind\AppData\Local\Android\Sdk\platform-tools\adb.exe",
+]
+
+
+def force_utf8() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+
+
+@dataclasses.dataclass
+class Node:
+    text: str
+    cd: str
+    bounds: tuple[int, int, int, int]  # x1 y1 x2 y2
+    clickable: bool
+    cls: str
+
+    @property
+    def center(self) -> tuple[int, int]:
+        x1, y1, x2, y2 = self.bounds
+        return (x1 + x2) // 2, (y1 + y2) // 2
+
+    def __repr__(self) -> str:
+        return f"<{self.cls.rsplit('.', 1)[-1]} {self.text!r} {self.cd!r} {self.bounds}>"
+
+
+_BOUNDS_RE = re.compile(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]")
+
+
+class Driver:
+    def __init__(self, adb: str, serial: str):
+        self.adb = adb
+        self.serial = serial
+        self._nav_top: int | None = None
+        self.steps: list[tuple[str, bool, str]] = []
+
+    # ---- 低层 ----
+    def shell(self, *args: str, timeout: int = 60) -> str:
+        r = subprocess.run(
+            [self.adb, "-s", self.serial, "shell", *args],
+            capture_output=True, timeout=timeout,
+        )
+        return r.stdout.decode("utf-8", "replace")
+
+    def run_raw(self, *args: str, timeout: int = 60) -> bytes:
+        r = subprocess.run(
+            [self.adb, "-s", self.serial, *args],
+            capture_output=True, timeout=timeout,
+        )
+        return r.stdout
+
+    def dump(self) -> list[Node]:
+        """抓当前界面 UI 树。"""
+        self.shell("uiautomator", "dump", "/sdcard/window_dump.xml")
+        raw = self.run_raw("exec-out", "cat", "/sdcard/window_dump.xml")
+        try:
+            root = ET.fromstring(raw.decode("utf-8", "replace"))
+        except ET.ParseError as e:
+            raise RuntimeError(f"uiautomator dump 解析失败: {e}") from e
+        nodes: list[Node] = []
+        for el in root.iter("node"):
+            m = _BOUNDS_RE.fullmatch(el.get("bounds", ""))
+            if not m:
+                continue
+            b = tuple(int(v) for v in m.groups())
+            nodes.append(Node(
+                text=el.get("text") or "",
+                cd=el.get("content-desc") or "",
+                bounds=b,
+                clickable=el.get("clickable") == "true",
+                cls=el.get("class") or "",
+            ))
+        return nodes
+
+    def nav_top(self) -> int | None:
+        """系统导航栏的顶边 y（从 dumpsys window 的 navigationBars frame 读）。"""
+        if self._nav_top is None:
+            out = self.shell("dumpsys", "window")
+            m = re.search(r"type=navigationBars frame=\[0,(\d+)\]", out)
+            self._nav_top = int(m.group(1)) if m else 0
+        return self._nav_top
+
+    def tap(self, x: int, y: int) -> None:
+        """点屏幕 —— 若点落在系统导航栏里，往回收 8px 点按钮可见的上缘。"""
+        nav = self.nav_top() or 0
+        if nav and y >= nav:
+            y = nav - 8
+        self.shell("input", "tap", str(x), str(y))
+
+    def tap_node(self, n: Node) -> None:
+        cx, cy = n.center
+        self.tap(cx, cy)
+
+    def input_text(self, s: str) -> None:
+        # input text 里空格要写 %s
+        self.shell("input", "text", s.replace(" ", "%s"))
+
+    def keyevent(self, code: str) -> None:
+        self.shell("input", "keyevent", code)
+
+    # ---- 高层 ----
+    def wait_for(self, pred, timeout: float = 12.0, what: str = "条件") -> list[Node]:
+        t0 = time.time()
+        last: list[Node] = []
+        while time.time() - t0 < timeout:
+            last = self.dump()
+            if pred(last):
+                return last
+            time.sleep(0.4)
+        texts = [n.text for n in last if n.text][:12]
+        raise AssertionError(f"等不到：{what}（最后看到的文字：{texts}）")
+
+    def find_text(self, sub: str, exact: bool = False) -> Node | None:
+        for n in self.dump():
+            if (n.text == sub) if exact else (sub in n.text):
+                return n
+        return None
+
+    def tap_text(self, sub: str, exact: bool = False) -> None:
+        hits = [n for n in self.dump()
+                if ((n.text == sub) if exact else (sub in n.text))]
+        if not hits:
+            raise AssertionError(f"界面上找不到文字：{sub!r}")
+        # 多个同名时取最靠下的 —— 底部导航 tab 优先于同名标题/分组标签
+        drv_node = max(hits, key=lambda n: n.bounds[3])
+        self.tap_node(drv_node)
+
+    def step(self, name: str):
+        """上下文管理器：记录一步的耗时与失败。"""
+        drv = self
+
+        class _Ctx:
+            t0 = 0.0
+
+            def __enter__(self_inner):
+                self_inner.t0 = time.time()
+                print(f"  → {name} ...", end=" ", flush=True)
+                return self_inner
+
+            def __exit__(self_inner, exc_type, exc, tb):
+                dt = time.time() - self_inner.t0
+                ok = exc is None
+                drv.steps.append((name, ok, f"{dt:.1f}s"))
+                if ok:
+                    print(f"✅ {dt:.1f}s")
+                else:
+                    print(f"❌ {dt:.1f}s: {exc}")
+                return False  # 让异常继续往上抛
+
+        return _Ctx()
+
+
+def ensure_home(drv: Driver) -> None:
+    """回到「今日」屏（点底部今日 tab，或按返回键兜底）。"""
+    for _ in range(8):
+        texts = [n.text for n in drv.dump()]
+        if "Z-NOTE / TODAY" in texts:
+            return
+        # 底部 tab 的「今日」离底最近
+        cand = [n for n in drv.dump() if n.text == "今日"]
+        if cand:
+            drv.tap_node(max(cand, key=lambda n: n.bounds[3]))
+        else:
+            drv.keyevent("KEYCODE_BACK")
+        time.sleep(0.6)
+    raise AssertionError("回不到今日屏")
+
+
+def run(drv: Driver, do_reset: bool) -> None:
+    print("== Z-Note 模拟器用户操作冒烟走查 ==")
+    t_all = time.time()
+
+    if do_reset:
+        with drv.step("pm clear + cold start"):
+            drv.shell("pm", "clear", PACKAGE)
+            drv.shell("am", "start", "-n", ACTIVITY)
+            time.sleep(1.5)
+            # 首次启动的系统浮层：添加小部件 → 取消；Z-Note 通知胶囊 → 暂不
+            for _ in range(8):
+                ns = drv.dump()
+                texts = {n.text for n in ns}
+                if "取消" in texts:
+                    drv.tap_node(next(n for n in ns if n.text == "取消"))
+                    time.sleep(0.8)
+                elif "暂不" in texts:
+                    drv.tap_node(next(n for n in ns if n.text == "暂不"))
+                    time.sleep(0.8)
+                else:
+                    break
+    else:
+        drv.shell("am", "start", "-n", ACTIVITY)
+
+    with drv.step("今日屏空态"):
+        nodes = drv.wait_for(lambda ns: any("今天没有要做的事" in n.text for n in ns),
+                             what="今日空态「今天没有要做的事」")
+        texts = [n.text for n in nodes]
+        assert "0 条待整理" in " ".join(texts) or any("0 条待整理" in t for t in texts)
+
+    with drv.step("FAB → 捕获页 → 输入 → 保存"):
+        # FAB 没有文字：找底部中央 (x≈540) 的 clickable 圆钮
+        fab = None
+        for n in drv.dump():
+            if not n.clickable:
+                continue
+            cx, cy = n.center
+            if 430 <= cx <= 650 and 2000 <= cy <= 2215:
+                fab = n
+                break
+        assert fab is not None, "找不到中央 FAB"
+        drv.tap_node(fab)
+        drv.wait_for(lambda ns: any("此刻想到什么？" in n.text for n in ns),
+                     what="捕获页「此刻想到什么？」")
+        edit = next(n for n in drv.dump() if n.cls.endswith("EditText"))
+        drv.tap_node(edit)
+        time.sleep(0.3)
+        drv.input_text(CAPTURE_TEXT)
+        time.sleep(0.4)
+        drv.tap_text("保存")
+        drv.wait_for(lambda ns: any("1 条待整理" in n.text for n in ns),
+                     what="保存后「1 条待整理」")
+
+    with drv.step("待整理屏 → 「→ 待办」"):
+        drv.tap_text("待整理", exact=True)
+        drv.wait_for(lambda ns: any("1 条未分类" in n.text for n in ns),
+                     what="待整理「1 条未分类」")
+        drv.tap_text("→ 待办")
+        drv.wait_for(lambda ns: any("已归入待办" in n.text for n in ns),
+                     what="「已归入待办」snackbar")
+
+    with drv.step("回今日屏：待整理归零"):
+        ensure_home(drv)
+        drv.wait_for(lambda ns: any("0 条待整理" in n.text for n in ns),
+                     what="「0 条待整理」")
+
+    with drv.step("全部屏：搜索命中 / 空结果 / 清空"):
+        drv.tap_text("全部", exact=True)
+        drv.wait_for(lambda ns: any("Z-NOTE / ALL" in n.text for n in ns), what="全部屏")
+        edit = next(n for n in drv.dump() if n.cls.endswith("EditText"))
+        drv.tap_node(edit)
+        time.sleep(0.3)
+        drv.input_text("walkthrough")
+        drv.wait_for(lambda ns: any("「walkthrough」· 1 条" in n.text for n in ns),
+                     what="搜索命中 1 条")
+        drv.keyevent("KEYCODE_MOVE_END")
+        for _ in range(len("walkthrough")):
+            drv.keyevent("KEYCODE_DEL")
+        drv.wait_for(lambda ns: any("1 条 · 最近更新" in n.text for n in ns),
+                     what="清空搜索后回到 1 条")
+        drv.input_text("zzznoexist")
+        drv.wait_for(lambda ns: any("没找到匹配的内容" in n.text for n in ns),
+                     what="空结果态")
+        drv.keyevent("KEYCODE_MOVE_END")
+        for _ in range(len("zzznoexist")):
+            drv.keyevent("KEYCODE_DEL")
+        time.sleep(0.5)
+
+    with drv.step("详情页：标记完成"):
+        hit = drv.find_text(CAPTURE_TEXT)
+        assert hit is not None, "列表里找不到 walkthrough01"
+        drv.tap_node(hit)
+        drv.wait_for(lambda ns: any("状态" == n.text for n in ns), what="详情页")
+        drv.tap_text("标记完成")
+        drv.wait_for(lambda ns: any("已更新状态" in n.text for n in ns),
+                     what="「已更新状态」snackbar")
+        drv.wait_for(lambda ns: any("完成" == n.text for n in ns), what="状态=完成")
+
+    with drv.step("详情页：更多 → 删除"):
+        # Snackbar（有「撤销」动作）会占住底部按钮一段时间，等它让位再点
+        drv.wait_for(lambda ns: any(n.text == "更多" for n in ns), timeout=20,
+                     what="「更多」按钮重新出现")
+        drv.tap_text("更多")
+        drv.wait_for(lambda ns: any("删除" == n.text for n in ns), what="更多菜单")
+        drv.tap_text("删除")
+        drv.wait_for(lambda ns: any("已删除" in n.text for n in ns),
+                     what="「已删除」snackbar")
+
+    with drv.step("我的 → 回收站 → 恢复"):
+        drv.tap_text("我的", exact=True)
+        drv.wait_for(lambda ns: any("回收站" in n.text for n in ns), what="我的屏")
+        drv.tap_text("回收站")
+        drv.wait_for(lambda ns: any("删除的内容在这里保留 3 天。" in n.text for n in ns),
+                     what="回收站页")
+        assert any(CAPTURE_TEXT in n.text for n in drv.dump()), "回收站里没有 walkthrough01"
+        drv.tap_text("恢复")
+        drv.wait_for(lambda ns: any("已恢复" in n.text for n in ns), what="「已恢复」snackbar")
+        drv.wait_for(lambda ns: any("回收站是空的" in n.text for n in ns), what="回收站空态")
+
+    print()
+    ok = sum(1 for _, s, _ in drv.steps if s)
+    print(f"== 走查报告：{ok}/{len(drv.steps)} 步通过 · 总耗时 {time.time() - t_all:.1f}s ==")
+    for name, s, dt in drv.steps:
+        print(f"  {'✅' if s else '❌'} {dt:>6}  {name}")
+
+
+def main() -> int:
+    force_utf8()
+    ap = argparse.ArgumentParser(description="Z-Note 模拟器用户操作冒烟走查")
+    ap.add_argument("--serial", default="emulator-5554", help="adb 设备序列号")
+    ap.add_argument("--reset", action="store_true", help="先 pm clear 清空数据（会重走首次弹窗）")
+    args = ap.parse_args()
+
+    adb = shutil.which("adb") or next((p for p in ADB_FALLBACKS if __import__("os").path.exists(p)), None)
+    assert adb, "找不到 adb，请把 Android SDK platform-tools 加进 PATH 或用 --adb 指定"
+    drv = Driver(adb, args.serial)
+    run(drv, args.reset)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
