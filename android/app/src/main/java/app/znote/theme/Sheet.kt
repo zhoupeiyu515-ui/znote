@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -88,6 +89,9 @@ fun ZNoteSheet(
                 .fillMaxHeight(0.62f)
                 .clip(RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet))
                 .background(p.surfaceRaise)
+                // ⚠️ 半屏内容要避让系统导航栏 —— 弹层从屏幕底边升起，
+                //    最下面一排 chip / 列表项不加的话会被三键导航盖住。
+                .navigationBarsPadding()
                 .graphicsLayer {
                     // ⚠️ **位移用 `translationY`** —— 不改 layout（否则内容每帧重新测量 → 卡顿）。
                     translationY = dragOffset

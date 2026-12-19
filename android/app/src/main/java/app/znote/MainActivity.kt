@@ -304,6 +304,9 @@ private fun MainContent(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
+                // ⚠️ Snackbar 也要避让系统导航栏 —— 非 tab 页 bottom padding 是 0，
+                //    不加的话「撤销」会落到三键导航栏里（2026-12-19 实测）。
+                .navigationBarsPadding()
                 .padding(
                     bottom = if (tabIndex >= 0) {
                         Dock.height + Dock.bottomMargin + Space.sm
