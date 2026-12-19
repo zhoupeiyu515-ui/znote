@@ -7,7 +7,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
@@ -77,6 +79,10 @@ fun TrashScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                // ⚠️ 顶栏要避让状态栏（此前「← 回收站」和状态栏时间挤在同一行）；
+                //    底部的 LazyColumn 也避让导航栏，最后一条不会被三键导航盖住。
+                .statusBarsPadding()
+                .navigationBarsPadding()
                 .padding(horizontal = Space.lg),
         ) {
             ZNoteTopBar(title = "回收站", onBack = onBack)

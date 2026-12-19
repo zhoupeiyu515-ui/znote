@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -56,6 +57,11 @@ fun BottomBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(p.surfaceBase)
+                // ⚠️ **必须避让系统导航栏**（三键导航的 126px 高，2026-12-19 模拟器实测）——
+                //    不避让时「标记完成 / 更多」的下半截压在 navigationBars 里：
+                //    点按钮中心会被系统当成 Home 键（直接回桌面）。背景在之前铺满到底，
+                //    这里只把内容抬到导航栏上方。
+                .navigationBarsPadding()
                 .padding(
                     horizontal = Space.lg,
                     vertical = BottomBar.verticalPadding,
