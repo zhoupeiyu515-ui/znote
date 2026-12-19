@@ -366,7 +366,8 @@ fun BlockDetailScreen(
                                 prop.label,
                             )
                         },
-                        style = ZNoteType.Display,
+                        // V2.64：34 → 24sp（原型 `.titleinput` 24px；与 22sp 刊头同档，不再突兀）
+                        style = ZNoteType.Display.copy(fontSize = 24.sp, lineHeight = 32.sp),
                         placeholderColor = palette.textTertiary,
                     )
                 }
@@ -384,7 +385,8 @@ fun BlockDetailScreen(
                             editingTitle = false
                             writeValue("title", Value.Text(newValue), values["title"], "标题")
                         },
-                        style = ZNoteType.Display,
+                        // V2.64：34 → 24sp（原型 `.titleinput` 24px；与 22sp 刊头同档，不再突兀）
+                        style = ZNoteType.Display.copy(fontSize = 24.sp, lineHeight = 32.sp),
                         placeholderColor = palette.textTertiary,
                     )
                 }
@@ -434,18 +436,23 @@ fun BlockDetailScreen(
                     // ---- 胶囊区：Badge（状态）· Chip（标签）----
                     for (prop in badgeProps) {
                         val current = values[prop.key]
+                        val label = prop.displayLabel(current)
                         PropRow(
                             label = prop.label,
-                            value = prop.displayLabel(current),
+                            // ⚠️ **有值时只让 StatusDot 显示**（它自带 dot + 文字）——
+                            //    V2.64 修：此前 value 也传了 label → 行里出现「● 完成 完成」两遍。
+                            value = if (current == null) DetailSections.UNSET_LABEL else "",
                             empty = current == null,
-                            leading = {
-                                // ⚠️ **状态值列里放状态点 + 文字**（原型 `statusDot(b.status)`）。
-                                StatusDot(
-                                    label = prop.displayLabel(current),
-                                    color = statusColorOf(
-                                        (current as? Value.Enum)?.v ?: "",
-                                    ),
-                                )
+                            leading = if (current == null) null else {
+                                {
+                                    // ⚠️ **状态值列里放状态点 + 文字**（原型 `statusDot(b.status)`）。
+                                    StatusDot(
+                                        label = label,
+                                        color = statusColorOf(
+                                            (current as? Value.Enum)?.v ?: "",
+                                        ),
+                                    )
+                                }
                             },
                             onClick = { sheet = DetailSheet.Enum(prop, current) },
                         )

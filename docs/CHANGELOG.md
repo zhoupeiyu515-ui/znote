@@ -168,6 +168,8 @@
 
 | **V2.63** | **2026-12-19** | **视觉减法「小改」三项：字号收一档 + 圆角 4→2 档 + 琥珀回收**（本次有代码改动，Android 层 + token + 原型）。① **字号**：`Masthead` 标题 26sp → 22sp（lineHeight 31→27）；② **圆角**：`Radius.control` 12→16（并入 `Radius.card`）→ 具名圆角只剩 16 / 28 两个值（`Radius.pill` 仍是底栏几何量）；同步 `design-tokens.json` 的 `Radius.control` 与 prototype 的 `--shape-xs` / `--shape-sm` = 16px（tokens 门禁 24/24 过）；③ **琥珀回收**：今日屏「今日」统计数字 琥珀 → 青（四宫格 = 青 ×3 + 绿）；`TypesScreen` 类型色轮换 `[amber, cyan, green]` → `[cyan, green]`；`ZNoteProgressBar` 渐变 琥珀 → 青；`CaptureSettingsScreen` 的 `NEED_ACTION` 状态色保留琥珀（唯一状态用法）。**验证**：`compileDebugKotlin` + `testDebugUnitTest` 全绿 · `cargo test -p core-cli --test tokens` 24/24 · docs check 1202 · `assembleRelease` 装模拟器 + 截图 · `walkthrough_smoke.py --reset` **9/9 通过**（106.3s）。 |
 
+| **V2.64** | **2026-12-19** | **两处违和清理：详情页「状态」去重 + 详情标题 34→24sp**（本次有代码改动，Android 层）。观感复核时发现：① 「状态」行出现「● 完成 完成」两遍 —— `PropRow` 的 `value` 与 `leading` 里的 `StatusDot`（自带 dot + 文字）同时传了 label；改为有值时 `value` 传空（空值走 `UNSET_LABEL`）、`leading` 只在有值时给 StatusDot；② 详情页标题仍用 `ZNoteType.Display` 34sp（原型 `.titleinput` 是 24px），和刚收过的 22sp 刊头放一起偏突兀 → `Display.copy(fontSize = 24.sp, lineHeight = 32.sp)`（两处：有 Title 属性 / 回落分支）；顺手把 `InboxScreen` / `MeScreen` 的 KDoc 里旧「眉标」描述更新。**验证**：`compileDebugKotlin` + `testDebugUnitTest` 全绿 · `assembleRelease` 装 `znote_api36` · UI 树确认「状态」只剩 1 个「完成」· `walkthrough_smoke.py --reset` **9/9 通过**（106.8s）。 |
+
 **📌 计数快照（2026-12-19 实测）—— 本节是这些数字的唯一落点，其他文档一律引用不重写**
 
 | 项 | 值 | 怎么测的 |
