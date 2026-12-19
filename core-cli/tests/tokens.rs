@@ -1803,8 +1803,8 @@ fn legacy_语义变量_已映射到品牌token() {
     // ---- 5. dock 的图标必须来自 architecture（同一份 path）----
     let arch = fs::read_to_string(repo_root().join("prototype/architecture.html"))
         .unwrap_or_else(|e| panic!("读不到 architecture.html: {e}"));
-    // architecture 的「全部」图标（三条横线）
-    let all_icon = "M4 6h16M4 12h16M4 18h10";
+    // architecture 的「全部」图标（三条等长横线 —— V2.66 把末行 18h10 改 18h16）
+    let all_icon = "M4 6h16M4 12h16M4 18h16";
     assert!(
         arch.contains(all_icon),
         "architecture.html 里找不到「全部」图标 path —— 图标源变了"

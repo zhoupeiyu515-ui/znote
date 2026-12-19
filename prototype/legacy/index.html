@@ -133,7 +133,7 @@
   --zn-dock-notch-half-width:32px;
   --zn-dock-notch-depth:32px;
   --zn-dock-tab-icon-stroke:1.7;
-  --zn-dock-tab-icon-stroke-active:2.2;
+  --zn-dock-tab-icon-stroke-active:2.0;
   --zn-dock-tab-label-spacing:0.10em;
   --zn-dock-fab-icon-stroke:2.2;
 
@@ -2318,11 +2318,11 @@ const ZN_DOCK_HTML = `<div class="zndock">
     <path d="M24,0 H150 C159.79,0 168.94,32 182,32 C195.06,32 204.21,0 214,0 H340 A24,24 0 0 1 364,24 V44 A24,24 0 0 1 340,68 H24 A24,24 0 0 1 0,44 V24 A24,24 0 0 1 24,0 Z" style="fill:var(--zn-dock-fill);stroke:var(--zn-dock-line)" stroke-width="1"/>
   </svg>
   <div class="zndock__tabs">
-    <a href="#/today"><svg viewBox="0 0 24 24"><path d="M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M4 10.5h16M8.5 3.5v4M15.5 3.5v4"/></svg>今日</a>
+    <a href="#/today"><svg viewBox="0 0 24 24"><path d="M4 6h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8.5 4v4M15.5 4v4"/></svg>今日</a>
     <a href="#/tidy"><svg viewBox="0 0 24 24"><path d="M4 5h16v10l-3 4H7l-3-4z"/><path d="M4 15h4l1 2h6l1-2h4"/></svg>待整理</a>
     <div class="zndock__gap"></div>
-    <a href="#/view"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg>全部</a>
-    <a href="#/settings"><svg viewBox="0 0 24 24"><path d="M4.8 20.5c.6-4 3.5-6.4 7.2-6.4s6.6 2.4 7.2 6.4"/></svg>我的</a>
+    <a href="#/view"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>全部</a>
+    <a href="#/settings"><svg viewBox="0 0 24 24"><path d="M4 20c.6-4.2 3.6-6.6 8-6.6s7.4 2.4 8 6.6"/></svg>我的</a>
   </div>
   <div class="zndock__fab" onclick="(window.__znFabClick ? window.__znFabClick() : (location.hash='#/capture'))">
     <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>

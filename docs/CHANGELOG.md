@@ -172,6 +172,8 @@
 
 | **V2.65** | **2026-12-19** | **底部导航栏配色对齐「轻」主题：FAB 黑→青 + 药丸纯白→象牙暖白**（本次有代码改动，token + 生成物 + 原型）。**触发**：观感复核问「底栏是否违和」→ 是：玻璃瘦身（V2.61）之后，底栏那枚近黑 FAB + 纯白药丸成了全屏最重的两块，像上一版的遗留。**改**：`design-tokens.json` 的 `Dock.FabTop` / `Dock.FabBottom` / `Dock.FabLine` / `Dock.FabInk` 深浅两套由「浅色=炭黑渐变、深色=琥珀渐变」改到品牌青（浅色 #11798D→#0A5566 / 深色 #7FD7E8→#55B9CE，ink 对应 #FFFFFF / #06222A）；`Dock.Pill.light` 纯白 #FFFFFF → 象牙暖白 #FBF0E2（对齐原型 glass 档 `--zn-dock-fill` 的暖白调）；`gen_color_kt.py` + `gen_html_css.py` 重跑（Color.kt / 两份 prototype html 同步）。**验证**：tokens 24/24 · docs 1202 · 单测全绿 · 走查 9/9（106.9s）· 截图对比。**⚠️**：dark 档 Fab 琥珀→青属连带改（「单一强调色」）；深色未截图。 |
 
+| **V2.66** | **2026-12-19** | **底栏 4 个 tab 图标收形**（本次有代码改动，Android 层 + token + 原型）。按图标评审的 5 条建议：① 「今日」日历 — 去中间横线 + 收进 4→20 的 16×16 居中盒（原 3.5→21.5，中心 12.5 偏低）→ 墨量降下来；② 选中线宽 2.2 → **2.0**（`dockMetrics.tabIconStrokeActive`；加粗后「今日」细节糊成一团）；③ 「我的」— 肩 4.8→19.2 放宽到 4→20、整体居中 12，并并进 `ME_ICON` path 常量走 `drawStrokeIcon`（删 `drawMeIcon`）；④ 「全部」三条线末行 `18h10` → `18h16` 等长（原「左对齐文本」图标，易读成菜单/笔记）；同步改 `prototype/architecture.html`（5 处）+ `prototype/legacy/index.html`（1 处）、`gen_html_css.py` 重跑、`tokens.rs` 的 all-icon 断言跟新 path。**验证**：tokens 24/24 · docs 1202 · 单测全绿 · 走查 9/9（107.0s）· 截图放大核对今日 / 我的选中态。**未做**：④ 只选了「等长三横线」这一档（没换四宫格 / 叠卡）。 |
+
 **📌 计数快照（2026-12-19 实测）—— 本节是这些数字的唯一落点，其他文档一律引用不重写**
 
 | 项 | 值 | 怎么测的 |

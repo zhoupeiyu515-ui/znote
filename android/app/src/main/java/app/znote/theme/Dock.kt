@@ -162,10 +162,10 @@ fun ZNoteDock(
                         tab = tab,
                         tint = tint,
                         // ⚠️ 这里是**24 视口单位**的线宽（不是最终 dp）：
-                        //    DockIcon 会把 24 单位整体缩放到画布尺寸，所以 1.7/2.2
-                        //    在 28dp 画布上实际渲染约 1.98/2.57dp —— 与定案的
-                        //    `stroke-width:1.7`（选中 2.2）在 412dp 画布上的占比一致。
-                        strokeWidth = if (active) 2.2.dp else 1.7.dp,
+                        //    DockIcon 会把 24 单位整体缩放到画布尺寸，所以 1.7/2.0 在
+                        //    28dp 画布上约 1.98/2.33dp —— 与 `dockMetrics.tabIconStroke*` 同值。
+                        // V2.66：选中 2.2 → 2.0（加粗后「今日」细节糊成一团；选中态主要靠青 + 圆点）
+                        strokeWidth = if (active) 2.0.dp else 1.7.dp,
                         size = Dock.tabIconSize,
                     )
                     Spacer(Modifier.height(4.dp))
@@ -339,7 +339,7 @@ private fun DockIcon(
                 //    之前误用了 TIMELINE_ICON，与 `prototype/architecture.html:622` 不符。
                 DockTab.All -> drawStrokeIcon(ALL_ICON, tint, strokeWidth)
                 DockTab.Inbox -> drawStrokeIcon(INBOX_ICON, tint, strokeWidth)
-                DockTab.Me -> drawMeIcon(tint, strokeWidth)
+                DockTab.Me -> drawStrokeIcon(ME_ICON, tint, strokeWidth)
                 // ⚠️ 定案中央键是**加号**（`architecture.html:626` 的 `M12 5v14M5 12h14`），
                 //    之前画成了剪贴板 → 真机上「看不出是什么」。
                 DockTab.Capture -> drawStrokeIcon(PLUS_ICON, tint, strokeWidth)
@@ -370,18 +370,8 @@ private fun DrawScope.drawStrokeIcon(d: String, tint: Color, strokeWidth: androi
 // （原 `drawInboxIcon` 已删除：改用定案原 path `INBOX_ICON` 走通用 drawStrokeIcon，
 //   不再维护一套自定义坐标 —— 两套坐标必然漂移。）
 
-/** 「我的」图标 —— 头 + 肩。 */
-private fun DrawScope.drawMeIcon(tint: Color, strokeWidth: androidx.compose.ui.unit.Dp?) {
-    val head = Path().apply { addOval(Rect(8.4f, 4.4f, 15.6f, 11.6f)) }
-    val shoulders = svgPath("M4.8 20.5c.6-4 3.5-6.4 7.2-6.4s6.6 2.4 7.2 6.4")
-    val style = if (strokeWidth == null) {
-        Fill
-    } else {
-        Stroke(width = strokeWidth.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-    }
-    drawPath(path = head, color = tint, style = style)
-    drawPath(path = shoulders, color = tint, style = style)
-}
+// （原 `drawMeIcon` 已删除：V2.66 把「我的」的 head+肩 并进 `ME_ICON` 常量，
+//   和其它三个 tab 图标同走 drawStrokeIcon —— 不再单独一套坐标。）
 
 // （原 `drawCaptureIcon` 已删除：中央键回归定案的**加号描边**图标，
 //   走通用的 drawStrokeIcon 即可，不再需要单独的实心绘制函数。）
@@ -390,16 +380,23 @@ private fun DrawScope.drawMeIcon(tint: Color, strokeWidth: androidx.compose.ui.u
 private fun svgPath(d: String): Path = PathParser().parsePathString(d).toPath()
 
 // ---- 24×24 图标路径（与 design-demos/dir-16.html 一致）----
+/**
+ * 「今日」图标 —— 日历。
+ *
+ * V2.66：去掉中间横线（原墨量最大的一枚）+ 收到 4→20 的 16×16 居中盒
+ * （原 3.5→21.5 → 中心 12.5 偏低）。
+ */
 private const val TODAY_ICON =
-    "M4 6.5h16v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z " +
-        "M4 10.5h16M8.5 3.5v4M15.5 3.5v4"
+    "M4 6h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z " +
+        "M8.5 4v4M15.5 4v4"
 
 
 /** 捕获键图标 —— **加号**（定案 `architecture.html:626`：`M12 5v14M5 12h14`）。 */
 private const val PLUS_ICON = "M12 5v14M5 12h14"
 
-/** 「全部」图标 —— **三条横线**（定案 `architecture.html:622`，列表语义）。 */
-private const val ALL_ICON = "M4 6h16M4 12h16M4 18h10"
+/** 「全部」图标 —— **三条横线**（定案 `architecture.html:622`，列表语义）。
+ *  V2.66：末行 18h10 → 18h16（等长三横线）—— 原来的短末行是「左对齐文本」图标，易读成菜单/笔记。 */
+private const val ALL_ICON = "M4 6h16M4 12h16M4 18h16"
 
 /**
  * 「待整理」图标 —— 收件箱（**定案原 path**，`architecture.html:620`）。
@@ -408,3 +405,13 @@ private const val ALL_ICON = "M4 6h16M4 12h16M4 18h10"
  * 托盘位置也偏高 —— 视觉上「盒子更满、凹槽更靠上」，与定案不是同一个形状。
  */
 private const val INBOX_ICON = "M4 5h16v10l-3 4H7l-3-4z M4 15h4l1 2h6l1-2h4"
+
+/**
+ * 「我的」图标 —— 头（圆）+ 肩（弧）。
+ *
+ * V2.66：并进 path 常量（同其它三个走 drawStrokeIcon）；肩 4.8→19.2 放宽到 4→20、
+ * 整体居中到 12（原 bbox 中心 12.45 偏低）。
+ */
+private const val ME_ICON =
+    "M12 4a3.6 3.6 0 1 1 0 7.2a3.6 3.6 0 1 1 0-7.2 " +
+        "M4 20c.6-4.2 3.6-6.6 8-6.6s7.4 2.4 8 6.6"

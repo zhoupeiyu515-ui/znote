@@ -447,7 +447,7 @@
   "dockMetrics": {
     "$note": "Dock 的**非 dp 量** —— 单位各不相同（em / 无单位线宽），故不进 `dimensionsDp`（那一段全是 dp，门禁按 `.dp` 后缀解析）。这里用带单位的字符串表达，生成器按单位分派到 CSS / Kotlin。",
     "tabIconStroke": "1.7",
-    "tabIconStrokeActive": "2.2",
+    "tabIconStrokeActive": "2.0",
     "tabLabelSpacing": "0.10em",
     "fabIconStroke": "2.2"
   },
