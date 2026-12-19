@@ -227,7 +227,7 @@ object ZNoteColor {
     /** Dock.Pill · 深色形态。 */
     val DockPill = Color(0xFF20232E)
     /** Dock.Pill · 浅色形态。 */
-    val DockPillLight = Color(0xFFFFFFFF)
+    val DockPillLight = Color(0xFFFBF0E2)
     /** Dock.PillLine · 深色形态。 */
     val DockPillLine = Color(0x38FFFFFF)
     /** Dock.PillLine · 浅色形态。 */
@@ -237,19 +237,19 @@ object ZNoteColor {
     /** Dock.PillSocket · 浅色形态。 */
     val DockPillSocketLight = Color(0xFFEDEBE6)
     /** Dock.FabTop · 深色形态。 */
-    val DockFabTop = Color(0xFFF0C78E)
+    val DockFabTop = Color(0xFF7FD7E8)
     /** Dock.FabTop · 浅色形态。 */
-    val DockFabTopLight = Color(0xFF2A2F39)
+    val DockFabTopLight = Color(0xFF11798D)
     /** Dock.FabBottom · 深色形态。 */
-    val DockFabBottom = Color(0xFFE0A765)
+    val DockFabBottom = Color(0xFF55B9CE)
     /** Dock.FabBottom · 浅色形态。 */
-    val DockFabBottomLight = Color(0xFF15191F)
+    val DockFabBottomLight = Color(0xFF0A5566)
     /** Dock.FabLine · 深色形态。 */
-    val DockFabLine = Color(0x4C785014)
+    val DockFabLine = Color(0x4C7FD7E8)
     /** Dock.FabLine · 浅色形态。 */
-    val DockFabLineLight = Color(0x80000000)
+    val DockFabLineLight = Color(0x990A4A5A)
     /** Dock.FabInk · 深色形态。 */
-    val DockFabInk = Color(0xFF201A10)
+    val DockFabInk = Color(0xFF06222A)
     /** Dock.FabInk · 浅色形态。 */
     val DockFabInkLight = Color(0xFFFFFFFF)
 

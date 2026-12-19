@@ -200,7 +200,7 @@
     },
     "Dock.Pill": {
       "dark": "#20232EFF",
-      "light": "#FFFFFFFF"
+      "light": "#FBF0E2FF"
     },
     "Dock.PillLine": {
       "dark": "#FFFFFF38",
@@ -211,19 +211,19 @@
       "light": "#EDEBE6FF"
     },
     "Dock.FabTop": {
-      "dark": "#F0C78EFF",
-      "light": "#2A2F39FF"
+      "dark": "#7FD7E8FF",
+      "light": "#11798DFF"
     },
     "Dock.FabBottom": {
-      "dark": "#E0A765FF",
-      "light": "#15191FFF"
+      "dark": "#55B9CEFF",
+      "light": "#0A5566FF"
     },
     "Dock.FabLine": {
-      "dark": "#7850144C",
-      "light": "#00000080"
+      "dark": "#7FD7E84C",
+      "light": "#0A4A5A99"
     },
     "Dock.FabInk": {
-      "dark": "#201A10FF",
+      "dark": "#06222AFF",
       "light": "#FFFFFFFF"
     },
     "Overlay.Scrim": {

@@ -170,6 +170,8 @@
 
 | **V2.64** | **2026-12-19** | **两处违和清理：详情页「状态」去重 + 详情标题 34→24sp**（本次有代码改动，Android 层）。观感复核时发现：① 「状态」行出现「● 完成 完成」两遍 —— `PropRow` 的 `value` 与 `leading` 里的 `StatusDot`（自带 dot + 文字）同时传了 label；改为有值时 `value` 传空（空值走 `UNSET_LABEL`）、`leading` 只在有值时给 StatusDot；② 详情页标题仍用 `ZNoteType.Display` 34sp（原型 `.titleinput` 是 24px），和刚收过的 22sp 刊头放一起偏突兀 → `Display.copy(fontSize = 24.sp, lineHeight = 32.sp)`（两处：有 Title 属性 / 回落分支）；顺手把 `InboxScreen` / `MeScreen` 的 KDoc 里旧「眉标」描述更新。**验证**：`compileDebugKotlin` + `testDebugUnitTest` 全绿 · `assembleRelease` 装 `znote_api36` · UI 树确认「状态」只剩 1 个「完成」· `walkthrough_smoke.py --reset` **9/9 通过**（106.8s）。 |
 
+| **V2.65** | **2026-12-19** | **底部导航栏配色对齐「轻」主题：FAB 黑→青 + 药丸纯白→象牙暖白**（本次有代码改动，token + 生成物 + 原型）。**触发**：观感复核问「底栏是否违和」→ 是：玻璃瘦身（V2.61）之后，底栏那枚近黑 FAB + 纯白药丸成了全屏最重的两块，像上一版的遗留。**改**：`design-tokens.json` 的 `Dock.FabTop` / `Dock.FabBottom` / `Dock.FabLine` / `Dock.FabInk` 深浅两套由「浅色=炭黑渐变、深色=琥珀渐变」改到品牌青（浅色 #11798D→#0A5566 / 深色 #7FD7E8→#55B9CE，ink 对应 #FFFFFF / #06222A）；`Dock.Pill.light` 纯白 #FFFFFF → 象牙暖白 #FBF0E2（对齐原型 glass 档 `--zn-dock-fill` 的暖白调）；`gen_color_kt.py` + `gen_html_css.py` 重跑（Color.kt / 两份 prototype html 同步）。**验证**：tokens 24/24 · docs 1202 · 单测全绿 · 走查 9/9（106.9s）· 截图对比。**⚠️**：dark 档 Fab 琥珀→青属连带改（「单一强调色」）；深色未截图。 |
+
 **📌 计数快照（2026-12-19 实测）—— 本节是这些数字的唯一落点，其他文档一律引用不重写**
 
 | 项 | 值 | 怎么测的 |
