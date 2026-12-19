@@ -286,7 +286,8 @@ def run(drv: Driver, do_reset: bool) -> None:
 
     with drv.step("全部屏：搜索命中 / 空结果 / 清空"):
         drv.tap_text("全部", exact=True)
-        drv.wait_for(lambda ns: any("Z-NOTE / ALL" in n.text for n in ns), what="全部屏")
+        # V2.62：眉标 Z-NOTE / ALL 已去掉 → 用搜索槽的占位文字认「全部屏」
+        drv.wait_for(lambda ns: any("搜索正文" in n.text for n in ns), what="全部屏")
         edit = next(n for n in drv.dump() if n.cls.endswith("EditText"))
         drv.tap_node(edit)
         time.sleep(0.3)

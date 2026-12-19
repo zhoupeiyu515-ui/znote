@@ -164,6 +164,8 @@
 
 | **V2.61（实验）** | **2026-12-19** | **视觉减法实验第一刀 —— 今日屏去眉标 + 材质瘦身（可 `git revert` 单提交回退）**（本次有代码改动，Android 层）。**动机**：向 Alma 手机端的「减法」借一步看效果。**改动**：① `GlassBackdrop` 光斑 5 团 → 2 团（只留右上暖杏 + 左上冷青，alpha 0.40/0.28 → 0.32/0.22）；② `GlassSurface` 浅色 5 层 → 2 层（留主面 + 顶部柔光；去掉 左上径向受光 / 右下冷折射 / 100° 反光带 / 噪点 / 左缘受光）；③ `HomeScreen` 的 `Masthead` 去掉眉标 `Z-NOTE / TODAY` + `01 / 04`；④ 今日屏空态去掉 description（只留「今天没有要做的事」）。**验证**：`compileDebugKotlin` + `testDebugUnitTest` 全绿 · `assembleRelease` 装模拟器 · 截图前后对比 · `walkthrough_smoke.py --reset` **9/9 通过**（106.9s；`ensure_home` 的今日屏判定从眉标改为「项到期未完成」）。**⚠️ 仅为实验**：其余三屏（待整理 / 全部 / 我的）的眉标、字阶、圆角都还没动；满意再铺开，不满意 revert。 |
 
+| **V2.62** | **2026-12-19** | **视觉减法铺平：待整理 / 全部 / 我的 三屏去眉标 + 空态同标准**（本次有代码改动，Android 层）。接 V2.61（用户确认「按改过的来」）：① `InboxScreen` / `AllScreen` / `MeScreen` 的 `Masthead` 去掉 `kicker`（`Z-NOTE / INBOX`、`Z-NOTE / ALL`、`Z-NOTE / ME`）+ `index`（`02/04` 等）；② 空态同一标准 —— `InboxScreen` 默认态去「捕获到的东西会先落在这里」只留 title（`onlyOverdue` 的指引句保留）· `AllScreen` 的 `blocks.isEmpty()` 空态去「换个视图看看，或者先记一条。」（`CenteredHint` 的 `hint` 改可选；「点日期条上的同一天可取消筛选」等有信息的保留）· 搜索无结果的提示不动；③ `tools/walkthrough_smoke.py` 的「全部屏」判定由 `Z-NOTE / ALL` 改为搜索槽占位「搜索正文」。**验证**：单测全绿 · `assembleRelease` 装 `znote_api36` · `walkthrough_smoke.py --reset` **9/9 通过**（106.4s）· UI 树确认四屏 `Z-NOTE` 眉标残留 = 无。**⚠️ 未做**：字号 / 圆角 / 琥珀色回收 等 V2.61 列的「小改」不在本轮。 |
+
 **📌 计数快照（2026-12-19 实测）—— 本节是这些数字的唯一落点，其他文档一律引用不重写**
 
 | 项 | 值 | 怎么测的 |

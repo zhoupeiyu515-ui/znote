@@ -109,8 +109,9 @@ fun MeScreen(
         ) {
             Spacer(Modifier.height(Space.md))
 
-            // 原型 `.mast`：眉标 + h1「我的」（D44：副标整行删掉 → 身份卡承载）
-            Masthead(kicker = "Z-NOTE / ME", title = "我的", index = "04 / 04")
+            // 原型 `.mast`：h1「我的」（D44：副标整行删掉 → 身份卡承载）
+            // V2.62：与今日屏同款 —— 眉标 + 编号已去掉
+            Masthead(title = "我的")
 
             // ---- 身份卡（D44）：单张玻璃卡，不是多行 ----
             Spacer(Modifier.height(Space.sm))

@@ -180,9 +180,8 @@ fun InboxScreen(
 
             // ---- 刊头（原型 `.mast`：眉标 + 标题 + 「N 条未分类 · 最早的 X」+ 铃铛）----
             Masthead(
-                kicker = "Z-NOTE / INBOX",
+                // V2.62：与今日屏同款 —— 眉标 + 编号已去掉（V2.61 实验已确认）
                 title = "待整理",
-                index = "02 / 04",
                 subtitle = if (!loaded) {
                     "读取中…"
                 } else {
@@ -261,7 +260,8 @@ fun InboxScreen(
             if (items.isEmpty() || shown.isEmpty()) {
                 ZNoteEmptyState(
                     title = if (onlyOverdue) "没有超过 3 天的条目" else "没有待整理的条目",
-                    description = if (onlyOverdue) "切回「全部」看看。" else "捕获到的东西会先落在这里",
+                    // V2.62：跟今日屏空态同一标准 —— 默认态只留一句；只有「超过 3 天」筛选的指引句留着
+                    description = if (onlyOverdue) "切回「全部」看看。" else null,
                     icon = ZNoteIcon.INBOX,
                     modifier = Modifier.padding(vertical = Space.xxl),
                 )

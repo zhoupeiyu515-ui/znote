@@ -234,7 +234,7 @@ fun AllScreen(
             Spacer(Modifier.height(Space.md))
 
             Masthead(
-                kicker = "Z-NOTE / ALL",
+                // V2.62：与今日屏同款 —— 眉标 + 编号已去掉
                 title = "全部",
                 // ⚠️ **搜索态下副标题必须跟着搜索走** —— 否则同屏出现两个数字
                 //    （刊头说「N 条」· 搜索槽说「M 条」）→ 与本轮修的刊头口径同类问题。
@@ -260,7 +260,6 @@ fun AllScreen(
                     }"
                     else -> "「${PresetViews.labelOf(currentViewId)}」· ${blocks.size} 条"
                 },
-                index = "03 / 04",
             )
 
             Spacer(Modifier.height(Space.md))
@@ -398,7 +397,7 @@ fun AllScreen(
                     !loaded -> Unit
                     blocks.isEmpty() -> CenteredHint(
                         title = "这个视图里还没有条目",
-                        hint = "换个视图看看，或者先记一条。",
+                        // V2.62：跟今日屏空态同一标准 —— 副句已去掉
                     )
                     isTimelineView && groups.isEmpty() -> CenteredHint(
                         title = "这一天没有记录",
@@ -670,7 +669,7 @@ private fun DateRail(
  * ⚠️ **必须给出下一步动作**（硬性要求 #5：不得是死路）。
  */
 @Composable
-private fun CenteredHint(title: String, hint: String) {
+private fun CenteredHint(title: String, hint: String? = null) {
     ZNoteEmptyState(
         title = title,
         description = hint,
