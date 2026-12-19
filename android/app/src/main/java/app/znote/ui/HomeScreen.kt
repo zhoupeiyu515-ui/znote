@@ -296,9 +296,8 @@ fun HomeScreen(
 
                 // ---------------------------------------------------------- 刊头
                 Masthead(
-                    kicker = "Z-NOTE / TODAY",
+                    // 【视觉减法实验】眉标 Z-NOTE / TODAY + 01 / 04 已去掉 —— 只留标题 + 副行
                     title = "今日",
-                    index = "01 / 04",
                     subtitleContent = {
                         if (!loaded) {
                             // 与其他屏一致：还没读到库就不显示计数（否则会先闪一行 0）
@@ -501,8 +500,8 @@ private fun LazyListScope.queueItems(
     if (due.isEmpty() && tidy.isEmpty()) {
         item(key = "queue-empty") {
             ZNoteEmptyState(
+                // 【视觉减法实验】空态只留一句 —— description 已去掉
                 title = "今天没有要做的事",
-                description = "捕获到的东西会自动出现在这里",
                 icon = ZNoteIcon.INBOX,
                 modifier = Modifier.padding(top = Space.xl),
                 action = {

@@ -151,20 +151,12 @@ private fun DrawScope.drawGlassStage(dark: Boolean, statusTopPx: Float) {
     val bottom = if (dark) Color(0xFF090A10) else Color(0xFFEFEBE3)
     // ⑥ 纵向基调
     drawRect(Brush.verticalGradient(0f to top, 0.52f to mid, 1f to bottom))
+    // 【视觉减法实验 · 2026-12-19】光斑 5 团 → 2 团（只留暖杏 + 冷青）
+    // 原 ③ 右下暖玫瑰杏 / ④ 左下暖棕 / ⑤ 中部暖雾 已去掉（可 revert 找回）
     // ① 右上暖杏光斑
-    drawRadialGlow(1.00f, 0.00f, 0.56f, 0.38f, Color(255, 178, 110), if (dark) 0.20f else 0.40f, 0.70f)
+    drawRadialGlow(1.00f, 0.00f, 0.56f, 0.38f, Color(255, 178, 110), if (dark) 0.18f else 0.32f, 0.70f)
     // ② 左上冷青光斑
-    drawRadialGlow(-0.04f, -0.02f, 0.52f, 0.34f, Color(14, 107, 126), if (dark) 0.30f else 0.28f, 0.72f)
-    // ③ 右下 —— 暖玫瑰杏（D49：原紫光会让内容少的屏读成另一套配色）
-    drawRadialGlow(1.04f, 0.72f, 0.62f, 0.40f, Color(226, 168, 142), if (dark) 0.12f else 0.14f, 0.72f)
-    // ④ 左下暖棕（与底栏冷调拉开）
-    drawRadialGlow(-0.06f, 0.98f, 0.58f, 0.36f, Color(160, 110, 45), if (dark) 0.18f else 0.20f, 0.70f)
-    // ⑤ 中部暖雾（D49：上移到 46%，内容少的屏下半屏才不是无色白）
-    drawRadialGlow(
-        cx = 0.44f, cy = 0.46f, rx = 0.80f, ry = 0.58f,
-        color = Color(255, 206, 164), alpha = if (dark) 0.14f else 0.38f, stop = 0.74f,
-        endColor = Color(255, 212, 176),
-    )
+    drawRadialGlow(-0.04f, -0.02f, 0.52f, 0.34f, Color(14, 107, 126), if (dark) 0.26f else 0.22f, 0.72f)
     // ⓪ 顶部安全区压底色 —— 别让光斑从状态条后面透出一条彩色横带（D47）
     if (statusTopPx > 0f && size.height > 0f) {
         val h = size.height
@@ -231,7 +223,6 @@ fun GlassSurface(
 ) {
     val p = LocalZNotePalette.current
     val dark = p.surfaceBase == DarkPalette.surfaceBase
-    val noise = rememberNoiseBrush()
     // `--zn-glass` / `--zn-glass-2` 是原型本地变量（未进 design-tokens.json）→ 照原值取
     val glass = if (dark) Color(0x0AFFFFFF) else Color(0x8CFFFFFF)
     val glass2 = if (dark) Color(0x0DFFFFFF) else Color(0x9EFFFFFF)
@@ -292,10 +283,8 @@ fun GlassSurface(
                                 start = s160, end = e160,
                             ),
                         )
-                        // ⑦ 左上径向受光：radial-gradient(120% 90% at 4% -14%, --zn-glass 0%, transparent 56%)
-                        drawRadialGlow(0.04f, -0.14f, 1.20f, 0.90f, glass, 1f, 0.56f)
-                        // ⑥ 右下冷折射：radial-gradient(80% 62% at 104% 112%, rgba(86,132,190,.16) 0%, transparent 64%)
-                        drawRadialGlow(1.04f, 1.12f, 0.80f, 0.62f, Color(86, 132, 190), 0.16f, 0.64f)
+                        // 【视觉减法实验 · 2026-12-19】把 5 层砍到「主面 + 顶部柔光」两层 ——
+                        // 原 ⑦ 左上径向受光 / ⑥ 右下冷折射 / ④ 100° 反光带 已去掉（可 revert 找回）
                         // ⑤ 顶部柔光：linear-gradient(180deg, rgba(255,255,255,.16) 0%, transparent 36%)
                         drawRect(
                             Brush.verticalGradient(
@@ -303,24 +292,10 @@ fun GlassSurface(
                                 0.36f to Color.Transparent,
                             ),
                         )
-                        // ④ 100° 斜向反光带（D57）
-                        val (s100, e100) = linePoints(100f)
-                        drawRect(
-                            Brush.linearGradient(
-                                colorStops = arrayOf(
-                                    0f to Color.White.copy(alpha = 0.28f),
-                                    0.24f to Color.White.copy(alpha = 0.10f),
-                                    0.42f to Color.White.copy(alpha = 0.02f),
-                                    0.56f to Color.Transparent,
-                                ),
-                                start = s100, end = e100,
-                            ),
-                        )
                     }
                 }
 
-                // 噪点（Overlay 混合，不改变整体明暗，只增加"材质颗粒"）
-                drawRect(brush = noise, alpha = 0.05f, blendMode = BlendMode.Overlay)
+                // 【视觉减法实验】噪点层已去掉（原本叠在材质上的 Overlay 颗粒）
 
                 // ③ 底缘：浅色 = --zn-glass 30%（1.5dp）；深色 = edge-cool 70%（2dp）
                 val bottomEdge = if (dark) 2.dp.toPx() else 1.5.dp.toPx()
@@ -342,17 +317,7 @@ fun GlassSurface(
                     topLeft = Offset(0f, 0f),
                     size = Size(w, topEdge),
                 )
-                // ② 左缘受光 1.5dp：--zn-glass-top 62%
-                if (!dark) {
-                    drawRect(
-                        brush = Brush.horizontalGradient(
-                            0f to p.glassTop.copy(alpha = p.glassTop.alpha * 0.62f),
-                            1f to Color.Transparent,
-                        ),
-                        topLeft = Offset(0f, 0f),
-                        size = Size(topEdge, h),
-                    )
-                }
+                // 【视觉减法实验】左缘受光已去掉（只留顶缘 + 底缘）
             }
             .border(1.dp, p.glassLine, shape),
     ) {

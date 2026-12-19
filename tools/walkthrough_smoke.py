@@ -204,7 +204,8 @@ def ensure_home(drv: Driver) -> None:
     """回到「今日」屏（点底部今日 tab，或按返回键兜底）。"""
     for _ in range(8):
         texts = [n.text for n in drv.dump()]
-        if "Z-NOTE / TODAY" in texts:
+        # 「今日屏」的判定：有「N 项到期未完成」这行（V2.61 起眉标 Z-NOTE / TODAY 被去掉）
+        if any("项到期未完成" in t for t in texts):
             return
         # 底部 tab 的「今日」离底最近
         cand = [n for n in drv.dump() if n.text == "今日"]
