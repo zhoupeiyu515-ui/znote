@@ -1,6 +1,5 @@
 package app.znote.ui
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,11 +34,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
-import app.znote.capture.CaptureActivity
 import app.znote.data.BlockSummary
 import app.znote.data.NoteStore
 import app.znote.model.Value
@@ -89,10 +86,10 @@ fun InboxScreen(
     store: NoteStore,
     refreshToken: Int,
     snackbar: SnackbarController,
+    onQuickCapture: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalZNotePalette.current
-    val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
     var items by remember { mutableStateOf<List<BlockSummary>>(emptyList()) }
@@ -167,9 +164,8 @@ fun InboxScreen(
         }
     }
 
-    val openCapture = {
-        context.startActivity(Intent(context, CaptureActivity::class.java))
-    }
+    // V2.60：改为「记一条」半屏（由 MainActivity 统一弹）
+    val openCapture = onQuickCapture
 
     GlassBackdrop(modifier = modifier.fillMaxSize()) {
         Column(

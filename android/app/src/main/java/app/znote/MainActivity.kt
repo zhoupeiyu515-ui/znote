@@ -1,7 +1,6 @@
 package app.znote
 
 import android.Manifest
-import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import kotlinx.coroutines.CancellationException
@@ -39,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.znote.capture.CapsuleNotifier
-import app.znote.capture.CaptureActivity
 import app.znote.capture.CaptureShortcut
 import app.znote.diag.BootTrace
 import app.znote.diag.CrashReporter
@@ -54,6 +52,7 @@ import app.znote.theme.ThemeStore
 import app.znote.theme.ZNoteDock
 import app.znote.theme.ZNoteTheme
 import app.znote.ui.ErrorScreen
+import app.znote.ui.QuickCaptureSheet
 import app.znote.ui.SnackbarController
 
 /** 底栏的四个一级入口 —— 顺序必须与 `Routes.TABS` 一致。 */
@@ -243,6 +242,9 @@ private fun MainContent(
         SnackbarController(snackbarHostState, scope)
     }
 
+    // 「记一条」半屏（FAB 的出口 —— 原型 openCaptureSheet）
+    var showCaptureSheet by remember { mutableStateOf(false) }
+
     // 根界面按返回 → 提示「再按一次退出」；两秒内再按才真退出
     var lastBackAt by remember { mutableLongStateOf(0L) }
 
@@ -263,6 +265,7 @@ private fun MainContent(
             snackbar = { snackbar },
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
+            onQuickCapture = { showCaptureSheet = true },
         )
 
         if (tabIndex >= 0) {
@@ -291,9 +294,7 @@ private fun MainContent(
                         }
                     }
                 },
-                onCapture = {
-                    context.startActivity(Intent(context, CaptureActivity::class.java))
-                },
+                onCapture = { showCaptureSheet = true },
             )
         }
 
@@ -315,6 +316,23 @@ private fun MainContent(
                     },
                 ),
         )
+
+        // ---- 「记一条」半屏（FAB / 空态「记一条」按钮的出口）----
+        // 原型 `openCaptureSheet()`：弹半屏、不离开当前屏；保存后关面板 + 刷新 + 可撤销。
+        if (showCaptureSheet) {
+            QuickCaptureSheet(
+                store = store,
+                onDismiss = { showCaptureSheet = false },
+                onSaved = { blockId ->
+                    showCaptureSheet = false
+                    refreshToken.intValue++
+                    snackbar.show("已存入待整理", actionLabel = "撤销") {
+                        store.deleteBlock(blockId)
+                        refreshToken.intValue++
+                    }
+                },
+            )
+        }
     }
 
     // ⚠️⚠️ **这段必须写在 `ZNoteNavHost(...)` 之后** —— 同层组合顺序 = 注册顺序。

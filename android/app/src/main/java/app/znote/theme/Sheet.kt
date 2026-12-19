@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -78,6 +79,8 @@ fun ZNoteSheet(
     Box(
         modifier = modifier
             .fillMaxSize()
+            // ⚠️ 键盘弹出时整块面板跟着顶上去（「记一条」半屏带输入框）
+            .imePadding()
             // ⚠️ **遮罩**：点外面 = 关闭（原型 `.scrim{...onclick="closeSheet()"}`）。
             .background(p.overlayScrim)
             .clickable(onClick = onDismiss),

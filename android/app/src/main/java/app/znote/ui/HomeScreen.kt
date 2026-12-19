@@ -1,6 +1,5 @@
 package app.znote.ui
 
-import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +32,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextDecoration
-import app.znote.capture.CaptureActivity
 import app.znote.data.BlockSummary
 import app.znote.data.NoteStore
 import app.znote.data.PlanOrderStore
@@ -144,6 +142,7 @@ fun HomeScreen(
     onOpen: (String) -> Unit,
     onOpenInbox: () -> Unit,
     onOpenView: (String) -> Unit,
+    onQuickCapture: () -> Unit,
 ) {
     val context = LocalContext.current
     val palette = LocalZNotePalette.current
@@ -279,9 +278,8 @@ fun HomeScreen(
     }
 
     // 「记一条」= 项目现有的捕获入口（与底栏中央键同一条路径，不另造）
-    val capture = {
-        context.startActivity(Intent(context, CaptureActivity::class.java))
-    }
+    // V2.60：不再是跳全屏 CaptureActivity —— 由 MainActivity 弹「记一条」半屏
+    val capture = onQuickCapture
 
     Box(modifier = Modifier.fillMaxSize()) {
         GlassBackdrop(modifier = Modifier.fillMaxSize()) {

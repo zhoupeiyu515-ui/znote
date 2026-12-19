@@ -246,7 +246,7 @@ def run(drv: Driver, do_reset: bool) -> None:
         texts = [n.text for n in nodes]
         assert "0 条待整理" in " ".join(texts) or any("0 条待整理" in t for t in texts)
 
-    with drv.step("FAB → 捕获页 → 输入 → 保存"):
+    with drv.step("FAB → 「记一条」半屏 → 输入 → 保存"):
         # FAB 没有文字：找底部中央 (x≈540) 的 clickable 圆钮
         fab = None
         for n in drv.dump():
@@ -258,8 +258,9 @@ def run(drv: Driver, do_reset: bool) -> None:
                 break
         assert fab is not None, "找不到中央 FAB"
         drv.tap_node(fab)
-        drv.wait_for(lambda ns: any("此刻想到什么？" in n.text for n in ns),
-                     what="捕获页「此刻想到什么？」")
+        # V2.60：FAB 弹的是「记一条」半屏（ZNoteSheet），不再是全屏 CaptureActivity
+        drv.wait_for(lambda ns: any("此刻想写什么？" in n.text for n in ns),
+                     what="「记一条」半屏「此刻想写什么？」")
         edit = next(n for n in drv.dump() if n.cls.endswith("EditText"))
         drv.tap_node(edit)
         time.sleep(0.3)

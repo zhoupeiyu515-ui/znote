@@ -44,6 +44,8 @@ fun ZNoteNavHost(
     snackbar: () -> SnackbarController,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    /** 「记一条」半屏 —— App 内 FAB / 空态「记一条」按钮的统一出口。 */
+    onQuickCapture: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // ⚠⚠⚠ **builder lambda 必须是稳定引用** —— 见文件头注释。
@@ -52,6 +54,7 @@ fun ZNoteNavHost(
     //    → **整个返回栈被清空**（用户按返回直接退出 App）。
     val currentSnackbar by rememberUpdatedState(snackbar)
     val currentRefresh by rememberUpdatedState(refreshToken)
+    val currentQuickCapture by rememberUpdatedState(onQuickCapture)
 
     val builder = remember(store, navController) {
         navGraphBuilder(
@@ -61,6 +64,7 @@ fun ZNoteNavHost(
             snackbar = { currentSnackbar() },
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
+            onQuickCapture = { currentQuickCapture() },
         )
     }
 
@@ -90,6 +94,7 @@ private fun navGraphBuilder(
     snackbar: () -> SnackbarController,
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    onQuickCapture: () -> Unit,
 ): NavGraphBuilder.() -> Unit = {
     // ------------------------------------------------------------- S01 首屏
     composable(
@@ -115,6 +120,7 @@ private fun navGraphBuilder(
             },
             // 刊头「N 项今天到期」→ S04 的「已逾期」预置视图（原型 `:2642` 的 `#/view/overdue`）
             onOpenView = { viewId -> navController.navigate(Routes.view(viewId)) },
+            onQuickCapture = onQuickCapture,
         )
     }
 
@@ -130,6 +136,7 @@ private fun navGraphBuilder(
             store = store,
             refreshToken = refreshToken(),
             snackbar = snackbar(),
+            onQuickCapture = onQuickCapture,
         )
     }
 
