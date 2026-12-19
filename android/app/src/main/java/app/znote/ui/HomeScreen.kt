@@ -298,6 +298,7 @@ fun HomeScreen(
 
                 // ---------------------------------------------------------- 刊头
                 Masthead(
+                    kicker = "Z-NOTE / TODAY",
                     title = "今日",
                     index = "01 / 04",
                     subtitleContent = {
@@ -607,7 +608,7 @@ internal fun AppearanceDialog(
 ) {
     val palette = LocalZNotePalette.current
     ZNoteDialog(
-        title = "外观",
+        title = "外观与动效",
         onDismiss = onDismiss,
         actions = {
             ZNoteDialogTextAction(text = "关闭", onClick = onDismiss)

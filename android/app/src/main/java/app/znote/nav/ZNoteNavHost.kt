@@ -169,6 +169,7 @@ private fun navGraphBuilder(
                     launchSingleTop = true
                 }
             },
+            snackbar = snackbar(),
         )
     }
 
@@ -193,6 +194,7 @@ private fun navGraphBuilder(
             onSelectView = { next ->
                 navController.navigate(Routes.all(next)) { launchSingleTop = true }
             },
+            snackbar = snackbar(),
         )
     }
 
@@ -231,6 +233,7 @@ private fun navGraphBuilder(
             onOpenCapture = { navController.navigate(Routes.SETTINGS_CAPTURE) },
             // ⚠️ **S09 的入口 = S13 我的 → 类型管理**（`SPEC-screens.md:324`）
             onOpenTypes = { navController.navigate(Routes.TYPES) },
+            snackbar = snackbar(),
         )
     }
 
@@ -267,6 +270,7 @@ private fun navGraphBuilder(
             onSelectView = { next ->
                 navController.navigate(Routes.all(next)) { launchSingleTop = true }
             },
+            snackbar = snackbar(),
         )
     }
 
@@ -329,6 +333,7 @@ private fun navGraphBuilder(
             onSelectView = { next ->
                 navController.navigate(Routes.all(next)) { launchSingleTop = true }
             },
+            snackbar = snackbar(),
         )
     }
 

@@ -18,6 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -57,7 +58,9 @@ fun StatusDot(
     }
 }
 
-/** 区块标题 —— 全大写小标签 + 可选的右侧计数。 */
+/**
+ * 区块标题 —— **原型 `.sectionlabel`**（16px / 500 / 正文色，中文不转换大小写）+ 可选计数（12px 弱色）。
+ */
 @Composable
 fun SectionLabel(
     text: String,
@@ -69,11 +72,15 @@ fun SectionLabel(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        TextLabel(text = text)
+        Text(
+            text = text,
+            style = ZNoteType.Body.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
+            color = palette.textPrimary,
+        )
         if (trailing != null) {
             Text(
                 text = trailing,
-                style = ZNoteType.Numeral.copy(fontSize = 12.sp),
+                style = ZNoteType.BodySmall.copy(fontSize = 12.sp),
                 color = palette.textTertiary,
                 modifier = Modifier.padding(start = Space.sm),
             )

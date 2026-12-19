@@ -73,6 +73,14 @@ import java.time.ZoneId
 const val TIMELINE_VIEW = "timeline"
 
 /**
+ * **「按类型」tab 的视图 ID** —— 原型 `#/view/type` 的落点。
+ *
+ * 与 Rust `PRESET_VIEWS` 里旧的 `by_type`（`type == "todo"` 的 filter）同 id，
+ * 但 UI 层不再把它当 filter 跑：本屏把它渲染成**按 `type_def` 分组**的排布（原型 `SCREENS.view` 的 `tab === "type"`）。
+ */
+const val BY_TYPE_VIEW = "by_type"
+
+/**
  * S04 · 全部（底栏一级格 3 · **查找**）。
  *
  * ## 为什么一个屏装两种排布
@@ -108,8 +116,12 @@ fun AllScreen(
      *    URL 保留以兼容深链与分享链接）—— 有词就预填并直接出结果，**不落空、不死路**。
      */
     initialQuery: String? = null,
+    /** 未落地的入口（按类型 →「画布 →」）要能明说 —— 不做死按钮。 */
+    snackbar: SnackbarController,
 ) {
     var blocks by remember { mutableStateOf<List<BlockSummary>>(emptyList()) }
+    /** 「按类型」tab 的类型清单（从 `type_def` 读 —— 类型是数据）。 */
+    var types by remember { mutableStateOf<List<app.znote.model.TypeDef>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
     // ---- 视图切换（T-P1-04）----
@@ -135,12 +147,37 @@ fun AllScreen(
     val palette = LocalZNotePalette.current
 
     val isTimeline = currentViewId == TIMELINE_VIEW
+    val isByType = currentViewId == BY_TYPE_VIEW
     // ⚠️ **搜索模式 = 有搜索词**（与原型 `qFilterChips(q)` 的「只在有搜索词时出现」一致）。
     val searching = query.isNotBlank()
 
-    // 视图清单 = 时间线（UI 层）+ Rust 的 8 个预置视图
-    val views = remember {
-        listOf(PresetViews.View(id = TIMELINE_VIEW, label = "时间线", expr = null)) + PresetViews.all()
+    // ---- 原型 `SCREENS.view` 的三视图 tab：时间线 / 按类型 / 筛选 ▾ ----
+    // 「筛选」tab 里的预置视图 = Rust 的 PRESET_VIEWS 去掉 by_type（by_type 在本屏是「按类型」tab）
+    val filterViews = remember { PresetViews.all().filter { it.id != BY_TYPE_VIEW } }
+    // 上次在「筛选」tab 里选中的预置视图 —— 从「时间线」点回「筛选」时落回它
+    var lastFilterView by remember {
+        mutableStateOf(
+            if (filterViews.any { it.id == currentViewId }) currentViewId
+            else filterViews.firstOrNull()?.id ?: "inbox",
+        )
+    }
+    LaunchedEffect(viewId) {
+        if (filterViews.any { it.id == viewId }) lastFilterView = viewId
+    }
+    val activeTab = when {
+        isTimeline -> "timeline"
+        isByType -> BY_TYPE_VIEW
+        else -> "filter"
+    }
+
+    fun selectView(id: String) {
+        if (id == currentViewId) return
+        currentViewId = id
+        // ⚠️ **切视图要重置日期筛选** —— 新视图的条目集不同，
+        //    留着旧视图选中的日期会让用户以为新视图是空的。
+        selectedDay = null
+        if (id != TIMELINE_VIEW && id != BY_TYPE_VIEW) lastFilterView = id
+        onSelectView(id)
     }
 
     // ⚠️ `refreshToken` 进 key：捕获页保存 / 回收站恢复后返回，列表要刷新
@@ -148,7 +185,10 @@ fun AllScreen(
     LaunchedEffect(currentViewId, refreshToken) {
         loaded = false
         blocks = withContext(Dispatchers.IO) {
-            if (isTimeline) store.listRecent(200) else runView(store, currentViewId)
+            if (isTimeline || isByType) store.listRecent(200) else runView(store, currentViewId)
+        }
+        if (isByType) {
+            types = withContext(Dispatchers.IO) { store.allTypesForExport() }
         }
         loaded = true
     }
@@ -192,6 +232,7 @@ fun AllScreen(
             Spacer(Modifier.height(Space.md))
 
             Masthead(
+                kicker = "Z-NOTE / ALL",
                 title = "全部",
                 // ⚠️ **搜索态下副标题必须跟着搜索走** —— 否则同屏出现两个数字
                 //    （刊头说「N 条」· 搜索槽说「M 条」）→ 与本轮修的刊头口径同类问题。
@@ -203,12 +244,18 @@ fun AllScreen(
                     }
                     !loaded -> "读取中…"
                     isTimeline -> if (selectedDay == null) {
-                        "按捕获时间倒序 · ${blocks.size} 条"
+                        // 原型 `.mast .s`：N 条 · 最近更新 X
+                        "${blocks.size} 条 · 最近更新 ${
+                            blocks.maxByOrNull { it.updatedAt }?.let { relativeTime(it.updatedAt) } ?: "—"
+                        }"
                     } else {
                         "${selectedDay!!.monthValue} 月 ${selectedDay!!.dayOfMonth} 日 · ${
                             groups.sumOf { it.items.size }
                         } 条"
                     }
+                    isByType -> "${blocks.size} 条 · 最近更新 ${
+                        blocks.maxByOrNull { it.updatedAt }?.let { relativeTime(it.updatedAt) } ?: "—"
+                    }"
                     else -> "「${PresetViews.labelOf(currentViewId)}」· ${blocks.size} 条"
                 },
                 index = "03 / 04",
@@ -229,24 +276,44 @@ fun AllScreen(
 
             Spacer(Modifier.height(Space.md))
 
-            // ---- 视图切换栏（横向滚动）----
+            // ---- 三视图 tab（原型 `tabs`）：时间线 / 按类型 / 筛选 ▾ ----
             // ⚠️ **切视图 = 改屏内状态 + 播内容转场**（T-P1-04 · `SPEC-ui.md` §3.3）。
             //    同时**同步回路由**（`onSelectView`）→ 深链/分享链接仍带着当前视图。
             LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                items(views, key = { it.id }) { view ->
+                item(key = "tab-timeline") {
                     ZNoteChip(
-                        text = view.label,
-                        selected = view.id == currentViewId,
-                        onClick = {
-                            if (view.id != currentViewId) {
-                                currentViewId = view.id
-                                // ⚠️ **切视图要重置日期筛选** —— 新视图的条目集不同，
-                                //    留着旧视图选中的日期会让用户以为新视图是空的。
-                                selectedDay = null
-                                onSelectView(view.id)
-                            }
-                        },
+                        text = "时间线",
+                        selected = activeTab == "timeline",
+                        onClick = { selectView(TIMELINE_VIEW) },
                     )
+                }
+                item(key = "tab-by-type") {
+                    ZNoteChip(
+                        text = "按类型",
+                        selected = activeTab == BY_TYPE_VIEW,
+                        onClick = { selectView(BY_TYPE_VIEW) },
+                    )
+                }
+                item(key = "tab-filter") {
+                    ZNoteChip(
+                        text = "筛选 ▾",
+                        selected = activeTab == "filter",
+                        onClick = { selectView(lastFilterView) },
+                    )
+                }
+            }
+
+            // ---- 「筛选」tab 下的预置视图 chips（原型：进 filter 才显示 presets）----
+            if (activeTab == "filter") {
+                Spacer(Modifier.height(Space.xs))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                    items(filterViews, key = { it.id }) { view ->
+                        ZNoteChip(
+                            text = view.label,
+                            selected = view.id == currentViewId,
+                            onClick = { selectView(view.id) },
+                        )
+                    }
                 }
             }
 
@@ -297,6 +364,7 @@ fun AllScreen(
             ) { key ->
                 val shownViewId = key.viewId
                 val isTimelineView = shownViewId == TIMELINE_VIEW
+                val isByTypeView = shownViewId == BY_TYPE_VIEW
                 when {
                     // ⚠️ **搜索态优先** —— 有搜索词时，本屏显示的是搜索结果，不是视图列表。
                     key.isSearching -> when {
@@ -341,6 +409,12 @@ fun AllScreen(
                         onSelectDay = { day -> selectedDay = if (selectedDay == day) null else day },
                         groups = groups,
                         onOpen = onOpen,
+                    )
+                    isByTypeView -> ByTypeBody(
+                        blocks = blocks,
+                        types = types,
+                        onOpen = onOpen,
+                        onCanvas = { typeId -> snackbar.show("画布尚未落地（S06 · $typeId）") },
                     )
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         items(blocks, key = { it.id }) { item ->
@@ -425,27 +499,95 @@ private fun TimelineBody(
     groups: List<DayGroup>,
     onOpen: (String) -> Unit,
 ) {
-    DateRail(
-        days = railDays,
-        counts = dayCounts,
-        selected = selectedDay,
-        onSelect = onSelectDay,
-    )
+    // ⚠️ **必须包一层 Column** —— `TimelineBody` 是 `AnimatedContent`（= Box）的直接内容：
+    //    DateRail + Spacer + LazyColumn 是三个兄弟节点 → 在 Box 里会**叠在一起**
+    //    （日期条与第一组段标压在同一个位置）。Column + weight 才是正确的纵向排布。
+    Column(modifier = Modifier.fillMaxSize()) {
+        DateRail(
+            days = railDays,
+            counts = dayCounts,
+            selected = selectedDay,
+            onSelect = onSelectDay,
+        )
 
-    Spacer(Modifier.height(Space.sm))
+        Spacer(Modifier.height(Space.sm))
 
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        groups.forEach { group ->
-            item(key = "day-${group.date}") {
-                SectionLabel(
-                    text = "${group.date.monthValue} 月 ${group.date.dayOfMonth} 日 · ${
-                        weekdayName(group.date)
-                    }",
-                    trailing = "${group.items.size} 条",
-                    modifier = Modifier.padding(top = Space.sm, bottom = Space.xs),
-                )
+        LazyColumn(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(Space.sm),
+        ) {
+            groups.forEach { group ->
+                item(key = "day-${group.date}") {
+                    SectionLabel(
+                        text = "${group.date.monthValue} 月 ${group.date.dayOfMonth} 日 · ${
+                            weekdayName(group.date)
+                        }",
+                        trailing = "${group.items.size} 条",
+                        modifier = Modifier.padding(top = Space.sm, bottom = Space.xs),
+                    )
+                }
+                items(group.items, key = { it.id }) { item ->
+                    GlassStrip(
+                        title = item.body.ifBlank { "（无内容）" },
+                        meta = timeLabel(item.updatedAt),
+                        onClick = { onOpen(item.id) },
+                        trailing = {
+                            item.status?.let { status ->
+                                StatusDot(
+                                    label = statusLabel(status),
+                                    color = statusColorOf(status),
+                                )
+                            }
+                        },
+                    )
+                }
             }
-            items(group.items, key = { it.id }) { item ->
+        }
+    }
+}
+
+/**
+ * 「按类型」tab —— 原型 `SCREENS.view` 的 `tab === "type"`：
+ * 按 `type_def` 的类型分组，每组段头带条数 + 右侧「画布 →」入口（S06 · 尚未落地 → Snackbar 明说）。
+ */
+@Composable
+private fun ByTypeBody(
+    blocks: List<BlockSummary>,
+    types: List<app.znote.model.TypeDef>,
+    onOpen: (String) -> Unit,
+    onCanvas: (String) -> Unit,
+) {
+    val palette = LocalZNotePalette.current
+    val grouped = remember(blocks, types) {
+        types.map { t -> t to blocks.filter { it.typeId == t.typeId } }
+            .filter { it.second.isNotEmpty() }
+    }
+    LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+        grouped.forEach { (type, rows) ->
+            item(key = "type-head-${type.typeId}") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Space.sm, bottom = Space.xs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SectionLabel(
+                        text = type.label,
+                        trailing = "${rows.size} 条",
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = "画布 →",
+                        style = ZNoteType.BodySmall,
+                        color = palette.brandCyan,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(Radius.control))
+                            .clickable { onCanvas(type.typeId) }
+                            .padding(horizontal = Space.xs, vertical = Space.xs),
+                    )
+                }
+            }
+            items(rows, key = { it.id }) { item ->
                 GlassStrip(
                     title = item.body.ifBlank { "（无内容）" },
                     meta = timeLabel(item.updatedAt),

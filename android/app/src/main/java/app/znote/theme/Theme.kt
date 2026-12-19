@@ -104,10 +104,10 @@ fun ZNoteTheme(
  */
 private fun ZNotePalette.toM3Scheme(dark: Boolean): ColorScheme = if (dark) {
     darkColorScheme(
-        primary = brandAmber,
-        onPrimary = brandOnAmber,
-        primaryContainer = brandAmberWash,
-        onPrimaryContainer = brandAmber,
+        primary = brandCyan,
+        onPrimary = brandOnCyan,
+        primaryContainer = brandCyanWash3,
+        onPrimaryContainer = brandCyanInk,
         secondary = brandCyan,
         onSecondary = brandOnCyan,
         secondaryContainer = brandCyanWash3,
@@ -129,10 +129,10 @@ private fun ZNotePalette.toM3Scheme(dark: Boolean): ColorScheme = if (dark) {
     )
 } else {
     lightColorScheme(
-        primary = brandAmber,
-        onPrimary = brandOnAmber,
-        primaryContainer = brandAmberWash,
-        onPrimaryContainer = brandAmber,
+        primary = brandCyan,
+        onPrimary = brandOnCyan,
+        primaryContainer = brandCyanWash3,
+        onPrimaryContainer = brandCyanInk,
         secondary = brandCyan,
         onSecondary = brandOnCyan,
         secondaryContainer = brandCyanWash3,

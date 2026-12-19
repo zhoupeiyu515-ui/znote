@@ -763,9 +763,11 @@ class NoteStore(private val db: ZNoteDb) {
 
     fun listRecent(limit: Int = 50): List<BlockSummary> = queryBlocks(
         // ⚠️ **必须 SELECT 三列**（id / type_id / updated_at）—— `queryBlocks` 靠它们装配摘要。
+        // ⚠️ **排除 `type_def` 行**：类型定义也存 `blocks` 表（`type_id = "type_def"`）——
+        //    不过滤的话它会被当成一条「（无内容）」的条目出现在时间线里（实测确认）。
         "SELECT b.id, b.type_id, b.updated_at FROM $TABLE_BLOCKS b " +
-            "WHERE b.deleted = 0 ORDER BY b.updated_at DESC LIMIT ?",
-        arrayOf(limit.toString()),
+            "WHERE b.deleted = 0 AND b.type_id != ? ORDER BY b.updated_at DESC LIMIT ?",
+        arrayOf(TYPE_DEF_TYPE_ID, limit.toString()),
     )
 
     fun listByStatus(status: String, limit: Int = 50): List<BlockSummary> = queryBlocks(

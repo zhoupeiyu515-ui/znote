@@ -167,10 +167,10 @@ fun TypesScreen(
         ) {
             Spacer(Modifier.height(Space.md))
 
+            // 原型 S09 的标题是「类型管理」（子屏 · 从「我的 → 类型管理」进入）
             Masthead(
-                title = "类型",
+                title = "类型管理",
                 subtitle = "类型即数据 · 可增删改排序 · 零发版",
-                index = "03 / 03",
             )
 
             Spacer(Modifier.height(Space.lg))
