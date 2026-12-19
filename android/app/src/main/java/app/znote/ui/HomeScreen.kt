@@ -355,9 +355,9 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(Space.lg),
                 ) {
-                    // ⚠️ 语义色与原型一致：今日 = 动作色（琥珀）/ 收集箱·进行中 = 主色（青）/
+                    // V2.63：单一强调色 —— 今日 / 收集箱 / 进行中 统一到主色青（原「今日」用琥珀，已回收）；
                     //    完成 = 语义绿（`--status-done`，唯一钉死的语义色）
-                    StatTile(capturedToday.toString(), "今日", palette.brandAmber, Modifier.weight(1f))
+                    StatTile(capturedToday.toString(), "今日", palette.brandCyan, Modifier.weight(1f))
                     StatTile(counts.first.toString(), "收集箱", palette.brandCyan, Modifier.weight(1f))
                     StatTile(counts.second.toString(), "进行中", palette.brandCyan, Modifier.weight(1f))
                     StatTile(counts.third.toString(), "完成", palette.brandGreen, Modifier.weight(1f))

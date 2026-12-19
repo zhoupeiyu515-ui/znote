@@ -45,8 +45,8 @@ object IconSize {
  * M3 有形状层级，但 D35 已放弃 M3 视觉规范，因此圆角改由本项目自己定义。
  */
 object Radius {
-    /** 12dp —— 输入框、按钮等控件。 */
-    val control = 12.dp
+    /** 16dp —— 输入框、按钮等控件（V2.63：原 12，并入卡片档 → 圆角只剩 16 / 28 两个值）。 */
+    val control = 16.dp
 
     /** 16dp —— 玻璃卡片、列表条。 */
     val card = 16.dp

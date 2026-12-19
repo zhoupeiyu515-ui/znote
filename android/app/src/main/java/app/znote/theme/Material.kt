@@ -542,12 +542,12 @@ fun Masthead(
                     }
                     Spacer(Modifier.height(6.dp))
                 }
-                // 标题 —— 衬线 26sp / 600（原型 `.mast h1` 26px / 1.2 / -0.2）
+                // 标题 —— 衬线 22sp / 600（V2.63：26 → 22，视觉减法「字号收一档」）
                 Text(
                     text = title,
                     style = ZNoteType.Display.copy(
-                        fontSize = 26.sp,
-                        lineHeight = 31.sp,
+                        fontSize = 22.sp,
+                        lineHeight = 27.sp,
                         letterSpacing = (-0.2).sp,
                     ),
                     color = p.textPrimary,
@@ -766,7 +766,7 @@ fun ZNoteDivider(modifier: Modifier = Modifier) {
 /**
  * 进度条 —— 下载进度（SPEC-update §8.2）。
  *
- * 结构与主按钮同源：**底 = 半透明深面，进度 = 琥珀渐变** → 视觉上属于同一套。
+ * 结构与主按钮同源：**底 = 半透明深面，进度 = 青渐变**（V2.63 起；原为琥珀渐变）。
  * 高度 6dp、圆角 3dp —— 细，不抢内容的注意力。
  *
  * @param progress 0f ~ 1f（**内部会夹到区间内** —— 进度回调可能给越界值）
@@ -791,8 +791,9 @@ fun ZNoteProgressBar(
                     .fillMaxWidth(clamped)
                     .fillMaxHeight()
                     .background(
+                        // V2.63：琥珀渐变 → 青（琥珀回收，主色唯一）
                         Brush.horizontalGradient(
-                            listOf(p.brandAmberFillTop, p.brandAmberFillBottom),
+                            listOf(p.brandCyan, p.brandCyanInk),
                         ),
                     ),
             )

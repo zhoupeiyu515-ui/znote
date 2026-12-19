@@ -416,7 +416,7 @@
     "IconSize.small": 20,
     "IconSize.medium": 24,
     "IconSize.large": 48,
-    "Radius.control": 12,
+    "Radius.control": 16,
     "Radius.card": 16,
     "Radius.sheet": 28,
     "Radius.pill": 34,

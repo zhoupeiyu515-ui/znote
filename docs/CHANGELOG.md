@@ -166,6 +166,8 @@
 
 | **V2.62** | **2026-12-19** | **视觉减法铺平：待整理 / 全部 / 我的 三屏去眉标 + 空态同标准**（本次有代码改动，Android 层）。接 V2.61（用户确认「按改过的来」）：① `InboxScreen` / `AllScreen` / `MeScreen` 的 `Masthead` 去掉 `kicker`（`Z-NOTE / INBOX`、`Z-NOTE / ALL`、`Z-NOTE / ME`）+ `index`（`02/04` 等）；② 空态同一标准 —— `InboxScreen` 默认态去「捕获到的东西会先落在这里」只留 title（`onlyOverdue` 的指引句保留）· `AllScreen` 的 `blocks.isEmpty()` 空态去「换个视图看看，或者先记一条。」（`CenteredHint` 的 `hint` 改可选；「点日期条上的同一天可取消筛选」等有信息的保留）· 搜索无结果的提示不动；③ `tools/walkthrough_smoke.py` 的「全部屏」判定由 `Z-NOTE / ALL` 改为搜索槽占位「搜索正文」。**验证**：单测全绿 · `assembleRelease` 装 `znote_api36` · `walkthrough_smoke.py --reset` **9/9 通过**（106.4s）· UI 树确认四屏 `Z-NOTE` 眉标残留 = 无。**⚠️ 未做**：字号 / 圆角 / 琥珀色回收 等 V2.61 列的「小改」不在本轮。 |
 
+| **V2.63** | **2026-12-19** | **视觉减法「小改」三项：字号收一档 + 圆角 4→2 档 + 琥珀回收**（本次有代码改动，Android 层 + token + 原型）。① **字号**：`Masthead` 标题 26sp → 22sp（lineHeight 31→27）；② **圆角**：`Radius.control` 12→16（并入 `Radius.card`）→ 具名圆角只剩 16 / 28 两个值（`Radius.pill` 仍是底栏几何量）；同步 `design-tokens.json` 的 `Radius.control` 与 prototype 的 `--shape-xs` / `--shape-sm` = 16px（tokens 门禁 24/24 过）；③ **琥珀回收**：今日屏「今日」统计数字 琥珀 → 青（四宫格 = 青 ×3 + 绿）；`TypesScreen` 类型色轮换 `[amber, cyan, green]` → `[cyan, green]`；`ZNoteProgressBar` 渐变 琥珀 → 青；`CaptureSettingsScreen` 的 `NEED_ACTION` 状态色保留琥珀（唯一状态用法）。**验证**：`compileDebugKotlin` + `testDebugUnitTest` 全绿 · `cargo test -p core-cli --test tokens` 24/24 · docs check 1202 · `assembleRelease` 装模拟器 + 截图 · `walkthrough_smoke.py --reset` **9/9 通过**（106.3s）。 |
+
 **📌 计数快照（2026-12-19 实测）—— 本节是这些数字的唯一落点，其他文档一律引用不重写**
 
 | 项 | 值 | 怎么测的 |

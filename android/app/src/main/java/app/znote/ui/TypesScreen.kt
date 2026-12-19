@@ -550,12 +550,12 @@ private fun NewTypeSheet(
 }
 
 /**
- * 类型色 —— 按**显示顺序**循环取色（琥珀 / 青 / 绿）。
+ * 类型色 —— 按**显示顺序**循环取色（青 / 绿 —— V2.63：琥珀已回收）。
  */
 @Composable
 private fun typeColor(index: Int): Color {
     val p = LocalZNotePalette.current
-    val palette = listOf(p.brandAmber, p.brandCyan, p.brandGreen)
+    val palette = listOf(p.brandCyan, p.brandGreen)
     return palette[index % palette.size]
 }
 
