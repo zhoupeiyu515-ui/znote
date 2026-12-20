@@ -1,7 +1,11 @@
 package app.znote.model
 
+import java.time.LocalTime
+import java.time.ZoneId
+import java.util.Locale
+
 /**
- * 今日屏的**展示文案与本地顺序**规则 —— 纯函数（无 Android 依赖 → 可 JVM 单测）。
+ * 列表卡片的**展示文案与本地顺序**规则 —— 纯函数（无 Android 依赖 → 可 JVM 单测）。
  *
  * 抽出来的理由与 [Titles] / [app.znote.ui.DetailSections] 相同：
  * UI 渲染在 JVM 上没法断言，而「排序错」与「文案错」是**用户直接看得见**的错误
@@ -11,6 +15,49 @@ object PlanText {
 
     /** 没有预估耗时时的占位 —— 与原型 `fmtEst` 的空值语义一致（显示「—」）。 */
     const val EMPTY_EST = "—"
+
+    /**
+     * 卡片的**第二行正文** —— 与标题逐字相同就返回 `null`（只显示一次）。
+     *
+     * ⚠️ **为什么必须去重**（V2.74 走查 P1-3）：捕获进来的单行条目
+     *    `title` 是「正文首行」的回落（[Titles.fallback]）→ 与 `body` **逐字相同**
+     *    → 卡片第一行粗体标题、第二行灰体正文是同一句话，纵向空间白吃一半。
+     *
+     * @param title 卡片标题（渲染时用的那一个，可能已带占位文案）
+     * @param body 正文属性的值
+     * @return 值得单独占一行时返回正文，否则 `null`
+     */
+    fun cardSecondLine(title: String, body: String): String? =
+        body.takeIf { it.isNotBlank() && it.trim() != title.trim() }
+
+    /**
+     * 截止日的**卡片短标记**（本地时区）；没有就不画这个徽标。
+     *
+     * | 本地时刻 | 输出 |
+     * |---|---|
+     * | 00:00（只到日期） | `MM/DD` |
+     * | 非 00:00（V2.76 起可选时分） | `MM/DD HH:mm` |
+     *
+     * ⚠️ 库里的 `due` 是 **ISO8601 UTC 时刻**（`SPEC-editor.md` §3.3），必须按本地时区
+     *    还原成日期再格式化 —— 直接切字符串会切到 `T` 后面。
+     * ⚠️ **00:00 不显示 `00:00`** —— 那正是「只选了日期」的存储形态（本地那天 00:00），
+     *    把存储细节印在卡片上是噪音；只有真的选了时分才多出一段。
+     * ⚠️ **详情页与卡片同款**（`DetailSections.displayValue` 也走本函数 —— V2.76 统一，
+     *    此前详情页是 `2026-12-25`、卡片是 `12/25` 两套格式）。
+     *
+     * @param iso `due` 属性的 ISO8601 值；`null` / 空串 / 解析失败 → `null`
+     */
+    fun dueBadge(iso: String?, zone: ZoneId = ZoneId.systemDefault()): String? {
+        if (iso.isNullOrBlank()) return null
+        val dt = Dates.toLocalDateTime(iso, zone) ?: return null
+        val day = String.format(Locale.US, "%02d/%02d", dt.monthValue, dt.dayOfMonth)
+        return if (dt.toLocalTime() == LocalTime.MIDNIGHT) {
+            day
+        } else {
+            // ⚠️ 固定 Locale.US —— 某些区域会用逗号做小数点 / 别的分隔符
+            day + " " + String.format(Locale.US, "%02d:%02d", dt.hour, dt.minute)
+        }
+    }
 
     /**
      * 分钟 → `h/m` 文案（原型 `index.html:2514` 的 `fmtEst`）。

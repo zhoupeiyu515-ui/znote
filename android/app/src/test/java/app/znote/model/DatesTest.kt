@@ -5,6 +5,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 
 /**
@@ -80,5 +81,64 @@ class DatesTest {
         val millis = Dates.toUtcMillis(iso)
         assertNotNull(millis)
         assertEquals(LocalDate.of(2026, 11, 20), Dates.fromUtcMillis(millis!!, utc))
+    }
+
+    // ------------------------------------------- 带时刻的截止（V2.76）
+
+    @Test
+    fun `本地日期加时分存为带时刻的 ISO8601 UTC`() {
+        // 东八区 2026-12-25 21:00 = UTC 的 2026-12-25 13:00
+        assertEquals(
+            "2026-12-25T13:00:00Z",
+            Dates.toIsoUtc(LocalDate.of(2026, 12, 25), 21, 0, shanghai),
+        )
+        // 同一时刻在 UTC 写就是 13:00
+        assertEquals(
+            "2026-12-25T13:00:00Z",
+            Dates.toIsoUtc(LocalDate.of(2026, 12, 25), 13, 0, utc),
+        )
+    }
+
+    @Test
+    fun `本地零点写入与只到日期的形态一致`() {
+        // ⚠️ 选 00:00 = 「只到日期」的存储形态 —— 两条路径必须写出一模一样的串，
+        //    否则同一个语义会有两种存储表示（`PlanText.dueBadge` 靠本地零点判断）
+        assertEquals(
+            Dates.toIsoUtc(LocalDate.of(2026, 12, 25), shanghai),
+            Dates.toIsoUtc(LocalDate.of(2026, 12, 25), 0, 0, shanghai),
+        )
+    }
+
+    @Test
+    fun `带时刻的 ISO 换回本地日期与时分`() {
+        assertEquals(
+            LocalDate.of(2026, 12, 25),
+            Dates.toLocalDate("2026-12-25T13:00:00Z", shanghai),
+        )
+        assertEquals(LocalTime.of(21, 0), Dates.toLocalTime("2026-12-25T13:00:00Z", shanghai))
+        assertEquals(LocalTime.of(13, 0), Dates.toLocalTime("2026-12-25T13:00:00Z", utc))
+    }
+
+    @Test
+    fun `只到日期的 ISO 的本地时刻是零点`() {
+        // 东八区的 2026-12-25 00:00 == 2026-12-24T16:00:00Z
+        assertEquals(
+            LocalTime.MIDNIGHT,
+            Dates.toLocalTime("2026-12-24T16:00:00Z", shanghai),
+        )
+    }
+
+    @Test
+    fun `带时刻的往返一致`() {
+        val d = LocalDate.of(2026, 12, 25)
+        val iso = Dates.toIsoUtc(d, 9, 45, shanghai)
+        assertEquals(d, Dates.toLocalDate(iso, shanghai))
+        assertEquals(LocalTime.of(9, 45), Dates.toLocalTime(iso, shanghai))
+    }
+
+    @Test
+    fun `非法输入的本地时刻返回 null`() {
+        assertNull(Dates.toLocalTime("不是日期", shanghai))
+        assertNull(Dates.toLocalDateTime("", shanghai))
     }
 }

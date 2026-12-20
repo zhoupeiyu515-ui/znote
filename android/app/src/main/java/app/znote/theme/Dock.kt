@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -211,7 +213,12 @@ fun ZNoteDock(
                     Brush.verticalGradient(listOf(p.dockFabTop, p.dockFabBottom)),
                 )
                 .border(1.dp, p.dockFabLine, CircleShape)
-                .clickable(onClick = onCapture),
+                // ⚠️ **必须有可读名称**（V2.74 走查 P1）—— 中央键是全 App 最高频入口，
+                //    但屏上只有一个加号图形：TalkBack 读不出来，自动化也定位不到
+                //    （uiautomator dump 里这个节点没有任何文本 / content-desc）。
+                //    `onClickLabel` 给读屏的「点它会怎样」，`contentDescription` 给「它是什么」。
+                .clickable(onClickLabel = "记一条", onClick = onCapture)
+                .semantics { contentDescription = "记一条" },
             contentAlignment = Alignment.Center,
         ) {
             // 顶部内高光 —— 定案 `inset 0 1px 0 rgba(255,255,255,.16)` 的等价画法。

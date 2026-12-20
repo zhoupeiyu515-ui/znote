@@ -297,6 +297,9 @@ private fun MainContent(
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
             onQuickCapture = { showCaptureSheet = true },
+            // ⚠️ **跨屏刷新** —— 详情页删除后的 Snackbar「撤销」发生在回到列表之后，
+            //    列表的 `LaunchedEffect(refreshToken)` 不会自己重跑 → 必须由这里递增 token。
+            onRefresh = { refreshToken.intValue++ },
             startDestination = startDestination,
         )
 

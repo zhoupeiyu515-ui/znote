@@ -19,6 +19,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,6 +63,8 @@ import kotlinx.coroutines.withContext
  *    `尚未落地（S26）` 的技术提示，像坏了的按钮。
  *    ⚠️ **S17 隐私与明文窗口已于 V2.73 落地** → 从占位行改为**可点行**
  *    （meta = 两档开关摘要 `PrivacyStore.summary`）。
+ *    V2.76：这 3 行**视觉降权**（`PLACEHOLDER_ROW_ALPHA`）—— 与真实入口同款玻璃条时
+ *    会被当成可点入口（走查反馈「像坏了」）。
  */
 @Composable
 fun MeScreen(
@@ -185,9 +188,12 @@ fun MeScreen(
             // V2.68：未落地的 3 行 = 不可点的占位（meta 标「即将推出」，无 chevron）
             //        —— 原来可点 → 弹 Snackbar「尚未落地（S26）」的技术提示（新手反馈像坏按钮）
             //        ⚠️ V2.73 起 S17 隐私与明文窗口已落地 → 不在占位行之列（见下方「系统」段）
+            // V2.76：占位行**视觉降权**（alpha 0.55）—— 它们仍与真实入口同款玻璃条，
+            //        走查里被当成可点的入口（点了没反应 = 「像坏了」）→ 弱化后一眼看得出是未开放的。
             GlassStrip(
                 title = "存储管理",
                 meta = "应用占用 · 可清理缓存 · 即将推出",
+                modifier = Modifier.alpha(PLACEHOLDER_ROW_ALPHA),
             )
 
             // ---- 系统 ----
@@ -202,6 +208,7 @@ fun MeScreen(
             GlassStrip(
                 title = "唤醒与提醒",
                 meta = "即将推出",
+                modifier = Modifier.alpha(PLACEHOLDER_ROW_ALPHA),
             )
             Spacer(Modifier.height(Space.sm))
             // V2.73：S17 落地 → 从「即将推出」占位行改为可点行；meta = 两档开关摘要
@@ -215,6 +222,7 @@ fun MeScreen(
             GlassStrip(
                 title = "同步与加密",
                 meta = "即将推出",
+                modifier = Modifier.alpha(PLACEHOLDER_ROW_ALPHA),
             )
             Spacer(Modifier.height(Space.sm))
             GlassStrip(
@@ -237,3 +245,12 @@ fun MeScreen(
         )
     }
 }
+
+/**
+ * 「即将推出」占位行的**视觉降权**系数（V2.76）。
+ *
+ * ⚠️ 只调**整体透明度**（不改色 token）—— 文字与玻璃底一起变淡才读作「未开放」；
+ *    单独把字改灰会与弱化色阶（`textTertiary`）抢语义。占位行仍是**不可点**的
+ *    （`SPEC-screens.md` 硬性要求 #5：不放可点击的假入口）。
+ */
+private const val PLACEHOLDER_ROW_ALPHA = 0.55f

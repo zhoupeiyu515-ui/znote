@@ -37,6 +37,9 @@ import app.znote.theme.ThemeMode
  *    在**栈深 == 1** 时接管。两者的启用区间**不重叠** → 互斥。
  *
  * @param refreshToken **读取器函数**，不是值 —— 捕获值会把过期 token 钉进 builder。
+ * @param onRefresh 让列表重新读库 —— **跨屏写入后**由目的地调用（例：详情页删除后的
+ *   Snackbar「撤销」把块恢复回来了，但列表屏的 `LaunchedEffect(refreshToken)` 不会
+ *   自己重跑 → 用户看到「撤销无效」）。接线在 `MainActivity`（`refreshToken++`）。
  */
 @Composable
 fun ZNoteNavHost(
@@ -48,6 +51,12 @@ fun ZNoteNavHost(
     onThemeModeChange: (ThemeMode) -> Unit,
     /** 「记一条」半屏 —— App 内 FAB / 空态「记一条」按钮的统一出口。 */
     onQuickCapture: () -> Unit = {},
+    /**
+     * 请求列表重读（见类注释的 `onRefresh`）。
+     *
+     * ⚠️ 默认空实现 —— 老调用点不传也能编译，但**会退回「撤销后列表不刷新」的老缺陷**。
+     */
+    onRefresh: () -> Unit = {},
     /**
      * 起始目的地。
      *
@@ -61,9 +70,16 @@ fun ZNoteNavHost(
     //    `NavHost` 内部 `remember(route, startDestination, builder)`；
     //    builder 变 → `NavControllerImpl.setGraph` 走 `_graph != graph` 分支
     //    → **整个返回栈被清空**（用户按返回直接退出 App）。
+    //
+    // ⚠️ **所有会变的入参一律走 `rememberUpdatedState` + 读取器**（不是直接捕获值）——
+    //    捕获值 = 把首个组合期的值钉进 builder：主题切换后「外观与动效」的副标题
+    //    仍显示旧值（V2.74 走查 P2-13）；`onRefresh` 捕获旧下标同理。
     val currentSnackbar by rememberUpdatedState(snackbar)
     val currentRefresh by rememberUpdatedState(refreshToken)
     val currentQuickCapture by rememberUpdatedState(onQuickCapture)
+    val currentThemeMode by rememberUpdatedState(themeMode)
+    val currentThemeModeChange by rememberUpdatedState(onThemeModeChange)
+    val currentOnRefresh by rememberUpdatedState(onRefresh)
 
     val builder = remember(store, navController) {
         navGraphBuilder(
@@ -71,9 +87,10 @@ fun ZNoteNavHost(
             navController = navController,
             refreshToken = { currentRefresh() },
             snackbar = { currentSnackbar() },
-            themeMode = themeMode,
-            onThemeModeChange = onThemeModeChange,
+            themeMode = { currentThemeMode },
+            onThemeModeChange = { currentThemeModeChange(it) },
             onQuickCapture = { currentQuickCapture() },
+            onRefresh = { currentOnRefresh() },
         )
     }
 
@@ -101,9 +118,18 @@ private fun navGraphBuilder(
     navController: NavHostController,
     refreshToken: () -> Int,
     snackbar: () -> SnackbarController,
-    themeMode: ThemeMode,
+    /**
+     * 主题偏好 —— **读取器**，不是值。
+     *
+     * ⚠️ 传值会让 builder **在 `remember(store, navController)` 时就把首个值钉死**
+     *    → 切主题后「我的 → 外观与动效」的副标题仍显示旧档（V2.74 走查 P2-13）。
+     *    传读取器：lambda 身份不变（返回栈不被清空），读到的是最新值。
+     */
+    themeMode: () -> ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     onQuickCapture: () -> Unit,
+    /** 请求列表重读（见 `ZNoteNavHost` 的 `onRefresh`）。 */
+    onRefresh: () -> Unit,
 ): NavGraphBuilder.() -> Unit = {
     // ------------------------------------------------- S22 首次设置向导（B-1d）
     //
@@ -278,7 +304,8 @@ private fun navGraphBuilder(
     ) {
         MeScreen(
             store = store,
-            themeMode = themeMode,
+            // ⚠️ 读一次读取器 → 值的 State 被本组合作用域订阅 → 切主题时本屏重组
+            themeMode = themeMode(),
             onThemeModeChange = onThemeModeChange,
             onOpenTrash = { navController.navigate(Routes.TRASH) },
             onOpenExport = { navController.navigate(Routes.SETTINGS_EXPORT) },
@@ -345,6 +372,10 @@ private fun navGraphBuilder(
             snackbar = snackbar(),
             onBack = { navController.popBackStack() },
             onDeleted = { navController.popBackStack() },
+            // ⚠️ **跨屏刷新** —— 删除后的 Snackbar「撤销」发生在**列表屏已经重新组合之后**
+            //    （撤销时人已经回到列表）→ 列表的 `LaunchedEffect(refreshToken)` 不会自己重跑
+            //    → 用户点了撤销却看不到条目回来（V2.74 走查 P2 / 两份报告都复现）。
+            onRefresh = onRefresh,
             // ⚠️ **反向链接 / 来源行跳转**（T-P0-07）：跳到另一个条目详情。
             //    ⚠️ **不再用 `launchSingleTop`**（V2.67 修）：Navigation 的 singleTop 只比较
             //    destination、**不比较参数** → 从 A 的「关联」点进 B 会**替换** A 的 entry，

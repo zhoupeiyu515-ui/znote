@@ -79,6 +79,7 @@ import app.znote.theme.Space
 import app.znote.theme.StatusDot
 import app.znote.theme.statusColorOf
 import app.znote.theme.ZNoteChip
+import app.znote.theme.ZNoteDialog
 import app.znote.theme.ZNoteDialogPrimaryAction
 import app.znote.theme.ZNoteDialogTextAction
 import app.znote.theme.ZNoteDivider
@@ -137,6 +138,15 @@ fun BlockDetailScreen(
      *    屏内不持有 NavController（避免屏与导航框架耦合）。
      */
     onOpenBlock: (String) -> Unit,
+    /**
+     * 请求**列表屏重新读库**（由 `MainActivity` 注入：`refreshToken++`）。
+     *
+     * ⚠️ 为什么本屏需要它：删除后 `onDeleted()` 立刻回退到列表，列表**已经重新组合过**
+     *    一次（那时块还是删除状态）。用户随后点 Snackbar 的「撤销」→ 块在库里恢复了，
+     *    但列表的 `LaunchedEffect(refreshToken)` **不会自己重跑** → 用户看到「撤销无效」
+     *    （V2.74 走查两份报告都复现）。所以撤销成功后必须显式请求一次刷新。
+     */
+    onRefresh: () -> Unit = {},
 ) {
     // ⚠️ **ViewModel + StateFlow**（`SPEC-ui.md` §5 差距 #16）——
     //    IO 不在组合期，且活过配置变化（旋转一次不重查）。
@@ -173,6 +183,14 @@ fun BlockDetailScreen(
     // ---- 就地编辑的状态 ----
     var editingTitle by remember(blockId) { mutableStateOf(false) }
     var editingBody by remember(blockId) { mutableStateOf(false) }
+    /**
+     * 「放弃修改？」确认框的目标（`null` = 没弹）。
+     *
+     * ⚠️ **必须挂在屏级**，不能放进 `InlineEditableText`：`ZNoteDialog` 是
+     *    `fillMaxSize` 的遮罩层，塞进 `verticalScroll` 的内容列里会变成「列内一块」，
+     *    不是覆盖全屏的弹窗。
+     */
+    var discardFor by remember(blockId) { mutableStateOf<EditTarget?>(null) }
 
     LaunchedEffect(blockId) { vm.load(blockId) }
 
@@ -219,11 +237,34 @@ fun BlockDetailScreen(
             // 撤销 = **显式的块级状态写入**（`SPEC-core-model.md` §3.6.5）。
             if (UndoAction.RestoreBlock(blockId).apply(store)) {
                 vm.refresh()
+                // ⚠️ **撤销发生在回到列表之后** —— 列表自己不会重读，必须显式请求刷新
+                //    （否则用户看到的是「点了撤销，条目没回来」）。
+                onRefresh()
             } else {
                 snackbar.show("撤销失败")
             }
         }
         onDeleted()
+    }
+
+    /**
+     * 请求退出就地编辑态。
+     *
+     * @param target 哪个编辑面（标题 / 正文）
+     * @param dirty 草稿是否与已保存值不同
+     *
+     * ⚠️ **有改动就先确认**（V2.74 走查 P0-2：编辑到一半按返回 = 改动无声消失，
+     *    没有任何提示）。**没改动就直接退出** —— 没东西可丢，不该多问一句。
+     */
+    fun requestExitEdit(target: EditTarget, dirty: Boolean) {
+        if (dirty) {
+            discardFor = target
+        } else {
+            when (target) {
+                EditTarget.TITLE -> editingTitle = false
+                EditTarget.BODY -> editingBody = false
+            }
+        }
     }
 
     /**
@@ -381,7 +422,9 @@ fun BlockDetailScreen(
                         singleLine = true,
                         editing = editingTitle,
                         onStartEditing = { editingTitle = true },
-                        onCancel = { editingTitle = false },
+                        onCancelRequest = { dirty ->
+                            requestExitEdit(EditTarget.TITLE, dirty)
+                        },
                         onSave = { newValue ->
                             editingTitle = false
                             writeValue(
@@ -405,7 +448,9 @@ fun BlockDetailScreen(
                         singleLine = true,
                         editing = editingTitle,
                         onStartEditing = { editingTitle = true },
-                        onCancel = { editingTitle = false },
+                        onCancelRequest = { dirty ->
+                            requestExitEdit(EditTarget.TITLE, dirty)
+                        },
                         onSave = { newValue ->
                             editingTitle = false
                             writeValue("title", Value.Text(newValue), values["title"], "标题")
@@ -430,7 +475,9 @@ fun BlockDetailScreen(
                         singleLine = false,
                         editing = editingBody,
                         onStartEditing = { editingBody = true },
-                        onCancel = { editingBody = false },
+                        onCancelRequest = { dirty ->
+                            requestExitEdit(EditTarget.BODY, dirty)
+                        },
                         onSave = { newValue ->
                             editingBody = false
                             writeValue(
@@ -743,7 +790,15 @@ fun BlockDetailScreen(
             //        放在「更多」菜单第一项（切换式：加入 / 移出）。
             val inPlan = (values["plan"] as? Value.Bool)?.v == true
             ZNoteSheet(onDismiss = { sheet = null }) {
-                Column(modifier = Modifier.padding(horizontal = Space.xl)) {
+                // ⚠️ **底部留出详情页操作条的高度 + 可滚动**（V2.74 走查 P2-9）：
+                //    弹层玻璃底是半透明（`surfaceRaise` 6% 白），最后一项「删除」的 bounds
+                //    落在 y≈2119-2245，正好压在「标记完成 / 更多」上 → 视觉上「删除被按钮压住」，
+                //    且弹层此前不可滚动，内容再多也挤不出去。
+                Column(
+                    modifier = Modifier
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = Space.xl),
+                ) {
                     MenuRow(
                         text = if (inPlan) "移出今日计划" else "加入今日计划",
                         onClick = {
@@ -757,6 +812,9 @@ fun BlockDetailScreen(
                     )
                     MenuRow(text = "复制", onClick = {
                         copyToClipboard(context, d.body)
+                        // ⚠️ **复制必须有反馈**（V2.74 走查 P2-10：此前点完只是弹层关闭，
+                        //    无 Snackbar / Toast → 用户会反复点确认复制成功没有）。
+                        snackbar.show("已复制")
                         sheet = null
                     })
                     MenuRow(text = "分享", onClick = {
@@ -767,15 +825,53 @@ fun BlockDetailScreen(
                         sheet = null
                         deleteBlock()
                     })
+                    Spacer(Modifier.height(DETAIL_BOTTOM_BAR_CLEARANCE))
                 }
             }
         }
     }
     }
+
+    // ---- 「放弃修改？」确认（V2.74 走查 P0-2）----
+    // ⚠️ 确认框在**屏级**渲染（`ZNoteDialog` 是 fillMaxSize 遮罩，放进滚动内容列就不是弹窗）。
+    AnimatedDialogHost(state = discardFor) { target ->
+        // ⚠️ 弹窗打开时返回键归弹窗 —— 本回调在编辑态的 `BackHandler` 之后注册，
+        //    LIFO 顺序下先于它收到事件（否则按返回又会落回编辑态，弹窗关不掉）。
+        BackHandler { discardFor = null }
+        ZNoteDialog(
+            title = "放弃修改？",
+            body = "改动还没保存，退出就没了。",
+            onDismiss = { discardFor = null },
+            actions = {
+                ZNoteDialogTextAction(text = "继续编辑", onClick = { discardFor = null })
+                ZNoteDialogPrimaryAction(
+                    text = "放弃",
+                    onClick = {
+                        discardFor = null
+                        when (target) {
+                            EditTarget.TITLE -> editingTitle = false
+                            EditTarget.BODY -> editingBody = false
+                        }
+                    },
+                )
+            },
+        )
+    }
 }
 
 /** 关联区最多显示几条。 */
 private const val RELATED_LIMIT = 3
+
+/**
+ * 详情页底部操作条占的高度 —— 「更多」弹层的最后一项要让开它。
+ *
+ * ⚠️ 与 `MainActivity` 里 Snackbar 在 `Routes.BLOCK` 上的抬升量（`56.dp`）同一个数：
+ *    底条 = 1dp 发丝线 + 上下 10dp 内距 + 一个 Label 行高。
+ */
+private val DETAIL_BOTTOM_BAR_CLEARANCE = 56.dp
+
+/** 就地编辑的两个编辑面 —— 「放弃修改？」确认要知道是哪个。 */
+private enum class EditTarget { TITLE, BODY }
 
 /**
  * 本屏需要的全部数据（**一次 IO 读齐**）。
@@ -867,7 +963,15 @@ private fun InlineEditableText(
     singleLine: Boolean,
     editing: Boolean,
     onStartEditing: () -> Unit,
-    onCancel: () -> Unit,
+    /**
+     * 请求退出编辑态。
+     *
+     * @param dirty 草稿与已保存值是否不同 —— 调用方据此决定「直接退出」还是「先确认」。
+     *
+     * ⚠️ **为什么把 `dirty` 交给调用方**：草稿是本组件的局部状态，而「放弃修改？」的
+     *    确认框必须是**屏级遮罩**（放进本组件所在的滚动列里就不是弹窗了）。
+     */
+    onCancelRequest: (Boolean) -> Unit,
     onSave: (String) -> Unit,
     style: androidx.compose.ui.text.TextStyle,
     placeholderColor: androidx.compose.ui.graphics.Color,
@@ -885,8 +989,10 @@ private fun InlineEditableText(
     LaunchedEffect(editing) {
         if (editing) focusRequester.requestFocus()
     }
-    // 编辑态按返回 = 取消编辑（先退回查看态，不离开详情页）
-    BackHandler(enabled = editing) { onCancel() }
+    // 编辑态按返回 = 请求退出编辑（先退回查看态，不离开详情页）
+    // ⚠️ **不再静默丢稿**：草稿与已保存值不同 → 交给调用方弹「放弃修改？」确认
+    //    （V2.74 走查 P0-2：此前 BackHandler 直接调 onCancel()，改动无声消失）。
+    BackHandler(enabled = editing) { onCancelRequest(draft.text != value) }
 
     if (!editing) {
         Box(
@@ -952,7 +1058,10 @@ private fun InlineEditableText(
             horizontalArrangement = Arrangement.spacedBy(Space.sm, Alignment.End),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ZNoteDialogTextAction(text = "取消", onClick = onCancel)
+            ZNoteDialogTextAction(
+                text = "取消",
+                onClick = { onCancelRequest(draft.text != value) },
+            )
             ZNoteDialogPrimaryAction(text = "完成", onClick = { onSave(draft.text) })
         }
     }
@@ -1091,7 +1200,11 @@ private fun ValueEditor(
                 // V2.68：把原型里本来就有、实现里漏掉的「选择…」补上（系统日期选择器）——
                 //        此前只有 今天 / 明天 / 下周 三选一，选不了「下周三」这类具体日期
                 //        （多角色体验：待办用户实测卡在这里）
+                // V2.76：「选择时间…」—— **只有已设过日期时才有意义**（时刻挂在日期上），
+                //        所以 `current is Value.Date` 才出这个 chip（没日期时先选日期）。
+                //        存储形态不变（ISO8601 UTC 字符串），不新增值类型。
                 var showPicker by remember { mutableStateOf(false) }
+                var showTimePicker by remember { mutableStateOf(false) }
                 val pickerContext = LocalContext.current
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(Space.sm),
@@ -1112,6 +1225,13 @@ private fun ValueEditor(
                         selected = false,
                         onClick = { showPicker = true },
                     )
+                    if (current is Value.Date) {
+                        PropChip(
+                            text = "选择时间…",
+                            selected = false,
+                            onClick = { showTimePicker = true },
+                        )
+                    }
                     if (current != null) {
                         PropChip(
                             text = "清除",
@@ -1137,6 +1257,33 @@ private fun ValueEditor(
                     }
                     DisposableEffect(dialog) {
                         dialog.setOnDismissListener { showPicker = false }
+                        dialog.show()
+                        onDispose { dialog.dismiss() }
+                    }
+                }
+                if (showTimePicker) {
+                    // 初值 = 已存值的**本地时分**（只到日期的 due 存的是本地 00:00 → 从 0:00 起）
+                    val iso = (current as? Value.Date)?.v.orEmpty()
+                    val initialTime = Dates.toLocalTime(iso)
+                    val hour = initialTime?.hour ?: 0
+                    val minute = initialTime?.minute ?: 0
+                    val dialog = remember {
+                        // ⚠️ 24 小时制（国产 ROM 上 12/24 系统设置会改变呈现，用户选的是同一时刻）
+                        android.app.TimePickerDialog(
+                            pickerContext,
+                            { _, h, m ->
+                                // 日期用**当前本地日期**（改时刻不该顺带改日期）
+                                val date = Dates.toLocalDate(iso) ?: LocalDate.now()
+                                onSave(Value.Date(Dates.toIsoUtc(date, h, m)))
+                                showTimePicker = false
+                            },
+                            hour,
+                            minute,
+                            true,
+                        )
+                    }
+                    DisposableEffect(dialog) {
+                        dialog.setOnDismissListener { showTimePicker = false }
                         dialog.show()
                         onDispose { dialog.dismiss() }
                     }

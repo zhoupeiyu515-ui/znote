@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,6 +53,7 @@ import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Masthead
 import app.znote.theme.PlanCard
 import app.znote.theme.PlanStatRow
+import app.znote.theme.Radius
 import app.znote.theme.SectionLabel
 import app.znote.theme.SegmentedControl
 import app.znote.theme.Space
@@ -76,10 +78,15 @@ import java.util.Locale
  *
  * ⚠️ **第三页签「复盘」已删**（2026-11-18，见原型 `:2570-2585` 的删除记录）——
  *    不要因为「三个页签更对称」再把它加回来。
+ *
+ * ⚠️ **V2.76：第二页签从「今日」改名为「计划」**（owner 拍板）——
+ *    屏名与刊头标题仍是「今日」（S01 = 今日），改的只是页签名：它与顶部四宫格的
+ *    「今日捕获」原先重名，两个「今日」在同一屏里指两件事（捕获数 vs 排好的计划）。
+ *    「队列」页签名与**默认页签（仍落「队列」）不变**。
  */
 private enum class TodayTab(val label: String) {
     QUEUE("队列"),
-    DAY("今日"),
+    DAY("计划"),
 }
 
 /**
@@ -122,10 +129,10 @@ private data class TodaySnapshot(
  *
  * ```
  * 刊头      Z-NOTE/TODAY 01/04 + 「今日」+ 副行两个可点计数 + 右侧铃铛
- * 四宫格    今日 / 收集箱 / 进行中 / 完成 + 「近 7 日 N 条 · 日均 X.X」
- * 分段控件  [队列] [今日]
- * 队列      「到期」分组（due 非终态）+「待整理」分组（inbox）；都空 → 空态 + 记一条
- * 今日      统计行（N 项 · N 已完成 · 预计 X）+ 计划卡列表（grip / 标题 / 正文 / 胶囊 / 状态点）
+ * 四宫格    今日捕获 / 收集箱 / 进行中 / 完成 + 「近 7 日 N 条 · 日均 X.X」
+ * 分段控件  [队列] [计划]（V2.76：原「今日」页签改名「计划」）
+ * 队列      「到期」分组（due 非终态）+「待整理」分组（inbox · 最多 3 条 + 去整理入口）；都空 → 空态 + 记一条
+ * 计划      统计行（N 项 · N 已完成 · 预计 X）+ 计划卡列表（grip / 标题 / 正文 / 胶囊 / 状态点）
  * ```
  *
  * ## 三条已裁决的边界（不要自己发挥）
@@ -363,7 +370,9 @@ fun HomeScreen(
                 ) {
                     // V2.63：单一强调色 —— 今日 / 收集箱 / 进行中 统一到主色青（原「今日」用琥珀，已回收）；
                     //    完成 = 语义绿（`--status-done`，唯一钉死的语义色）
-                    StatTile(capturedToday.toString(), "今日", palette.brandCyan, Modifier.weight(1f))
+                    // V2.76：文案「今日」→「今日捕获」—— 与页签「计划」（原「今日」）消歧义：
+                    //    这一格说的是**今天捕获了几条**，不是「今天要做的事」
+                    StatTile(capturedToday.toString(), "今日捕获", palette.brandCyan, Modifier.weight(1f))
                     StatTile(counts.first.toString(), "收集箱", palette.brandCyan, Modifier.weight(1f))
                     StatTile(counts.second.toString(), "进行中", palette.brandCyan, Modifier.weight(1f))
                     StatTile(counts.third.toString(), "完成", palette.brandGreen, Modifier.weight(1f))
@@ -417,6 +426,7 @@ fun HomeScreen(
                                 tidy = tidyItems,
                                 loaded = loaded,
                                 onOpen = onOpen,
+                                onOpenInbox = onOpenInbox,
                                 onCapture = capture,
                             )
                             TodayTab.DAY -> {
@@ -461,9 +471,13 @@ fun HomeScreen(
                                     }
                                     items(plans, key = { "plan-${it.id}" }) { plan ->
                                         val done = plan.status != null && plan.status in terminal
+                                        val planTitle =
+                                            plan.title.ifBlank { plan.body.ifBlank { "（无标题）" } }
                                         PlanCard(
-                                            title = plan.title.ifBlank { plan.body.ifBlank { "（无标题）" } },
-                                            body = plan.body,
+                                            title = planTitle,
+                                            // ⚠️ 正文与标题逐字相同时**不显示第二行**（V2.74 走查 P1-3）——
+                                            //    捕获的单行条目 `title` 就是正文首行的回落 → 同一句话印两遍
+                                            body = PlanText.cardSecondLine(planTitle, plan.body).orEmpty(),
                                             chips = planChips(plan, prioLabels),
                                             done = done,
                                             statusLabel = plan.status?.let { statusLabel(it) },
@@ -537,12 +551,18 @@ fun HomeScreen(
  *
  * ⚠️ 分组标题的计数用**实际列表长度** —— 与展开后的条目数严格一致，
  *    避免「标题 5 条、展开 3 条」（超过 limit 时才会出现，但数字对不上就是缺陷）。
+ *
+ * ⚠️ **V2.76：待整理组是「执行提醒」不是整理台**（`SPEC-screens.md` S01 规则⑥）——
+ *    最多显示 [TIDY_PREVIEW_LIMIT] 条 + 「还有 N 条 · 去整理」；分组头常驻「去整理 →」
+ *    入口（→ S29）。此前该组直接 `items(tidyOnly)` 显示全量且无入口 → 规格偏差已收尾。
+ *    点条目仍**只进详情**（整理动作只在 S29，不在本组重复承载）。
  */
 private fun LazyListScope.queueItems(
     due: List<BlockSummary>,
     tidy: List<BlockSummary>,
     loaded: Boolean,
     onOpen: (String) -> Unit,
+    onOpenInbox: () -> Unit,
     onCapture: () -> Unit,
 ) {
     // ⚠️ 读取中不要渲染空态（否则加载完成的瞬间会闪一下「今天没有要做的事」）
@@ -572,18 +592,54 @@ private fun LazyListScope.queueItems(
     }
     if (tidyOnly.isNotEmpty()) {
         item(key = "tidy-label") {
-            SectionLabel(
-                text = "待整理",
-                trailing = tidyOnly.size.toString(),
-                modifier = Modifier.padding(top = Space.md),
-            )
+            val palette = LocalZNotePalette.current
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = Space.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // ⚠️ 计数写的是**全量**条数（不是预览条数）—— 它就是「还有多少要整理」
+                SectionLabel(
+                    text = "待整理",
+                    trailing = tidyOnly.size.toString(),
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "去整理 →",
+                    style = ZNoteType.BodySmall,
+                    color = palette.brandCyan,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(Radius.control))
+                        .clickable(onClick = onOpenInbox)
+                        .padding(horizontal = Space.xs, vertical = Space.xs),
+                )
+            }
         }
         // 待整理组不画状态点（状态恒为「收集箱」，与分组名同义 —— V2.68 去冗余）
-        items(tidyOnly, key = { "tidy-${it.id}" }) { summary ->
+        items(tidyOnly.take(TIDY_PREVIEW_LIMIT), key = { "tidy-${it.id}" }) { summary ->
             BlockCard(summary, onOpen, showStatus = false)
+        }
+        if (tidyOnly.size > TIDY_PREVIEW_LIMIT) {
+            item(key = "tidy-more") {
+                val palette = LocalZNotePalette.current
+                Text(
+                    text = "还有 ${tidyOnly.size - TIDY_PREVIEW_LIMIT} 条 · 去整理",
+                    style = ZNoteType.BodySmall,
+                    color = palette.brandCyan,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Radius.control))
+                        .clickable(onClick = onOpenInbox)
+                        .padding(vertical = Space.xs),
+                )
+            }
         }
     }
 }
+
+/** 队列「待整理」分组最多显示几条（`SPEC-screens.md` S01 规则⑥）。 */
+private const val TIDY_PREVIEW_LIMIT = 3
 
 /**
  * 计划卡的元信息胶囊 —— 优先级 · 预估 · 截止日（原型 `:2529-2533`）。
@@ -592,17 +648,15 @@ private fun LazyListScope.queueItems(
  *    label 从 `type_def` 的 `ValueOption.label` 取（[prioLabels]），不在 UI 里写死映射。
  * ⚠️ 截止日 `MM/DD`（原型 `b.due.slice(5).replace("-","/")`）；库里的 `due` 是
  *    ISO8601 **UTC 时刻**，必须先按本地时区还原成日期，直接切字符串会切到 `T` 后面。
+ *    ⚠️ **格式化规则在 `PlanText.dueBadge`** —— S04「全部」的卡片徽标也走它
+ *    （同一份数据在两个列表里必须显示同一个日期，V2.74 走查 P1-4）。
  */
 private fun planChips(plan: PlanItem, prioLabels: Map<String, String>): List<String> = buildList {
     plan.prio?.let { add(prioLabels[it] ?: it) }
     // ⚠️ 只显示**有意义的**预估：`est = 0` 按「没设」处理（`formatEst` 会输出「—」，
     //    在胶囊里是噪音，原型之所以总显示是因为它的示例数据里都有值）
     plan.estMin?.takeIf { it > 0 }?.let { add(PlanText.formatEst(it)) }
-    plan.due?.let { iso ->
-        app.znote.model.Dates.toLocalDate(iso)?.let { d ->
-            add(String.format(Locale.US, "%02d/%02d", d.monthValue, d.dayOfMonth))
-        }
-    }
+    PlanText.dueBadge(plan.due)?.let { add(it) }
 }
 
 /**

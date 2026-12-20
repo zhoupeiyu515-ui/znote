@@ -1,6 +1,7 @@
 package app.znote.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
@@ -37,7 +39,6 @@ import app.znote.model.RecoveryCode
 import app.znote.model.TypeDef
 import app.znote.theme.BottomBar
 import app.znote.theme.BottomBarPrimaryButton
-import app.znote.theme.BottomBarSecondaryButton
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
 import app.znote.theme.GlassSurface
@@ -61,6 +62,10 @@ import kotlinx.coroutines.withContext
  * ## 五步（`SPEC-screens.md` S22 · 形态以原型 `prototype/legacy/index.html` 为准）
  *
  * ① 欢迎 → ② **恢复码**（不可跳过）→ ③ 默认类型（可跳过）→ ④ 中继（可跳过）→ ⑤ 明文出设备说明。
+ *
+ * ⚠️ **V2.76**：③④⑤ 三步底部多一条次级文字按钮「**跳过剩余，直接开始**」——
+ *    按默认值收尾（默认类型 = 已选的 / 没选就现状默认、中继不配、明文两档默认关闭）
+ *    → 置完成标记 + 进主界面。**第 ② 步恢复码没有跳过路径**（安全硬约束）。
  *
  * ## 恢复码展示规范（S22 那一行的 7 条，本屏是**唯一落点**）
  *
@@ -136,6 +141,26 @@ fun OnboardingScreen(
         step -= 1
     }
 
+    /** 走完向导：置完成标记 + 回主界面（「完成」与「跳过剩余」共用 —— 不写两处完成逻辑）。 */
+    fun finish() {
+        onboarding.completed = true
+        onDone()
+    }
+
+    /**
+     * 「跳过剩余，直接开始」（V2.76）—— **恢复码之后的步骤**（默认类型 / 中继 / 明文出设备）
+     * 一键按默认值收尾：默认类型 = 用户已选的那个（没选就保持「现状默认」，即不写偏好）、
+     * 中继不配、明文两档保持默认关闭 → 置完成标记 + 回主界面。
+     *
+     * ⚠️ **恢复码步（[STEP_RECOVERY]）不在范围内** —— 不抄恢复码 = 换机必丢数据，
+     *    那是安全硬约束，不提供任何跳过路径。
+     */
+    fun skipRemaining() {
+        if (step <= STEP_RECOVERY) return
+        onboarding.defaultTypeId = pickedType
+        finish()
+    }
+
     fun primary() {
         when (step) {
             STEP_WELCOME -> step = STEP_RECOVERY
@@ -178,10 +203,7 @@ fun OnboardingScreen(
 
             STEP_RELAY -> step = STEP_PLAIN_OUT
 
-            else -> {
-                onboarding.completed = true
-                onDone()
-            }
+            else -> finish()
         }
     }
 
@@ -244,17 +266,32 @@ fun OnboardingScreen(
                 }
             }
 
-            // ---- 底部操作条（**不是**底栏 —— 本屏在 Routes.TABS 之外，底栏本来就不显示）----
-            BottomBar {
-                if (step == STEP_DEFAULT_TYPE) {
-                    BottomBarSecondaryButton(
-                        text = "跳过",
-                        onClick = {
-                            onboarding.defaultTypeId = null
-                            step = STEP_RELAY
-                        },
+            // ---- 过了恢复码之后可一键按默认值收尾（V2.76）----
+            // ⚠️ 恢复码步（step 1）**没有**这条 —— 不抄恢复码 = 换机必丢数据（安全硬约束）。
+            if (step > STEP_RECOVERY) {
+                val palette = LocalZNotePalette.current
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = Space.xs),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "跳过剩余，直接开始",
+                        style = ZNoteType.BodySmall,
+                        color = palette.brandCyan,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(Radius.control))
+                            .clickable { skipRemaining() }
+                            .padding(horizontal = Space.md, vertical = Space.xs),
                     )
                 }
+            }
+
+            // ---- 底部操作条（**不是**底栏 —— 本屏在 Routes.TABS 之外，底栏本来就不显示）----
+            BottomBar {
+                // V2.76：原先只有第 ③ 步的「跳过」（只跳这一步）—— 已被上面的
+                //        「跳过剩余，直接开始」覆盖（同一默认值，且真的收尾）→ 不再留两颗跳过键
                 BottomBarPrimaryButton(
                     text = primaryLabel(step),
                     enabled = primaryEnabled(step, recovery, copied, quizIndices),
@@ -336,7 +373,9 @@ private fun RecoveryStep(
             if (quizIndices == null) {
                 // ---- 抄录态 ----
                 Text(
-                    text = "这是**唯一的后门**。换手机时没有它，数据就找不回来了。",
+                    // ⚠️ 本屏是纯 Compose `Text`（**不解析 Markdown**）——
+                    //    写成 `**唯一的后门**` 会把星号原样印在屏上（V2.74 走查 P2-7）。
+                    text = "这是唯一的后门。换手机时没有它，数据就找不回来了。",
                     style = ZNoteType.Body,
                     color = palette.textPrimary,
                 )
@@ -356,14 +395,6 @@ private fun RecoveryStep(
                     style = ZNoteType.BodySmall.copy(lineHeight = 21.sp),
                     color = palette.textSecondary,
                 )
-                if (quizWrong) {
-                    Spacer(Modifier.height(Space.md))
-                    Text(
-                        text = "抽查有词不对 —— 请重新抄录一遍（已取消勾选）。",
-                        style = ZNoteType.BodySmall,
-                        color = palette.brandDanger,
-                    )
-                }
                 Spacer(Modifier.height(Space.lg))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -376,6 +407,19 @@ private fun RecoveryStep(
                         modifier = Modifier.weight(1f),
                     )
                     ZNoteSwitch(checked = copied, onCheckedChange = onCopiedChange)
+                }
+                // ⚠️ **抽查失败的提示放在复选框行之后** —— 此前它在复选框**上方**，
+                //    出现 / 消失都会把「我已抄录并妥善保存」整行推上推下（实测 y≈967→1048，
+                //    返回抄录页时按原位点复选框会点空，连点两次才勾上，V2.74 走查 P2-14）。
+                //    放在下面 → 复选框的位置**永远不变**，不用预留空白高度。
+                //    ⚠️ 这里是可滚动内容列 → 提示多出一行只是让内容变长，不会挤压任何控件。
+                if (quizWrong) {
+                    Spacer(Modifier.height(Space.md))
+                    Text(
+                        text = "抽查有词不对 —— 请重新抄录一遍（已取消勾选）。",
+                        style = ZNoteType.BodySmall,
+                        color = palette.brandDanger,
+                    )
                 }
             } else {
                 // ---- 抽查态（规范 ④）：词表收起，逐个输入 3 个词 ----
@@ -540,8 +584,10 @@ private fun RelayStep() {
     )
     Spacer(Modifier.height(Space.lg))
     GlassStrip(
-        title = "同步尚未落地",
-        meta = "可在「我的 → 同步与加密」里稍后设置（阶段 C 落地后）。",
+        title = "同步尚未开放",
+        // ⚠️ 面向用户的说法 —— **不出现「阶段 C」这类内部术语**（V2.74 走查 P2-8：
+        //    用户不知道阶段 C 是什么，只会觉得这是个半成品）。
+        meta = "可在「我的 → 同步与加密」里稍后设置（同步功能尚未开放）。",
     )
 }
 

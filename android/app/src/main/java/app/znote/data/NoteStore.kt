@@ -1538,6 +1538,24 @@ class NoteStore(private val db: ZNoteDb) {
     }
 
     /**
+     * 一批块的**截止日**（`due` 属性）—— `块 id → ISO8601 UTC`。
+     *
+     * ⚠️ **一次批量取**（`propertiesOf` 的 `IN` 查询）—— 不能每个块一条 SQL：
+     *    「全部」屏一次要画 200 条（V2.74 走查 P1-4：那张卡此前根本没有到期徽标，
+     *    加徽标不能顺手加出 200 次查询）。
+     * ⚠️ **只取 `due`**（不是全部属性）—— 列表屏用不到别的（同 [listPlanItems] 的取舍）。
+     * ⚠️ 没有 `due` / 空串 / 不是 `Value.Date` 的块**不出现**在结果里
+     *    （`Value.Date("")` 是「清空后残留」的形态，按「没设」处理）。
+     */
+    fun dueDatesOf(ids: List<String>): Map<String, String> {
+        if (ids.isEmpty()) return emptyMap()
+        return propertiesOf(ids, listOf("due")).mapNotNull { (id, props) ->
+            val iso = (props["due"] as? Value.Date)?.v
+            if (iso.isNullOrBlank()) null else id to iso
+        }.toMap()
+    }
+
+    /**
      * 某块的**属性级墓碑**（key → 墓碑元信息）—— 供导出用。
      *
      * ⚠️ D14：墓碑是数据的一部分 → 导出必须带上，否则**丢数据**。

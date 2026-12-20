@@ -1,6 +1,5 @@
 package app.znote.ui
 
-import app.znote.model.Dates
 import app.znote.model.PlanText
 import app.znote.model.PropDef
 import app.znote.model.UiHint
@@ -46,12 +45,15 @@ object DetailSections {
      *
      * ⚠️ **枚举显示 `label` 而不是 `literal`** —— 用户看到的是「进行中」，
      *    不是内部值 `open`（`SPEC-editor.md` §3.2 + `NoteStore.reindex` 的同一条纪律）。
+     * ⚠️ **日期与卡片徽标同款**（`PlanText.dueBadge`：`MM/DD` 或 `MM/DD HH:mm`）——
+     *    V2.76 起详情页不再自有一套 `2026-12-25`（同一份数据两个列表两种格式）。
+     *    解析不了的脏值回落原串（不显示空白）。
      */
     fun displayValue(prop: PropDef, current: Value?): String {
         if (current == null) return UNSET_LABEL
         return when (current) {
             is Value.Enum -> prop.values.firstOrNull { it.value == current.v }?.label ?: current.v
-            is Value.Date -> Dates.toLocalDate(current.v)?.toString() ?: current.v
+            is Value.Date -> PlanText.dueBadge(current.v) ?: current.v
             is Value.Text -> current.v.ifBlank { UNSET_LABEL }
             // ⚠️ **`Counter` 的数值按「计数」显示**（T-P0-08）：`est` 的单位是分钟，
             //    用户要看的是「1h30m」，不是「90.0」。其余数值属性的语义未知 → 保持原样。

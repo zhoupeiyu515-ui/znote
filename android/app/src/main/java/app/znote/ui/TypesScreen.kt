@@ -757,6 +757,18 @@ private fun TypeEditSheet(
                             color = palette.textSecondary,
                         )
                     }
+                    // V2.76：**隐藏属性要标出来** —— `ui_hint = Hidden` 的属性（如 `plan`）
+                    //    在详情页看不到，用户会以为类型管理里列出来的 9 个属性都该出现在详情页
+                    //    （走查里就被当成「少渲染了一个属性」）。这里写明它是什么、由谁控制；
+                    //    **不改详情页的显示规则**（`SPEC-editor.md` §3.2：Hidden 不显示）。
+                    if (prop.uiHint == UiHint.HIDDEN) {
+                        Text(
+                            text = "隐藏 · 详情页不显示，由「加入/移出今日计划」控制",
+                            style = ZNoteType.Caption,
+                            color = palette.textTertiary,
+                            modifier = Modifier.padding(bottom = 6.dp),
+                        )
+                    }
                     if (editingPropKey == prop.key) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

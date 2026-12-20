@@ -559,7 +559,7 @@ html[data-v="tabbar"] .screen:has(> .zndock) .body{
 .chip svg{width:16px;height:16px;fill:currentColor}
 .chiprow.tight{gap:var(--space-xs)}
 /* segmented control —— S03 今日的「队列 / 今日」两页签
- * ⚠️ 原三页签（队列 / 今日 / 复盘），「复盘」已删除（2026-11-18）。
+ * ⚠️ 原三页签（队列 / 今日 / 复盘），「复盘」已删除（2026-11-18）· 第二页签 V2.76 改名「计划」。
  *
  * ⚠️ **iOS 语义**（2026-11-18 改）：**灰轨道 + 白色圆角凸起块**
  * —— 此前是「外框 + 直角内块」，选中块没有圆角、且与轨道同色系
@@ -577,7 +577,7 @@ html[data-v="tabbar"] .screen:has(> .zndock) .body{
 }
 .seg span{
   /* 2026-11-19：padding 7 → 12。实测原来整块只有 32dp 高，低于 40dp 触控基线
-     —— 而它是「队列 / 今日」的主导航，点错页签的代价高于视觉收益。 */
+     —— 而它是「队列 / 计划」的主导航，点错页签的代价高于视觉收益。 */
   flex:1;text-align:center;font-size:calc(13.5px * var(--zn-fs-scale));padding:12px 0;
   border-radius:var(--shape-full);color:var(--on-surface-variant);cursor:pointer;
   transition:background var(--dur-sm) var(--ease-standard),color var(--dur-sm) var(--ease-standard);
@@ -2238,7 +2238,7 @@ function undoDelete(id){
 const SCREENS = {};
 const PAGES = [
   {g:"A 组 · 主干（捕获 → 找回 → 消费）", items:[
-    ["S01","今日（首屏 · 队列/今日）","#/home"],["S02","搜索结果（＝全部屏的搜索模式）","#/view"],
+    ["S01","今日（首屏 · 队列/计划）","#/home"],["S02","搜索结果（＝全部屏的搜索模式）","#/view"],
     ["S04","视图页","#/view"],["S05","条目详情","#/block/b1"],["S06","画布视图","#/canvas/todo"]]},
   {g:"B 组 · 捕获面", items:[
     ["S07","捕获页（App 内）","#/capture"],["S08","附件预览","#/attachment/b11"]]},
@@ -2253,7 +2253,7 @@ const PAGES = [
     ["S22","首次设置向导","#/onboarding"],["S23","换机向导（C）","#/transfer"],["S24","冲突旧值（C）","#/block/b1/history"],["S25","错误页","#/error"]]},
 ];
 const NOTES = {
-  "S01":"**首屏 = 今日**（与 SPEC-screens S01 一致）。唤醒层的完整出口 + 今日计划（两页签）。<br>〔队列〕= <b>系统生成</b>，分组固定顺序：到期 → 待整理。<br>〔计划〕= <b>用户编排</b>，拖拽排序 + 预估耗时统计。<br>**铃铛 = 提醒中心（半屏）**；底栏 4 格唯一高亮。<br><span class='k'>试试</span> 点右上铃铛看提醒 · 切到「今日」页签调顺序 · <b>长按任意卡片</b>看预览半屏。",
+  "S01":"**首屏 = 今日**（与 SPEC-screens S01 一致）。唤醒层的完整出口 + 今日计划（两页签）。<br>〔队列〕= <b>系统生成</b>，分组固定顺序：到期 → 待整理。<br>〔计划〕= <b>用户编排</b>，拖拽排序 + 预估耗时统计。<br>**铃铛 = 提醒中心（半屏）**；底栏 4 格唯一高亮。<br><span class='k'>试试</span> 点右上铃铛看提醒 · 切到「计划」页签调顺序 · <b>长按任意卡片</b>看预览半屏。",
   "S02":"痛点 #2 的唯一解法。<br>覆盖**正文 / 标题 / 标签 / 类型名**；<b>离线可用</b>（本地 FTS）。<br>结果**淡入淡出不位移**，滚动位置不跳回顶部。<br><span class='k'>试试</span> 输入 <code>trigram</code> 或 <code>安全</code> 看命中。",
   "S04":"视图 = 同一批块的另一种排布，**不新增数据源**。<br>固定视图 + 组合视图（本周到期 / 已逾期 / 标签组合）。",
   "S05":"**顶栏放类型名，不放条目标题**；状态流转**固定在底部**；删除走 ⋮ 菜单，**不做滑动删除**。<br>AI 属性用**虚线淡色**区分，可「转正 / 忽略」。<br><span class='k'>试试</span> 底部改状态 → Snackbar 撤销；⋮ → 删除 → Snackbar 撤销 / 去回收站。",
@@ -2577,7 +2577,7 @@ function planMove(id,d){
  *   · `todayReviewTab()` —— 今日屏的第三页签
  *   · `STATE.actual`     —— 实际耗时（仅复盘用）
  *
- * 今日屏从三页签「队列 / 今日 / 复盘」改为**两页签「队列 / 今日」**。
+ * 今日屏从三页签「队列 / 今日 / 复盘」改为**两页签「队列 / 计划」**（V2.76：第二页签由「今日」改名「计划」）。
  *
  * ⚠️ **「复盘」≠「复习」** —— 两者都删了，但理由不同：
  *   · **复习** = 间隔重复（`type=card` + `interval`）→ **从未实现**，删的是规划项
@@ -2628,7 +2628,7 @@ function todayDayTab(){
 
 SCREENS.today = function(){
   const tab = STATE.todayTab || "queue";
-  /* 定案（architecture.html 今日屏）：刊头 + **两页签「队列 / 今日」**
+  /* 定案（architecture.html 今日屏）：刊头 + **两页签「队列 / 计划」**（V2.76 改名）
    * ⚠️ 第三页签「复盘」已删除（2026-11-18）。 */
   const due = BLOCKS.filter(b=>b.due && b.status!=="done").length;
   const tidy = BLOCKS.filter(b=>b.status==="inbox").length;
@@ -2653,7 +2653,7 @@ SCREENS.today = function(){
     : "";
   const seg = '<div class="seg">'+
       '<span class="'+(tab==="queue"?"on":"")+'" onclick="setTodayTab(\'queue\')">队列</span>'+
-      '<span class="'+(tab==="day"?"on":"")+'" onclick="setTodayTab(\'day\')">今日</span>'+
+      '<span class="'+(tab==="day"?"on":"")+'" onclick="setTodayTab(\'day\')">计划</span>'+
     '</div>';
   const body = tab==="day" ? todayDayTab() : todayQueueTab();
   const proto = '<div style="display:flex;gap:6px;align-items:center;padding:14px var(--space-lg);opacity:.6">'+
@@ -2781,7 +2781,7 @@ function openBulkSheet(){
   if(!ids.length) return;
   const n = ids.length;
   openSheet("归档 "+n+" 条",
-    listRow("today","→ 待办","转成待办，进「今日」队列","", "bulkAct('todo')")+
+    listRow("today","→ 待办","转成待办，并加入「计划」页签","", "bulkAct('todo')")+
     listRow("edit","→ 笔记","留在全部里，不进队列","", "bulkAct('note')")+
     listRow("trash","丢弃","进回收站，3 天内可恢复","", "bulkAct('drop')"),
     '<div class="pad" style="padding-top:8px"><button class="btn text" onclick="closeSheet()">取消</button></div>',

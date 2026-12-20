@@ -253,7 +253,14 @@ def pass_onboarding(drv: Driver, timeout: float = 40.0) -> None:
                     drv.tap_node(sw[0]); time.sleep(0.5)
                     state["toggled"] = True
             drv.tap_text("下一步", exact=True); time.sleep(0.8); continue
-        if "默认类型" in texts:
+        if "跳过剩余，直接开始" in texts:
+            # V2.76：恢复码之后的步骤（默认类型 / 中继 / 明文出设备）底部多一条
+            #        「跳过剩余，直接开始」→ 按默认值收尾直接进今日屏。
+            #        ⚠️ 原先第 ③ 步那颗「跳过」已被它取代 —— 脚本必须跟着改，
+            #        否则会卡在「默认类型」那步（找不到「跳过」）。
+            drv.tap_text("跳过剩余，直接开始", exact=True); time.sleep(1.0); continue
+        if "默认类型" in texts and "跳过" in texts:
+            # V2.76 之前的安装包（第 ③ 步只有一颗「跳过」）—— 兜底，保证脚本对新旧包都能走完
             drv.tap_text("跳过", exact=True); time.sleep(0.7); continue
         if "明文出设备" in texts:
             drv.tap_text("完成", exact=True); time.sleep(1.0); continue

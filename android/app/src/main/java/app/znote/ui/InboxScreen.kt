@@ -1,5 +1,6 @@
 package app.znote.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -75,10 +76,19 @@ import kotlinx.coroutines.withContext
  *
  * ```
  * 刊头      「待整理」+「N 条未分类 · 最早的 X」+ 铃铛（V2.62 起眉标/编号已去）
- * 筛选      全部 N / 超过 3 天 · M
- * 多选栏    已选 N 条 · 批量归档 · 取消（有选中时出现）
+ * 筛选      全部 N / 超过 3 天 · M                    [批量]   ← V2.76
+ * 多选栏    已选 N 条 · 批量归档 · 取消（进入批量模式或有选中时出现）
  * 卡片      未分类 + 来源 / 标题 / 时间 / 动作（→ 待办 · 丢弃）/ 右上选择圈
  * ```
+ *
+ * ## 多选的进入方式（V2.76）
+ *
+ * 原型 S29 的刊头有 `[批量]` 入口；V2.67 曾把「点卡片 = 多选」改成「点卡片 = 进详情 +
+ * 右侧选择圈 = 多选」→ 多选入口变得不可发现（Codex 走查没找到）。V2.76 补回显式的
+ * 「批量」按钮（筛选行右端）：点它进多选模式，**此后点卡片 = 切换选中**；
+ * 已有选中时点卡片同样是切换（V2.67 的行为原样保留 → 不回归）。
+ * 批量模式 / 取消 / 批量动作完成后退出（系统返回键 = 取消）。
+ *
  *
  * ## 与原型的三处「已知差异」（不是漏做）
  *
@@ -106,12 +116,31 @@ fun InboxScreen(
     var onlyOverdue by remember { mutableStateOf(false) }
     /** 多选（原型 `STATE.tidySel`）—— 点卡片本体 = 选中；点卡片里的动作按钮 = 单条动作。 */
     var selected by remember { mutableStateOf(emptySet<String>()) }
+    /**
+     * 显式「批量」模式（V2.76）—— 点筛选行右端的「批量」进入。
+     *
+     * ⚠️ 它**只决定点卡片的含义**（进入后 0 条选中也算多选模式，多选栏可见但
+     *    「批量归档」禁用）；退出方式：取消 / 批量动作完成 / 系统返回键。
+     */
+    var batchMode by remember { mutableStateOf(false) }
     var bulkSheet by remember { mutableStateOf(false) }
     // 多选栏退场动画期间 selected 已清空 —— 记住最后一个数字，避免闪「已选 0 条」
     var lastSelectedCount by remember { mutableStateOf(0) }
     LaunchedEffect(selected.size) {
         if (selected.isNotEmpty()) lastSelectedCount = selected.size
     }
+
+    /** 是否处于多选（V2.76：批量模式 **或** 已有选中）—— 点卡片 = 切换选中。 */
+    val selectionMode = batchMode || selected.isNotEmpty()
+
+    /** 退出多选：清空选中 + 退出批量模式。 */
+    fun exitSelection() {
+        selected = emptySet()
+        batchMode = false
+    }
+
+    // 批量模式下系统返回键 = 取消（不退出本屏 —— 用户想退的是多选）
+    BackHandler(enabled = batchMode) { exitSelection() }
 
     // 「超过 3 天」阈值（原型 `tidyOverdueCount`：3 天前的条目）
     val overdueThreshold = 3L * 24 * 60 * 60 * 1000
@@ -139,7 +168,9 @@ fun InboxScreen(
         store.putValue(item.id, "status", Value.Enum("open"))
         store.putValue(item.id, "plan", Value.Bool(true))
         scope.launch { reload() }
-        snackbar.show("已归入待办", actionLabel = "撤销") {
+        // V2.76：补去向释义 —— 只写「已归入待办」的话，用户不知道它进了哪个页签
+        //        （V2.68 起同时写 plan=true → 它出现在「计划」页签里）
+        snackbar.show("已归入待办 · 已加入「计划」", actionLabel = "撤销") {
             store.putValue(item.id, "status", Value.Enum("inbox"))
             if (prevPlan == null) {
                 store.deleteProperty(item.id, "plan")
@@ -168,10 +199,10 @@ fun InboxScreen(
         }
         ids.forEach { id -> store.putValue(id, "status", Value.Enum("open")) }
         ids.forEach { id -> store.putValue(id, "plan", Value.Bool(true)) }
-        selected = emptySet()
+        exitSelection()
         bulkSheet = false
         scope.launch { reload() }
-        snackbar.show("已归档为待办 ${ids.size} 条", actionLabel = "撤销") {
+        snackbar.show("已归入待办 ${ids.size} 条 · 已加入「计划」", actionLabel = "撤销") {
             ids.forEach { id -> store.putValue(id, "status", Value.Enum("inbox")) }
             ids.forEach { id ->
                 val p = prevPlans[id]
@@ -186,7 +217,7 @@ fun InboxScreen(
         val ids = selected.toList()
         if (ids.isEmpty()) return
         ids.forEach { id -> store.deleteBlock(id) }
-        selected = emptySet()
+        exitSelection()
         bulkSheet = false
         scope.launch { reload() }
         snackbar.show("已丢弃 ${ids.size} 条", actionLabel = "撤销") {
@@ -243,22 +274,38 @@ fun InboxScreen(
                 return@Column
             }
 
-            // ---- 筛选行：全部 N / 超过 3 天 · M（原型 `.tidyfilters`）----
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                item(key = "filter-all") {
-                    InboxFilterPill(
-                        text = "全部 ${items.size}",
-                        selected = !onlyOverdue,
-                        onClick = { onlyOverdue = false },
-                    )
+            // ---- 筛选行：全部 N / 超过 3 天 · M（原型 `.tidyfilters`）+ 右端「批量」（V2.76）----
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            ) {
+                LazyRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                ) {
+                    item(key = "filter-all") {
+                        InboxFilterPill(
+                            text = "全部 ${items.size}",
+                            selected = !onlyOverdue,
+                            onClick = { onlyOverdue = false },
+                        )
+                    }
+                    item(key = "filter-over") {
+                        InboxFilterPill(
+                            text = "超过 3 天 · $overdueCount",
+                            selected = onlyOverdue,
+                            onClick = { onlyOverdue = true },
+                        )
+                    }
                 }
-                item(key = "filter-over") {
-                    InboxFilterPill(
-                        text = "超过 3 天 · $overdueCount",
-                        selected = onlyOverdue,
-                        onClick = { onlyOverdue = true },
-                    )
-                }
+                // ⚠️ 筛选 chip 横滑、这一颗**钉在右端不滚** —— 它是多选的唯一显式入口
+                //    （V2.67 只留了卡片右上的选择圈 → 走查里没找到多选）。
+                InboxFilterPill(
+                    text = "批量",
+                    selected = batchMode,
+                    onClick = { if (batchMode) exitSelection() else batchMode = true },
+                )
             }
             Spacer(Modifier.height(10.dp))
 
@@ -284,7 +331,7 @@ fun InboxScreen(
                 modifier = Modifier.fillMaxSize(),
                 // 多选时底部多留一截 —— 浮层多选栏会盖在列表最下面的条目上
                 contentPadding = PaddingValues(
-                    bottom = if (selected.isNotEmpty()) 72.dp else Space.lg,
+                    bottom = if (selectionMode) 72.dp else Space.lg,
                 ),
                 verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
@@ -292,8 +339,8 @@ fun InboxScreen(
                     InboxCard(
                         item = item,
                         selected = item.id in selected,
-                        // 已有选中 → 点卡片 = 切换多选；无选中 → 点卡片 = 打开详情
-                        selectionMode = selected.isNotEmpty(),
+                        // 批量模式或已有选中 → 点卡片 = 切换多选；否则 = 打开详情
+                        selectionMode = selectionMode,
                         onToggle = {
                             selected = if (item.id in selected) selected - item.id else selected + item.id
                         },
@@ -310,7 +357,7 @@ fun InboxScreen(
         //        一出现就把整个列表下移 ~60px → 刚瞄好的第二个选择圈位置就变了
         //        （实测连点两张卡只选中 1 条）；动画也从「展开推挤」改为「上滑」。
         AnimatedVisibility(
-            visible = selected.isNotEmpty(),
+            visible = selectionMode,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 // ⚠️ 必须与 Column 同样避让系统导航栏 —— 漏了 navigationBarsPadding 时浮层落在
@@ -321,7 +368,8 @@ fun InboxScreen(
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
         ) {
-            val count = if (selected.isNotEmpty()) selected.size else lastSelectedCount
+            // 批量模式下 0 条选中也要显示栏（否则进了多选看不出自己在多选里）
+            val count = if (selectionMode) selected.size else lastSelectedCount
             GlassSurface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Radius.card)) {
                 Row(
                     modifier = Modifier
@@ -336,14 +384,19 @@ fun InboxScreen(
                         color = palette.textPrimary,
                     )
                     Spacer(Modifier.weight(1f))
-                    ZNoteButton(text = "批量归档", onClick = { bulkSheet = true })
+                    // V2.76：0 条选中时「批量归档」禁用（点开只有空半屏）
+                    ZNoteButton(
+                        text = "批量归档",
+                        enabled = selected.isNotEmpty(),
+                        onClick = { bulkSheet = true },
+                    )
                     Text(
                         text = "取消",
                         style = ZNoteType.BodySmall,
                         color = palette.brandCyan,
                         modifier = Modifier
                             .clip(RoundedCornerShape(Radius.control))
-                            .clickable { selected = emptySet() }
+                            .clickable { exitSelection() }
                             .padding(horizontal = Space.sm, vertical = Space.xs),
                     )
                 }
@@ -366,7 +419,8 @@ fun InboxScreen(
             Column(Modifier.padding(horizontal = Space.xl)) {
                 GlassStrip(
                     title = "→ 待办",
-                    meta = "转成待办，进「今日」队列",
+                    // V2.76：去向写清 —— 改的是状态（进行中），同时加入「计划」页签
+                    meta = "转成待办，并加入「计划」页签",
                     chevron = true,
                     onClick = { bulkTodo() },
                 )
@@ -430,7 +484,7 @@ private fun InboxFilterPill(
 private fun InboxCard(
     item: BlockSummary,
     selected: Boolean,
-    /** 多选模式（已有选中）→ 点卡片 = 切换选中；否则 = 打开详情。 */
+    /** 多选模式（批量模式或已有选中）→ 点卡片 = 切换选中；否则 = 打开详情。 */
     selectionMode: Boolean,
     onToggle: () -> Unit,
     onOpen: () -> Unit,

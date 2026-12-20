@@ -14,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -43,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.znote.data.BlockSummary
 import app.znote.data.NoteStore
+import app.znote.model.PlanText
 import app.znote.nav.Motion
 import app.znote.nav.PresetViews
 import app.znote.theme.Dock
@@ -50,6 +54,7 @@ import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Masthead
+import app.znote.theme.PropChip
 import app.znote.theme.Radius
 import app.znote.theme.SearchSlot
 import app.znote.theme.SectionLabel
@@ -109,6 +114,7 @@ const val BY_TYPE_VIEW = "by_type"
  * @param viewId 当前视图 ID（`timeline` 或预置视图 ID）
  * @param onSelectView 切视图 —— **替换**当前条目，不压栈（见 `ZNoteNavHost` 的 popUpTo）
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AllScreen(
     store: NoteStore,
@@ -128,6 +134,15 @@ fun AllScreen(
     snackbar: SnackbarController,
 ) {
     var blocks by remember { mutableStateOf<List<BlockSummary>>(emptyList()) }
+    /**
+     * 当前列表里各条的**截止日**（`块 id → ISO8601 UTC`）—— 卡片上的到期徽标用它。
+     *
+     * ⚠️ **与 `blocks` 同一批 IO 读回**（`NoteStore.dueDatesOf` 是一次 `IN` 查询）——
+     *    不能画到哪条再查哪条（200 条 = 200 次 SQL）。
+     * ⚠️ 「今日」页签的卡片一直有 `12/25` 徽标，S04 的同一张卡此前**没有**
+     *    （V2.74 走查 P1-4）→ 同一份数据两个列表两种长相。
+     */
+    var dues by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     /** 「按类型」tab 的类型清单（从 `type_def` 读 —— 类型是数据）。 */
     var types by remember { mutableStateOf<List<app.znote.model.TypeDef>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
@@ -150,6 +165,8 @@ fun AllScreen(
     // ---- 搜索模式（S02 寄生在 S04 内 · D61）----
     var query by remember { mutableStateOf(initialQuery.orEmpty()) }
     var hits by remember { mutableStateOf<List<BlockSummary>>(emptyList()) }
+    /** 命中集的截止日 —— 与 [hits] 同一批 IO 读回（卡片到期徽标用，见 [dues]）。 */
+    var hitDues by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var searchLoaded by remember { mutableStateOf(true) }
     var filter by remember { mutableStateOf(SearchMode.Filter()) }
     val palette = LocalZNotePalette.current
@@ -200,6 +217,8 @@ fun AllScreen(
         blocks = withContext(Dispatchers.IO) {
             if (isTimeline || isByType) store.listRecent(200) else runView(store, currentViewId)
         }
+        // ⚠️ 截止日与列表**同一批 IO**（一次 `IN` 查询）—— 卡片上的到期徽标（V2.74 P1-4）
+        dues = withContext(Dispatchers.IO) { store.dueDatesOf(blocks.map { it.id }) }
         if (isByType) {
             types = withContext(Dispatchers.IO) { store.allTypesForExport() }
         }
@@ -213,6 +232,7 @@ fun AllScreen(
         val q = query.trim()
         if (q.isEmpty()) {
             hits = emptyList()
+            hitDues = emptyMap()
             searchLoaded = true
             return@LaunchedEffect
         }
@@ -220,6 +240,8 @@ fun AllScreen(
         delay(180)
         searchLoaded = false
         hits = withContext(Dispatchers.IO) { store.search(q, SEARCH_LIMIT) }
+        // ⚠️ 截止日与命中集同一批 IO（一次 `IN` 查询）—— 卡片到期徽标（V2.74 P1-4）
+        hitDues = withContext(Dispatchers.IO) { store.dueDatesOf(hits.map { it.id }) }
         searchLoaded = true
     }
 
@@ -333,8 +355,14 @@ fun AllScreen(
                 ) {
                     Column {
                         Spacer(Modifier.height(Space.xs))
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                            items(filterViews, key = { it.id }) { view ->
+                        // V2.76：**FlowRow 自动换行**（此前 LazyRow 横滑 → 「已完成 / 最近」在屏外，
+                        //        走查里看不到）。顺序不变，只是不再横滑 —— 全部预置视图一屏可见。
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                            verticalArrangement = Arrangement.spacedBy(Space.xs),
+                        ) {
+                            for (view in filterViews) {
                                 ZNoteChip(
                                     text = view.label,
                                     selected = view.id == currentViewId,
@@ -408,18 +436,11 @@ fun AllScreen(
                         )
                         else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                             items(shown, key = { it.id }) { item ->
-                                GlassStrip(
-                                    title = item.body.ifBlank { "（无内容）" },
+                                ItemCard(
+                                    item = item,
                                     meta = relativeTime(item.updatedAt),
-                                    onClick = { onOpen(item.id) },
-                                    trailing = {
-                                        item.status?.let { status ->
-                                            StatusDot(
-                                                label = statusLabel(status),
-                                                color = statusColorOf(status),
-                                            )
-                                        }
-                                    },
+                                    due = hitDues[item.id],
+                                    onOpen = onOpen,
                                 )
                             }
                         }
@@ -439,28 +460,23 @@ fun AllScreen(
                         selectedDay = selectedDay,
                         onSelectDay = { day -> selectedDay = if (selectedDay == day) null else day },
                         groups = groups,
+                        dues = dues,
                         onOpen = onOpen,
                     )
                     isByTypeView -> ByTypeBody(
                         blocks = blocks,
                         types = types,
+                        dues = dues,
                         onOpen = onOpen,
                         onCanvas = { typeId -> snackbar.show("画布尚未落地（S06 · $typeId）") },
                     )
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         items(blocks, key = { it.id }) { item ->
-                            GlassStrip(
-                                title = item.body.ifBlank { "（无内容）" },
+                            ItemCard(
+                                item = item,
                                 meta = relativeTime(item.updatedAt),
-                                onClick = { onOpen(item.id) },
-                                trailing = {
-                                    item.status?.let { status ->
-                                        StatusDot(
-                                            label = statusLabel(status),
-                                            color = statusColorOf(status),
-                                        )
-                                    }
-                                },
+                                due = dues[item.id],
+                                onOpen = onOpen,
                             )
                         }
                     }
@@ -521,6 +537,40 @@ private fun SearchFilterChips(
     }
 }
 
+/**
+ * 本屏的一条**列表卡片** —— 四处渲染点共用（时间线 / 按类型 / 预置视图 / 搜索结果）。
+ *
+ * ⚠️ **抽出来的理由**：卡片的「到期徽标」（V2.74 走查 P1-4）必须**四个列表一个口径** ——
+ *    同一个「全部」屏里，时间线有徽标而预置视图没有，比缺功能更糟。
+ *
+ * @param meta 副行文案（时间线用 `HH:mm`，其余用相对时间）
+ * @param due 该条的 `due` 属性值（ISO8601 UTC）—— `null` / 解析失败则不画徽标
+ */
+@Composable
+private fun ItemCard(
+    item: BlockSummary,
+    meta: String,
+    due: String?,
+    onOpen: (String) -> Unit,
+) {
+    val dueLabel = PlanText.dueBadge(due)
+    GlassStrip(
+        title = item.body.ifBlank { "（无内容）" },
+        meta = meta,
+        onClick = { onOpen(item.id) },
+        trailing = {
+            // ⚠️ 徽标在**状态点之前**（与「今日」页签的胶囊行同侧：先客观信息、后状态）
+            if (dueLabel != null) {
+                PropChip(text = dueLabel)
+                Spacer(Modifier.width(Space.sm))
+            }
+            item.status?.let { status ->
+                StatusDot(label = statusLabel(status), color = statusColorOf(status))
+            }
+        },
+    )
+}
+
 /** 时间线排布 —— 日期条 + 按天分组。 */
 @Composable
 private fun TimelineBody(
@@ -529,6 +579,7 @@ private fun TimelineBody(
     selectedDay: LocalDate?,
     onSelectDay: (LocalDate) -> Unit,
     groups: List<DayGroup>,
+    dues: Map<String, String>,
     onOpen: (String) -> Unit,
 ) {
     // ⚠️ **必须包一层 Column** —— `TimelineBody` 是 `AnimatedContent`（= Box）的直接内容：
@@ -559,18 +610,11 @@ private fun TimelineBody(
                     )
                 }
                 items(group.items, key = { it.id }) { item ->
-                    GlassStrip(
-                        title = item.body.ifBlank { "（无内容）" },
+                    ItemCard(
+                        item = item,
                         meta = timeLabel(item.updatedAt),
-                        onClick = { onOpen(item.id) },
-                        trailing = {
-                            item.status?.let { status ->
-                                StatusDot(
-                                    label = statusLabel(status),
-                                    color = statusColorOf(status),
-                                )
-                            }
-                        },
+                        due = dues[item.id],
+                        onOpen = onOpen,
                     )
                 }
             }
@@ -586,6 +630,7 @@ private fun TimelineBody(
 private fun ByTypeBody(
     blocks: List<BlockSummary>,
     types: List<app.znote.model.TypeDef>,
+    dues: Map<String, String>,
     onOpen: (String) -> Unit,
     onCanvas: (String) -> Unit,
 ) {
@@ -620,18 +665,11 @@ private fun ByTypeBody(
                 }
             }
             items(rows, key = { it.id }) { item ->
-                GlassStrip(
-                    title = item.body.ifBlank { "（无内容）" },
+                ItemCard(
+                    item = item,
                     meta = timeLabel(item.updatedAt),
-                    onClick = { onOpen(item.id) },
-                    trailing = {
-                        item.status?.let { status ->
-                            StatusDot(
-                                label = statusLabel(status),
-                                color = statusColorOf(status),
-                            )
-                        }
-                    },
+                    due = dues[item.id],
+                    onOpen = onOpen,
                 )
             }
         }

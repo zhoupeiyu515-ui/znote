@@ -424,6 +424,15 @@ fun ExportScreen(
                 style = ZNoteType.Body,
                 color = palette.textTertiary,
             )
+            // V2.75：日期值按 SPEC 存 **ISO 8601 UTC**（`SPEC-core-model.md` §11.5.2 ·
+            //        Date 值示例 `2026-12-01T00:00:00Z`）—— 界面按**本地时区**显示。
+            //        实测（2026-12-20 走查）：界面显示 12-25、JSON 里是 12-24T16:00:00Z
+            //        → 用户读导出文件会以为差一天。**不改协议**，把口径写在导出页。
+            Text(
+                text = "JSON 里的日期按 UTC（ISO 8601）记录，界面按本地时区显示；跨时区读导出文件时日期可能看起来差一天。",
+                style = ZNoteType.Body,
+                color = palette.textTertiary,
+            )
         }
     }
 
