@@ -386,39 +386,33 @@ private fun DrawScope.drawStrokeIcon(d: String, tint: Color, strokeWidth: androi
 @OptIn(ExperimentalGraphicsApi::class)
 private fun svgPath(d: String): Path = PathParser().parsePathString(d).toPath()
 
-// ---- 24×24 图标路径（与 design-demos/dir-16.html 一致）----
-/**
- * 「今日」图标 —— 日历。
- *
- * V2.66：去掉中间横线（原墨量最大的一枚）+ 收到 4→20 的 16×16 居中盒
- * （原 3.5→21.5 → 中心 12.5 偏低）。
- */
-private const val TODAY_ICON =
-    "M4 6h16v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z " +
-        "M8.5 4v4M15.5 4v4"
+// ---- 24×24 图标路径 ----
+// 【V2.78 · 图标语言统一】4 个 tab 图标改用 **Lucide**（ISC 许可 · 24 栅格 / 2px 线宽的
+// 业界成熟图标集）的 path —— 同一套圆角语言、同一光学尺寸（都占 3→21 / 2→22 的标准盒），
+// 四个图标剪影互不相似：日历 / 收件托盘 / 叠层 / 人形。不再手搓 path。
 
+/** 「今日」图标 —— Lucide `calendar`：圆角日历 + 顶栏 + 两个挂耳。 */
+private const val TODAY_ICON =
+    "M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z " +
+        "M16 2v4M8 2v4M3 10h18"
 
 /** 捕获键图标 —— **加号**（定案 `architecture.html:626`：`M12 5v14M5 12h14`）。 */
 private const val PLUS_ICON = "M12 5v14M5 12h14"
 
-/** 「全部」图标 —— **三条横线**（定案 `architecture.html:622`，列表语义）。
- *  V2.66：末行 18h10 → 18h16（等长三横线）—— 原来的短末行是「左对齐文本」图标，易读成菜单/笔记。 */
-private const val ALL_ICON = "M4 6h16M4 12h16M4 18h16"
+/** 「全部」图标 —— Lucide `layout-grid`（2×2 四宫格 = 所有条目）。
+ *  ⚠️ 试过 `layers`（三层叠片）：28dp 下三层缝会被 stroke 吃掉 → 糊成一团，弃用。 */
+private const val ALL_ICON =
+    "M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z " +
+        "M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z " +
+        "M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z " +
+        "M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"
 
-/**
- * 「待整理」图标 —— 收件箱（**定案原 path**，`architecture.html:620`）。
- *
- * 之前用了一套自定义坐标（3.5/4.5 起画、托盘在 y13.5），比定案大 1 个单位、
- * 托盘位置也偏高 —— 视觉上「盒子更满、凹槽更靠上」，与定案不是同一个形状。
- */
-private const val INBOX_ICON = "M4 5h16v10l-3 4H7l-3-4z M4 15h4l1 2h6l1-2h4"
+/** 「待整理」图标 —— Lucide `inbox`（收件托盘：开口 + 中间凹槽）。 */
+private const val INBOX_ICON =
+    "M22 12h-6l-2 3h-4l-2-3H2 " +
+        "M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"
 
-/**
- * 「我的」图标 —— 头（圆）+ 肩（弧）。
- *
- * V2.66：并进 path 常量（同其它三个走 drawStrokeIcon）；肩 4.8→19.2 放宽到 4→20、
- * 整体居中到 12（原 bbox 中心 12.45 偏低）。
- */
+/** 「我的」图标 —— Lucide `user`：头（圆 r4）+ 肩（开口肩线）。 */
 private const val ME_ICON =
-    "M12 4a3.6 3.6 0 1 1 0 7.2a3.6 3.6 0 1 1 0-7.2 " +
-        "M4 20c.6-4.2 3.6-6.6 8-6.6s7.4 2.4 8 6.6"
+    "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2 " +
+        "M12 3a4 4 0 1 1 0 8a4 4 0 1 1 0-8"
