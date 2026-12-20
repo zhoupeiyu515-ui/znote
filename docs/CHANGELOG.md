@@ -200,6 +200,7 @@
 | **V2.79** | **2026-12-21** | **底栏图标线宽收细：1.7/2.0 → 1.4/1.4；FAB 加号 2.2 → 2.0**（本次有代码改动，Android 层 + token + 原型）。**触发**：用户反馈「底部栏图标太粗、有点违和」。根因：24 视口单位 1.7 × 28dp/24 = **1.98dp**（选中 2.0 → 2.33dp），而 11sp 标签笔画只 ~1.1dp —— 图标比文字重近一倍；选中加粗还会糊细节。改 1.4（≈1.63dp），选中**不再加粗**（只靠青 + 圆点）。`design-tokens.json` 的 `dockMetrics.tabIconStroke` / `tabIconStrokeActive` / `fabIconStroke` 同步，重跑 `gen_html_css.py`。**验证**：tokens 24/24 · docs 1290 · 单测全绿 · 走查 9/9 · 截图对比 今日 / 全部 / 我的 选中态。 |
 
 | **V2.80** | **2026-12-21** | **修「深色模式切 tab 顶部闪一下」**（本次有代码改动，Android 层）。**定位**：`screenrecord` + 动画 10x 慢放逐帧量顶部亮度 —— 改前 28 → **128**（近白）→ 28；改后恒 26–27。**根因**：① 每屏自己的 `GlassBackdrop` 跟着页面一起淡入淡出，两屏 alpha < 1 的中间帧透出 NavHost 背后的**窗口底色**（`Theme.ZNote` 继承 Material.Light → 近白 #FAFAFA）；② `Motion.crossFadeUp` 位移写的是 `it / 4`（屏高 25% ≈ 600px），与 SPEC-ui §3.3「交叉淡入 + **8dp** 位移」不符，整屏大幅上移把顶部露出来。**修**：① `MainContent` 根加一层静止 `GlassBackdrop` 垫在 NavHost 底下（不参与动画）；② `crossFadeUp / crossFadeOut / crossFadeFromTop` 改传 8dp 像素（`ZNoteNavHost` 用 LocalDensity 换算）。**验证**：单测全绿 · 走查 9/9（134.4s）· 深色 10x 录屏亮度曲线。 |
+| **V2.81** | **2026-12-21** | **更新源改用 GitHub Pages（D66 · 首次 GitHub 公开发布）**（本次无业务代码改动：仅构建期注入 + 文档）。**触发**：Zpy 反馈「手机点检查更新用不了、不能像 Alma 一样一键更新」→ 定位：中继 R2 更新源未部署（卡在 CF 账号），`local.properties` 没有 `relay.updateUrl` → 候选源只剩局域网自动发现（还要求电脑上手动跑 `serve_update.py` + 防火墙放行）。**决定**：改用 **GitHub Pages**（公开仓库 `zhoupeiyu515-ui/znote` 的 `gh-pages` 分支根：`latest.json` + `app-release.apk`，`https://zhoupeiyu515-ui.github.io/znote/`）—— `relay.updateUrl` 注入 Pages 地址，取清单仍走 `RelayUpdateSource`（只要求 https）。**仓库**：新建公开仓库并推 `master`（SSH push）；Release `v0.17.0`（APK + latest.json）；`gh-pages` 分支启用 Pages。**可达性实测**：`github.com` 间歇超时（gh auth 授权两次失败即此因；Releases 下载链接同样不稳）→ 选 `github.io`（可访问）；连不上时仍回退局域网 / 手填候选。**验证**：`serve_update.py --no-serve` 生成清单 · Pages 200（`latest.json` / `app-release.apk`，sha 与 Release 资产一致）· 文档门禁待跑。**未发新功能版本**（Zpy：攒一批修复再发版）—— `versionCode` 保持 17；手机需装一次本版 APK（内置 Pages 地址）后「检查更新」才走 Pages。文档：`SPEC-update.md` v1.3 · `DESIGN-decisions.md` **D66** · 计数快照 D1–D66。 |
 
 **📌 计数快照（2026-12-20 实测）—— 本节是这些数字的唯一落点，其他文档一律引用不重写**
 
@@ -211,7 +212,7 @@
 | Rust 测试（core-model 单 crate） | **146** | `core-model/src/**` 与 `core-model/tests/**` 的 `#[test]` 数 |
 | Kotlin 测试 | **299** | `android/app/src/test` 的 `@Test` 数 |
 | FFI 导出 | **20** | `core-bridge/src/lib.rs` 的 `uniffi::export` 数 |
-| 决策编号范围 | **D1–D65** | `docs/DESIGN-decisions.md` |
+| 决策编号范围 | **D1–D66** | `docs/DESIGN-decisions.md` |
 | 真机复验状态 | 删除 / 回收站**已验**（2026-11-15）· **返回栈三项待验** | `docs/HANDOFF.md` §3 |
 
 > ⚠️ **以上任何一个数字变了，先改本表，再跑 `python tools/check_docs_consistency.py`** —— 其他文档只引用，不重写。

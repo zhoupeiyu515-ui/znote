@@ -2799,6 +2799,26 @@ Zpy 裁定「**统一到青**」，即**以代码为准** → Android 侧改青�
 
 ---
 
+### D66 · 更新源改用 **GitHub Pages**（`gh-pages` 分支）；不部署 Cloudflare 更新中继
+
+**触发**（2026-12-21）：Zpy 拍板 —— 不折腾 Cloudflare 账号（登录 + 费用），用 GitHub Pages 托管更新清单与 APK；D64 之后「GitHub Releases 作为更新源」的前提已变（仓库本来就公开）。
+
+#### 一、决策
+
+| 项 | 决定 |
+|---|---|
+| **更新源** | **GitHub Pages**：公开仓库 `zhoupeiyu515-ui/znote` 的 `gh-pages` 分支根目录 → `https://zhoupeiyu515-ui.github.io/znote/`（`latest.json` + `app-release.apk`） |
+| **构建期注入** | `android/local.properties` 的 `relay.updateUrl`（不入库）→ `BuildConfig.RELAY_UPDATE_URL`；客户端取清单走 `RelayUpdateSource`（https） |
+| **兜底** | 局域网自动发现 / 手填地址 / 上次成功源仍按 `SPEC-update.md` §4.4 的候选链保留（V0.17.0 起不用配置） |
+| **不做** | **Cloudflare 中继 R2 更新分发**（原 §4.6）不部署；`relay/` 的 Worker 代码保留 |
+| **信任根** | **不变**（D34）：Android 签名验证 + 证书指纹 + 本地最高 `versionCode` 防降级 —— Pages 被控制也换不掉包、降不了级 |
+
+> **可达性记录（2026-12-21 实测）**：国内网络访问 `github.com` 间歇超时（gh auth / Releases 下载链接都不稳），`github.io` 可达 → 更新源选 Pages 而不是 Releases 下载链接；Pages 也连不上时由候选链回退到局域网 / 手填。
+
+**D1–D65 全部有效**。`SPEC-update.md` v1.3 同步（§4.1 / §4.4 / §4.6 / §5 / §8.1 / §10 / §11 / §12）；CHANGELOG V2.81。
+
+---
+
 ## 3. 被否决的方案
 
 | 方案 | 否决理由 |
@@ -2860,6 +2880,7 @@ Zpy 裁定「**统一到青**」，即**以代码为准** → Android 侧改青�
 - **2026-11-11（补充 10）**：**D36 · 采纳外部 PRD 的部分内容**（**代码零改动**）。来源：一份外部 PRD（产品需求文档 v1.0，2026-11-11）。**采纳 7 项**（异常场景表 E1–E14 → `PRODUCT-plan.md` §10 · 双向绑定规则 → `SPEC-editor.md` §3.6 · 每日计划看板 + 任务复盘 → S27/S28 · 存储管理页 → S26 · 起步模板集 4 组 `type_def` → `PRODUCT-plan.md` §5.7.3.1 · 任务类竞品对比 → `RESEARCH-competitors.md` §9 · 厂商 ROM 适配清单 → `PRODUCT-plan.md` §10.3）；**剔除 6 项**（冲突弹窗裁决 / iOS 视觉基线 / 准时性承诺 / 逐条加密 + 生物识别 / Flutter-RN / 悬浮球进 v1）；**改写 3 项**（去标题快照 · 默认不级联删除 · 5 个任务页 → 2 屏）。**D35 视觉体系一行未动**；`PRODUCT-plan.md` §1.1 痛点校准**未动**（「是否升为第 4 条痛点」列为 **C-9 待决**）。**D1–D35 全部仍有效**。
 - **2026-12-20 · D64**：**定位从「个人自用」改为「开源 · GitHub 公开发布」**（AGPL-3.0 · 免费 · GitHub Releases 分发）。新增 `LICENSE`（AGPL-3.0 全文）、新增 [`ROADMAP-oss.md`](ROADMAP-oss.md)（公开发布路线）；`README.md` / `CLAUDE.md` §1.1·§1.2 / `PRODUCT-plan.md` §1.2 / `Cargo.toml` 的 license 同步。**D1–D63 全部仍有效**。
 - **2026-12-20 · D65**：**导出改为双向：JSON 可导入回填**（`core-model::import` + FFI `import_json` + `NoteStore.importArchive` + S18 导入入口）。合并策略 **只增不改（skip-if-exists）**、**幂等**、**导入前预览确认**、校验失败不写任何东西；**Markdown 仍单向**。`SPEC-core-model.md` §11.5.1 改写 + **新增 §11.6「导入」**；`SPEC-screens.md` S18 与 §4 功能矩阵同步；`ROADMAP-oss.md` M1 的「导入 → 导出往返」标已落地。**D1–D64 全部仍有效**。
+- **2026-12-21 · D66**：**更新源改用 GitHub Pages**（`gh-pages` 分支：`latest.json` + `app-release.apk`，构建期注入 `relay.updateUrl`；不部署 CF 更新中继）。`SPEC-update.md` v1.3 同步。**D1–D65 全部仍有效**。
 
 ---
 

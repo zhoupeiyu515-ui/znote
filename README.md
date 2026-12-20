@@ -37,8 +37,10 @@ core-bridge（20 个 FFI 导出：typedef / 仲裁合并 / 回收站 / filter / 
   ├─ core-sync     9 步状态机 · 两个链头锚点 · 客户端验签验链 · oplog 折叠与背压
   └─ core-cli      双设备验证器 · 本地中继 · 同步演示
         ↕ 端到端加密的 oplog（中继只见密文，只见元数据）
-Cloudflare
-  ├─ Worker · 更新分发（已写：/latest.json + APK + /v1/health）
+GitHub Pages（gh-pages 分支，D66）
+  └─ 更新分发：latest.json + APK（https://zhoupeiyu515-ui.github.io/znote/）
+Cloudflare（规划中）
+  ├─ Worker · 更新分发（已写，未部署 —— D66 起改用 GitHub Pages）
   └─ Worker + Durable Object · 同步中继（**未写**，阶段 C：per-field LWW 仲裁）
 ```
 
@@ -101,7 +103,7 @@ tools/           构建 · 真机验证 · 更新分发脚本
 | [`CLAUDE.md`](CLAUDE.md) | 项目级规范与硬性约束（AI 接手必读，自动加载） |
 | [`docs/PRODUCT-plan.md`](docs/PRODUCT-plan.md) | 产品层规划：定位 / 原则 / 成功标准 / MVP / 路线图 |
 | [`docs/ROADMAP-oss.md`](docs/ROADMAP-oss.md) | **开源公开发布路线**（D64）：三阶段 · 里程碑 · 未落地屏二分 · 风险 |
-| [`docs/DESIGN-decisions.md`](docs/DESIGN-decisions.md) | 决策史与理由（D1–D65） |
+| [`docs/DESIGN-decisions.md`](docs/DESIGN-decisions.md) | 决策史与理由（D1–D66） |
 | [`docs/DESIGN-ui.md`](docs/DESIGN-ui.md) | 设计系统（D35：固定色板 / 自建组件 / 字阶 / 玻璃） |
 | [`docs/SPEC-screens.md`](docs/SPEC-screens.md) | 屏幕清单与导航拓扑（27 屏）—— **屏幕清单与路由表的唯一权威源**（D61） |
 | [`prototype/legacy/index.html`](prototype/legacy/index.html) | 可交互原型 —— **UI 形态的唯一权威源**（D61）：屏内容 / 交互 / 组件形态 / 视觉 |
