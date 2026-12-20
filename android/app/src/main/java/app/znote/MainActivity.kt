@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -60,6 +59,7 @@ import app.znote.theme.Space
 import app.znote.theme.ThemeMode
 import app.znote.theme.ThemeStore
 import app.znote.theme.ZNoteDock
+import app.znote.theme.ZNoteSnackbarHost
 import app.znote.theme.ZNoteTheme
 import app.znote.ui.AnimatedSheetHost
 import app.znote.ui.ErrorScreen
@@ -335,16 +335,23 @@ private fun MainContent(
                     // ⚠️ `TABS` 存的是 pattern（用于高亮匹配），导航要用 `tabTarget`
                     //    （`all?view=` 带参数，pattern 直接 navigate 会把 {viewId} 当字面值）。
                     val pattern = Routes.TABS[index]
-                    val route = Routes.tabTarget(pattern)
-                    // ⚠️ 已经在这个 tab 上就**不要 navigate** —— 否则会往栈里压一条
-                    //    相同路由（`launchSingleTop` 只对栈顶相同路由生效，tab 间切换时
-                    //    栈顶是别的路由，仍会压栈）→ 返回键要多按一次。
+                    // ⚠️ 已经在这个 tab 上就**不要 navigate**。
                     if (pattern != currentRoute) {
-                        navController.navigate(route) {
-                            // 四个 tab 共享同一个返回栈的根：切 tab 不累积历史
-                            popUpTo(Routes.HOME) { saveState = true }
-                            launchSingleTop = true
-                            restoreState = true
+                        // ⚠️ **「返回 = 回上一级」**（V2.82 · 用户反馈）：
+                        //    原来 `popUpTo(Routes.HOME) { saveState = true }` 让四个 tab
+                        //    共享「今日」这一个根 —— 在「我的」按返回直接跳回今日，记不住
+                        //    从哪个 tab 来。现在 tab 切换**进返回栈**：
+                        //    ① 目标 tab 已在栈里 → 弹回那一条（浏览器式历史，不重复压栈）
+                        //    ② 不在 → 压入目标 tab
+                        //    → 今日→我的 返回回今日；今日→我的→全部 返回回我的→今日→再按退出。
+                        val existing = navController.currentBackStack.value
+                            .lastOrNull { it.destination.route == pattern }
+                        if (existing != null) {
+                            navController.popBackStack(existing.destination.id, inclusive = false)
+                        } else {
+                            navController.navigate(Routes.tabTarget(pattern)) {
+                                launchSingleTop = true
+                            }
                         }
                     }
                 },
@@ -355,7 +362,7 @@ private fun MainContent(
         // ⚠️ **SnackbarHost 放在 NavHost 之上** → 「删除详情页 → 退回首页 →
         //    Snackbar 仍在」，撤销按钮还能按（这是把 host 放在 NavHost 外的直接收益）。
         //    底栏在时把 Snackbar 抬到它上面，否则「撤销」按钮会被药丸盖住。
-        SnackbarHost(
+        ZNoteSnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -364,7 +371,9 @@ private fun MainContent(
                 .navigationBarsPadding()
                 .padding(
                     bottom = when {
-                        tabIndex >= 0 -> Dock.height + Dock.bottomMargin + Space.sm
+                        // V2.82：Snackbar 自建卡片后变高 —— 再加 FAB 上探量（fabLift），
+                        //        否则卡片会压住中央「＋」按钮的上沿（实测截图）。
+                        tabIndex >= 0 -> Dock.height + Dock.bottomMargin + Dock.fabLift + Space.sm
                         // V2.67：详情页底部有 BottomBar（标记完成 / 更多）—— Snackbar 抬到它上面，
                         //        否则「已更新状态 · 撤销」会盖住操作条（此前非 tab 页 bottom 一律为 0）
                         currentRoute == Routes.BLOCK -> 56.dp

@@ -36,7 +36,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextDecoration
 import app.znote.data.BlockSummary
 import app.znote.data.NoteStore
 import app.znote.data.PlanOrderStore
@@ -701,11 +700,12 @@ private fun planChips(plan: PlanItem, prioLabels: Map<String, String>): List<Str
  */
 @Composable
 private fun CountLink(text: String, onClick: () -> Unit) {
+    // V2.82：去掉整行下划线 —— 两个计数各带一条下划线，读起来像一条被下划线
+    //        连起来的链接带（同时像 Markdown 语法）。可点语义仍在（触控 + TalkBack）。
     Text(
         text = text,
         style = ZNoteType.Body,
         color = LocalZNotePalette.current.textSecondary,
-        textDecoration = TextDecoration.Underline,
         modifier = Modifier.clickable(onClick = onClick),
     )
 }

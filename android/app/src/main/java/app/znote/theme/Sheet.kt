@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
@@ -96,7 +97,15 @@ fun ZNoteSheet(
                 .fillMaxWidth()
                 .heightIn(max = maxSheetHeight)
                 .clip(RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet))
-                .background(p.surfaceRaise)
+                // ⚠️ **实底**（V2.82）：`surfaceRaise` 是叠层提亮色（深色 6% 白 / 浅色 72% 白）——
+                //    当半屏底会透出底下的屏幕和底栏图标（实测：底栏图标叠在「保存」下面）。
+                //    用 `overlaySheet`（不透明）+ 顶缘细玻璃边。
+                .background(p.overlaySheet)
+                .border(
+                    width = 1.dp,
+                    color = p.glassHair,
+                    shape = RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet),
+                )
                 // ⚠️ 半屏内容要避让系统导航栏 —— 弹层从屏幕底边升起，
                 //    最下面一排 chip / 列表项不加的话会被三键导航盖住。
                 .navigationBarsPadding()

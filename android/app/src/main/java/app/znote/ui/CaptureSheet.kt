@@ -2,8 +2,11 @@ package app.znote.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
@@ -51,6 +54,7 @@ import kotlinx.coroutines.delay
  *    分享）的落地页，屏幕外拉起必须有独立 Activity；这里只是 App 内 FAB 的轻量半屏。
  *    两者共用 `NoteStore.capture()` 这一条写入路径。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun QuickCaptureSheet(
     store: NoteStore,
@@ -69,6 +73,21 @@ fun QuickCaptureSheet(
         delay(120)
         focusRequester.requestFocus()
         keyboardController?.show()
+    }
+
+    // ⚠️ **一次返回就关半屏**（V2.82）：
+    //    打开即聚焦 + 弹键盘 → 键盘可见时，系统返回的第一下只会收起键盘
+    //    （IME 在 Activity 的返回分发之前就把 back 消费掉了）→ 以前要点两次才关。
+    //    这里监听 IME「可见 → 不可见」＝ 用户按返回 / 收起键盘 → 直接把半屏也关掉。
+    val imeVisible = WindowInsets.isImeVisible
+    var imeWasShown by remember { mutableStateOf(false) }
+    LaunchedEffect(imeVisible) {
+        if (imeVisible) {
+            imeWasShown = true
+        } else if (imeWasShown) {
+            imeWasShown = false
+            onDismiss()
+        }
     }
 
     ZNoteSheet(

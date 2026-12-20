@@ -1,6 +1,8 @@
 package app.znote.theme
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 
 /**
  * 自建对话框 —— **T-P1-19**（原型 `prototype/legacy/index.html:1499-1507`）。
@@ -60,6 +63,10 @@ fun ZNoteDialog(
     actions: @Composable () -> Unit = {},
 ) {
     val p = LocalZNotePalette.current
+    // ⚠️ **返回键先关弹层**（V2.82）—— 原来没有 BackHandler，返回事件直接落到
+    //    NavHost → 从「我的」整屏弹回「今日」（`popUpTo(HOME)`），弹层被连带销毁。
+    //    弹窗必须先吃掉一次返回：只关自己，留在当前屏。
+    BackHandler(onBack = onDismiss)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -73,7 +80,11 @@ fun ZNoteDialog(
             modifier = Modifier
                 .width(Dialog.width)
                 .clip(RoundedCornerShape(Radius.sheet))
-                .background(p.surfaceRaiseStrong)
+                // ⚠️ **实底**：`surfaceRaiseStrong` 是「叠加提亮」的半透明色（深色 8.6% 白 /
+                //    浅色 80% 白）→ 当弹窗底会透出背后的内容。弹层底用 `overlaySheet`
+                //    （深 #121218 / 浅白，不透明）+ 一道细玻璃边（V2.82）。
+                .background(p.overlaySheet)
+                .border(1.dp, p.glassHair, RoundedCornerShape(Radius.sheet))
                 .padding(Space.xl)
                 // ⚠️ **点击卡片内容不许关闭** —— 原型的 `.dialog` 是独立层，
                 //    点卡片内部不应触发遮罩的关闭（否则没法选中正文里的文字）。

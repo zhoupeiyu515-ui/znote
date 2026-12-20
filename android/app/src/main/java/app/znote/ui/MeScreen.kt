@@ -180,7 +180,7 @@ fun MeScreen(
             Spacer(Modifier.height(Space.sm))
             GlassStrip(
                 title = "导出",
-                meta = "Markdown / JSON · 单向",
+                meta = "JSON 双向 · Markdown 单向",
                 chevron = true,
                 onClick = onOpenExport,
             )

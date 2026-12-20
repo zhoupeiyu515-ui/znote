@@ -1,9 +1,13 @@
 package app.znote.theme
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,6 +21,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -29,6 +35,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ExperimentalGraphicsApi
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.vector.PathParser
@@ -154,10 +161,29 @@ fun ZNoteDock(
                 }
                 val active = index == selectedIndex
                 val tint = if (active) p.brandCyan else p.textSecondary
+                // ⚠️ **不要 Material 默认 ripple**（V2.82）—— 它会在整块矩形 tab 格上画一个
+                //    「正方形高亮块」（实测截图：点「今日」出现一块方形灰底），与圆角药丸语言不合。
+                //    改成：点击无涟漪，按压时整格轻微收缩（0.94）+ 选中靠青 / 圆点。
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val pressScale by animateFloatAsState(
+                    targetValue = if (pressed) 0.94f else 1f,
+                    animationSpec = tween(durationMillis = 90),
+                    label = "dockTabPressScale",
+                )
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .clickable { onTabSelect(index) },
+                        .graphicsLayer {
+                            scaleX = pressScale
+                            scaleY = pressScale
+                        }
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            onClickLabel = tab.label,
+                            onClick = { onTabSelect(index) },
+                        ),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     DockIcon(

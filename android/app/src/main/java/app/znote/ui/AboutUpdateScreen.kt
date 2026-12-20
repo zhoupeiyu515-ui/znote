@@ -18,7 +18,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -48,6 +47,7 @@ import app.znote.theme.ZNoteDialog
 import app.znote.theme.ZNoteDialogPrimaryAction
 import app.znote.theme.ZNoteDialogTextAction
 import app.znote.theme.ZNoteProgressBar
+import app.znote.theme.ZNoteSnackbarHost
 import app.znote.theme.ZNoteTopBar
 import app.znote.theme.ZNoteType
 import app.znote.update.InstallOutcome
@@ -152,20 +152,28 @@ fun AboutUpdateScreen(
 
                 Spacer(Modifier.height(Space.md))
 
-                // ---- 版本信息 ----
+                // ---- 版本 hero（V2.82 重排）----
                 GlassSurface(modifier = Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(Space.lg)) {
+                    Column(Modifier.padding(Space.xl)) {
                         TextLabel(text = "当前版本")
                         Spacer(Modifier.height(Space.sm))
-                        Text(
-                            text = installedVersionLabel(context),
-                            style = ZNoteType.Numeral.copy(fontSize = 18.sp),
-                            color = palette.textPrimary,
-                        )
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                text = installedVersionName(context),
+                                style = ZNoteType.Numeral.copy(fontSize = 30.sp, lineHeight = 34.sp),
+                                color = palette.textPrimary,
+                            )
+                            Spacer(Modifier.width(Space.sm))
+                            Text(
+                                text = "版本号 ${installedVersionCode(context)}",
+                                style = ZNoteType.BodySmall,
+                                color = palette.textTertiary,
+                            )
+                        }
                         Spacer(Modifier.height(Space.sm))
                         Text(
                             text = "上次检查：" + lastCheckedLabel(vm.lastCheckedAt),
-                            style = ZNoteType.Body,
+                            style = ZNoteType.BodySmall,
                             color = palette.textTertiary,
                         )
                     }
@@ -173,26 +181,152 @@ fun AboutUpdateScreen(
 
                 Spacer(Modifier.height(Space.md))
 
-                // ---- 更新源 ----
-                // ⚠️ **更新源现在是可以不填的**（SPEC-update §4.4）：
-                //    点「检查更新」会依次试「上次成功 → 中继 → 手填地址 → 局域网自动发现」。
-                //    这一块从"必填项"降级成"信息 + 可选覆盖"。
+                // ---- 更新（状态卡）：检查 / 下载 / 校验 / 就绪 全在同一张卡里 ----
+                // ⚠️ 主入口不需要先配置（SPEC-update §4.4）。
+                GlassSurface(modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(Space.lg)) {
+                        TextLabel(text = "更新")
+                        Spacer(Modifier.height(Space.sm))
+
+                        when (val s = state) {
+                            is UpdateUiState.Checking -> {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(12.dp),
+                                        strokeWidth = 1.5.dp,
+                                        color = palette.brandCyan,
+                                    )
+                                    Spacer(Modifier.width(Space.xs))
+                                    Text(
+                                        text = s.stage,
+                                        style = ZNoteType.Body,
+                                        color = palette.textSecondary,
+                                    )
+                                }
+                            }
+                            is UpdateUiState.Downloading -> {
+                                val percent = UpdateFormat.percent(s.downloaded, s.total)
+                                ZNoteProgressBar(progress = percent / 100f)
+                                Spacer(Modifier.height(Space.xs))
+                                Text(
+                                    text = buildString {
+                                        append("下载中 $percent% · ")
+                                        append("${s.downloaded / 1024 / 1024} / ${s.total / 1024 / 1024} MB")
+                                        // ⚠️ 速率未知就不显示剩余时间（SPEC §8.2.1）。
+                                        val remain = UpdateFormat.remainingSeconds(
+                                            s.total, s.downloaded, s.speedBytesPerSec,
+                                        )
+                                        if (remain != null) {
+                                            append(" · 预计剩余 ${UpdateFormat.duration(remain)}")
+                                        }
+                                    },
+                                    style = ZNoteType.Numeral.copy(fontSize = 12.sp),
+                                    color = palette.textSecondary,
+                                )
+                                Spacer(Modifier.height(Space.sm))
+                                ZNoteButton(
+                                    text = "取消下载",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    primary = false,
+                                    onClick = { vm.cancelDownload() },
+                                )
+                            }
+                            is UpdateUiState.Verifying -> {
+                                Text(
+                                    text = "正在校验安装包…",
+                                    style = ZNoteType.Body,
+                                    color = palette.textSecondary,
+                                )
+                            }
+                            is UpdateUiState.ReadyToInstall -> {
+                                Text(
+                                    text = "安装包已下载并校验通过 —— 点下面的按钮开始安装",
+                                    style = ZNoteType.Body,
+                                    color = palette.brandCyan,
+                                )
+                                Spacer(Modifier.height(Space.sm))
+                                ZNoteButton(
+                                    text = "安装更新",
+                                    modifier = Modifier.fillMaxWidth(),
+                                    onClick = {
+                                        // ⚠️ 必须传 Activity 的 context（不是 Application）；失败原因必须上屏。
+                                        val reason = vm.startInstall(context)
+                                        if (reason != null) {
+                                            scope.launch { snackbarHostState.showSnackbar(reason) }
+                                        }
+                                    },
+                                )
+                            }
+                            is UpdateUiState.Failed -> {
+                                Text(
+                                    text = if (s.silent) {
+                                        "还没找到更新源 —— 检查网络后再点「检查更新」"
+                                    } else {
+                                        "更新失败：" + (s.error.message ?: "未知原因")
+                                    },
+                                    style = ZNoteType.Body,
+                                    color = if (s.silent) palette.textSecondary else palette.brandDanger,
+                                )
+                            }
+                            else -> {
+                                Text(
+                                    text = "点一下检查有没有新版本",
+                                    style = ZNoteType.BodySmall,
+                                    color = palette.textTertiary,
+                                )
+                            }
+                        }
+
+                        Spacer(Modifier.height(Space.md))
+                        ZNoteButton(
+                            text = if (state is UpdateUiState.Checking) "检查更新中…" else "检查更新",
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = state !is UpdateUiState.Checking &&
+                                state !is UpdateUiState.Downloading &&
+                                state !is UpdateUiState.Verifying,
+                            onClick = { vm.check() },
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(Space.md))
+
+                // ---- 更新源（次要信息 + 可选覆盖）----
+                // ⚠️ 常态：内置 GitHub Pages 源（D66）+ 局域网自动发现；手填只是兜底。
                 GlassSurface(modifier = Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(Space.lg)) {
                         TextLabel(text = "更新源")
                         Spacer(Modifier.height(Space.sm))
-
-                        // 中继（构建期注入；未配置 = 空串 → 客户端跳过这个候选源）
+                        if (vm.relayUrl.isNotBlank()) {
+                            Text(
+                                text = "GitHub Pages",
+                                style = ZNoteType.Body,
+                                color = palette.textPrimary,
+                            )
+                            Spacer(Modifier.height(Space.xs))
+                            Text(
+                                text = vm.relayUrl,
+                                style = ZNoteType.BodySmall,
+                                color = palette.textTertiary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            Text(
+                                text = "内置源未配置",
+                                style = ZNoteType.Body,
+                                color = palette.textTertiary,
+                            )
+                        }
+                        Spacer(Modifier.height(Space.xs))
                         Text(
-                            text = "中继：" + vm.relayUrl.ifBlank { "未配置" },
-                            style = ZNoteType.Body,
-                            color = if (vm.relayUrl.isBlank()) palette.textTertiary else palette.textPrimary,
+                            text = "局域网：" + vm.baseUrl.ifBlank { "自动发现" },
+                            style = ZNoteType.BodySmall,
+                            color = palette.textSecondary,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        Spacer(Modifier.height(Space.xs))
-
-                        // 局域网（用户手填；没填就在检查时自动发现）
+                        Spacer(Modifier.height(Space.sm))
                         if (editingUrl) {
                             BasicTextField(
                                 value = urlInput,
@@ -223,14 +357,6 @@ fun AboutUpdateScreen(
                                 )
                             }
                         } else {
-                            Text(
-                                text = "局域网：" + vm.baseUrl.ifBlank { "自动发现" },
-                                style = ZNoteType.Body,
-                                color = if (vm.baseUrl.isBlank()) palette.textTertiary else palette.textPrimary,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            Spacer(Modifier.height(Space.sm))
                             ZNoteButton(
                                 text = if (vm.baseUrl.isBlank()) "手动填写" else "修改",
                                 primary = false,
@@ -242,131 +368,10 @@ fun AboutUpdateScreen(
                         }
                     }
                 }
-
-                Spacer(Modifier.height(Space.md))
-
-                // ---- 检查更新 ----
-                // ⚠️ **这是主入口** —— 不需要先配置任何东西（SPEC-update §4.4）。
-                // ⚠️ **检查中显示转圈 + 具体在干什么**（SPEC §8.2）——
-                //    按钮同时禁用（防重复点击）。
-                if (state is UpdateUiState.Checking) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(12.dp),
-                            strokeWidth = 1.5.dp,
-                            color = palette.brandCyan,
-                        )
-                        Spacer(Modifier.width(Space.xs))
-                        Text(
-                            text = (state as UpdateUiState.Checking).stage,
-                            style = ZNoteType.Body,
-                            color = palette.textSecondary,
-                        )
-                    }
-                    Spacer(Modifier.height(Space.xs))
-                }
-                ZNoteButton(
-                    text = if (state is UpdateUiState.Checking) "检查更新中…" else "检查更新",
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = state !is UpdateUiState.Checking &&
-                        state !is UpdateUiState.Downloading &&
-                        state !is UpdateUiState.Verifying,
-                    onClick = { vm.check() },
-                )
-
-                Spacer(Modifier.height(Space.md))
-
-                // ---- 下载进度 ----
-                if (state is UpdateUiState.Downloading) {
-                    val s = state as UpdateUiState.Downloading
-                    val percent = UpdateFormat.percent(s.downloaded, s.total)
-                    ZNoteProgressBar(progress = percent / 100f)
-                    Spacer(Modifier.height(Space.xs))
-                    Text(
-                        text = buildString {
-                            append("下载中 $percent% · ")
-                            append("${s.downloaded / 1024 / 1024} / ${s.total / 1024 / 1024} MB")
-                            // ⚠️ **速率未知就不显示剩余时间**（SPEC §8.2.1）——
-                            //    给错的估计比不给更糟（用户会以为卡住了）。
-                            val remain = UpdateFormat.remainingSeconds(
-                                s.total, s.downloaded, s.speedBytesPerSec,
-                            )
-                            if (remain != null) {
-                                append(" · 预计剩余 ${UpdateFormat.duration(remain)}")
-                            }
-                        },
-                        style = ZNoteType.Numeral.copy(fontSize = 12.sp),
-                        color = palette.textSecondary,
-                    )
-                    Spacer(Modifier.height(Space.sm))
-                    ZNoteButton(
-                        text = "取消下载",
-                        modifier = Modifier.fillMaxWidth(),
-                        primary = false,
-                        onClick = { vm.cancelDownload() },
-                    )
-                }
-
-                if (state is UpdateUiState.Failed) {
-                    val failed = state as UpdateUiState.Failed
-                    Spacer(Modifier.height(Space.sm))
-                    Text(
-                        // V2.68：进页面自动检查（silent）失败 → 中性提示（此前一进页面就是
-                        //        「更新失败：无法连接更新源…」，从没配过更新源的人第一眼像报错）；
-                        //        手动点「检查更新」失败才显示「更新失败：…」
-                        text = if (failed.silent) {
-                            "还没找到更新源 —— 检查电脑上的更新服务是否开着，再点「检查更新」"
-                        } else {
-                            "更新失败：" + (failed.error.message ?: "未知原因")
-                        },
-                        style = ZNoteType.Body,
-                        color = palette.textSecondary,
-                    )
-                }
-
-                if (state is UpdateUiState.Verifying) {
-                    Spacer(Modifier.height(Space.sm))
-                    Text(
-                        text = "正在校验安装包…",
-                        style = ZNoteType.Body,
-                        color = palette.textSecondary,
-                    )
-                }
-
-                // ---- 安装包已就绪 → 用户点「安装」交给系统安装器 ----
-                // ⚠️ 2026-11-12：旧的「已提交安装 —— 请在系统弹出的窗口里点安装」那条路
-                //    在国产 ROM 上**拉不起确认页**（SPEC-update §6.2）→
-                //    改走 `FileProvider` + `ACTION_VIEW`（[ApkLauncher]），**由用户主动触发**。
-                if (state is UpdateUiState.ReadyToInstall) {
-                    Spacer(Modifier.height(Space.sm))
-                    Text(
-                        text = "安装包已下载并校验通过 —— 点下面的按钮开始安装",
-                        style = ZNoteType.Body,
-                        color = palette.brandCyan,
-                    )
-                    Spacer(Modifier.height(Space.xs))
-                    ZNoteButton(
-                        text = "安装更新",
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            // ⚠️ **传 Activity 的 context**（不是 Application 的）——
-                            //    实证：Application context 启动时系统安装器不显示。
-                            // ⚠️ **失败必须可见**（SPEC §9）—— 显示**具体**原因，
-                            //    不能笼统说「请重试」：vivo 的 logcat 时灵时不灵，
-                            //    用户看得见的原因才是唯一可靠的诊断渠道。
-                            val reason = vm.startInstall(context)
-                            if (reason != null) {
-                                scope.launch {
-                                    snackbarHostState.showSnackbar(reason)
-                                }
-                            }
-                        },
-                    )
-                }
             }
         }
 
-        SnackbarHost(
+        ZNoteSnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -435,6 +440,12 @@ private fun installedVersionLabel(context: Context): String = runCatching {
     @Suppress("DEPRECATION")
     "${info.versionName} (${info.versionCode})"
 }.getOrDefault("未知")
+
+/** 当前 versionCode（版本 hero 的小字用）。 */
+private fun installedVersionCode(context: Context): Int = runCatching {
+    @Suppress("DEPRECATION")
+    context.packageManager.getPackageInfo(context.packageName, 0).versionCode
+}.getOrDefault(0)
 
 /** 只取版本名 —— 「当前 X → Y」的版本对比用（不带 versionCode，那串数字对用户没意义）。 */
 private fun installedVersionName(context: Context): String = runCatching {

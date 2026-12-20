@@ -414,8 +414,10 @@ android {
         //        （真机 crash buffer 实测）+ 自建 CONFIRM_INSTALL Intent + 失败可见
         // V2.25：递增到 17 —— **阶段 B 地基三件套**（删除语义按 D27 读法 A' 重写 +
         //        NavHost 导航骨架 + 删除→撤销→回收站→恢复闭环）
-        versionCode = 17
-        versionName = "0.17.0"
+        // V2.82：递增到 18 —— **界面问题一批修复**（返回上一级 / 弹层实底 / 自建 Snackbar /
+        //        底栏 ripple / 更新屏重排 / 文案）；作为 0.18.0 发布给真机走一次更新
+        versionCode = 18
+        versionName = "0.18.0"
 
         // ⚠️ **中继更新源地址**（SPEC-update §4.6）—— 从 `local.properties` 读，
         //    **不硬编码在源码里**（地址会变，且不该进版本库）。

@@ -28,6 +28,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -391,7 +392,12 @@ fun GlassStrip(
                         )
                     }
                 }
-                trailing?.invoke()
+                // V2.82：右侧状态（StatusDot 等）与正文之间留一口气——此前紧贴着
+                //        「● 待开启」，meta 折行时视觉上像压进了状态文字里。
+                if (trailing != null) {
+                    Spacer(Modifier.width(Space.sm))
+                    trailing()
+                }
                 if (chevron) {
                     Spacer(Modifier.width(Space.sm))
                     ZNoteIconView(
@@ -622,9 +628,12 @@ fun ZNoteButton(
     // 原型 `.btn`：全胶囊（--shape-full）· 高 40px · 左右 24px · 14px/500
     // D62：主操作色统一到青（原型 `.btn{background:var(--primary)}`）—— 原为琥珀渐变，与原型相反
     val shape = RoundedCornerShape(percent = 50)
-    val alpha = if (enabled) 1f else 0.4f
+    // V2.82：禁用态此前只把文字降到 40% —— 深青底 + 浅青字几乎读不出来。
+    //        改为整只按钮一起降透明度（底 + 字同系数），文字本身保持对比干净。
+    val contentAlpha = if (enabled) 1f else 0.38f
     Box(
         modifier = modifier
+            .alpha(contentAlpha)
             .clip(shape)
             .then(
                 if (primary) {
@@ -645,7 +654,7 @@ fun ZNoteButton(
         Text(
             text = text,
             style = ZNoteType.Body.copy(fontWeight = FontWeight.Medium),
-            color = (if (primary) p.brandOnCyan else p.textPrimary).copy(alpha = alpha),
+            color = if (primary) p.brandOnCyan else p.textPrimary,
         )
     }
 }

@@ -60,7 +60,8 @@ class LanUpdateSource(override val baseUrl: String) : UpdateSource {
 class RelayUpdateSource(override val baseUrl: String) : UpdateSource {
 
     override val id: String = ID_RELAY
-    override val label: String get() = "中继"
+    // V2.82：更新源已改用 GitHub Pages（D66）—— 文案不再叫「中继」（「正在连接中继…」）。
+    override val label: String get() = "GitHub Pages"
 
     override suspend fun fetchLatest(): UpdateManifest {
         if (!baseUrl.startsWith("https://")) {

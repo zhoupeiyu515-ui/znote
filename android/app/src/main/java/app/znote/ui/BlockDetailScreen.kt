@@ -466,7 +466,17 @@ fun BlockDetailScreen(
 
                 // ================================================ 正文区
                 // ⚠️ **正文是 `ui_hint = Body` 的属性**，不是硬编码的 `body`。
+                // V2.82：快速记下的单行条目——标题（derive 自正文首行）与正文**是同一句** →
+                //        正文区不重复渲染（标题处仍可就地编辑）。多行正文 title ≠ body，照常显示。
+                val titleForDedupe = (
+                    titleProps.firstOrNull()?.key?.let { values[it] }?.let { ValueText(it) }
+                        ?: d.title
+                    ).trim()
                 for (prop in bodyProps) {
+                    val bodyForDedupe = (
+                        values[prop.key]?.let { ValueText(it) } ?: d.body
+                        ).trim()
+                    if (titleForDedupe.isNotEmpty() && bodyForDedupe == titleForDedupe) continue
                     Spacer(Modifier.height(Space.lg))
                     SectionLabel(text = prop.label)
                     InlineEditableText(
