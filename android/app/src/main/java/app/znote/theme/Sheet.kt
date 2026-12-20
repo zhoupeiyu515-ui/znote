@@ -1,17 +1,18 @@
 package app.znote.theme
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -19,18 +20,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 /**
  * 半屏面板 —— **T-P0-09**（原型 `prototype/legacy/index.html:699-707` + `:726-733`）。
@@ -67,10 +68,14 @@ fun ZNoteSheet(
 ) {
     val p = LocalZNotePalette.current
     val density = LocalDensity.current
+    val scope = rememberCoroutineScope()
 
-    // ⚠️ **拖拽位移用 `remember` 持有** —— 拖拽是**手势过程**，不是重组状态：
-    //    每次手指移动都重组会让 `pointerInput` 的 lambda 被重分配 → 手势中断。
-    var dragOffset by remember { mutableFloatStateOf(0f) }
+    // 最大高度 = 屏幕的 62%（原型的 max-height:62%）—— 用 **heightIn(max)** 让内容自适应：
+    // 此前是 fillMaxHeight(0.62f) 固定占满 → 「更多」「调整顺序」这种三行弹层下面一大片空白（V2.67）
+    val maxSheetHeight = (LocalConfiguration.current.screenHeightDp * 0.62f).dp
+
+    // 拖拽位移 —— Animatable：松手后能**动画回弹**（旧实现 dragOffset = 0f 是瞬跳回去）
+    val dragOffset = remember { Animatable(0f) }
     val dismissThresholdPx = with(density) { DISMISS_THRESHOLD.toPx() }
 
     // ⚠️ **返回键关闭** —— 与 M3 `ModalBottomSheet` 的交互模型一致（D35 只管视觉层）。
@@ -89,7 +94,7 @@ fun ZNoteSheet(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .fillMaxHeight(0.62f)
+                .heightIn(max = maxSheetHeight)
                 .clip(RoundedCornerShape(topStart = Radius.sheet, topEnd = Radius.sheet))
                 .background(p.surfaceRaise)
                 // ⚠️ 半屏内容要避让系统导航栏 —— 弹层从屏幕底边升起，
@@ -97,22 +102,27 @@ fun ZNoteSheet(
                 .navigationBarsPadding()
                 .graphicsLayer {
                     // ⚠️ **位移用 `translationY`** —— 不改 layout（否则内容每帧重新测量 → 卡顿）。
-                    translationY = dragOffset
+                    translationY = dragOffset.value
                 }
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(
                         onDragEnd = {
                             // ⚠️ **超过阈值才关** —— 否则轻微抖动就把面板关了。
-                            if (dragOffset > dismissThresholdPx) {
+                            if (dragOffset.value > dismissThresholdPx) {
                                 onDismiss()
                             } else {
-                                dragOffset = 0f
+                                // 回弹动画（旧实现直接置 0 = 瞬跳，与 KDoc 说的「动画回弹」不符；V2.67）
+                                scope.launch { dragOffset.animateTo(0f, tween(250)) }
                             }
                         },
-                        onDragCancel = { dragOffset = 0f },
+                        onDragCancel = {
+                            scope.launch { dragOffset.animateTo(0f, tween(250)) }
+                        },
                         onVerticalDrag = { _, delta ->
                             // ⚠️ **只允许往下拖** —— 往上拖会露出面板后面的内容（视觉上像穿透）。
-                            dragOffset = (dragOffset + delta).coerceAtLeast(0f)
+                            scope.launch {
+                                dragOffset.snapTo((dragOffset.value + delta).coerceAtLeast(0f))
+                            }
                         },
                     )
                 }
@@ -152,11 +162,12 @@ fun ZNoteSheet(
                 )
             }
             Spacer(Modifier.height(Space.md))
-            // ⚠️ **内容区占满剩余高度**（`weight(1f)`）—— 否则内容 Box 的高度约束是无限的
-            //    （`Column` 给非加权子项无界高度）→ 里面的 `verticalScroll` / `LazyColumn`
-            //    会拿到「无限最大高度」而直接崩。条目选择器（T-P0-06）要滚动列表 → 必须有界。
-            //    内容本身仍是**顶部对齐**（`Box` 默认 `TopStart`）→ 短内容（chips 等）观感不变。
-            Box(modifier = Modifier.fillMaxWidth().weight(1f)) { content() }
+            // ⚠️ **weight(1f, fill = false)** —— 仍是加权子项（高度约束有界，里面的
+            //    `verticalScroll` / `LazyColumn` 拿到有界高度，不会崩）；
+            //    但 fill = false → **不强制撑满**剩余空间，短内容（chips / 菜单 / 三行按钮）
+            //    面板高度跟着内容走（V2.67：此前 fillMaxHeight 固定 62% → 下方大片空白）。
+            //    内容本身仍是**顶部对齐**（`Box` 默认 `TopStart`）。
+            Box(modifier = Modifier.fillMaxWidth().weight(1f, fill = false)) { content() }
             Spacer(Modifier.height(Sheet.bottomPadding))
         }
     }

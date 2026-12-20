@@ -1,10 +1,14 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package app.znote.ui
 
+import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,6 +33,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import app.znote.core.ExportBridge
 import app.znote.data.BackupStore
+import app.znote.data.ImportArchive
+import app.znote.data.ImportPlan
 import app.znote.data.NoteStore
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.LocalZNotePalette
@@ -36,6 +42,9 @@ import app.znote.theme.Space
 import app.znote.theme.SegmentedControl
 import app.znote.theme.ZNoteButton
 import app.znote.theme.ZNoteChip
+import app.znote.theme.ZNoteDialog
+import app.znote.theme.ZNoteDialogPrimaryAction
+import app.znote.theme.ZNoteDialogTextAction
 import app.znote.theme.ZNoteEmptyState
 import app.znote.theme.ZNoteIcon
 import app.znote.theme.ZNoteTopBar
@@ -60,7 +69,8 @@ private enum class ExportScope(val label: String) {
 }
 
 /**
- * S18 · 导出 —— **Markdown / JSON**（`SPEC-screens.md` S18 · `SPEC-core-model.md` §11.5）。
+ * S18 · 导出 / 导入 —— **Markdown / JSON**（`SPEC-screens.md` S18 ·
+ * `SPEC-core-model.md` §11.5 / §11.6 · D65）。
  *
  * ## 四态（`SPEC-screens.md` §5 状态覆盖矩阵）
  *
@@ -68,7 +78,9 @@ private enum class ExportScope(val label: String) {
  *
  * ## 铁律
  *
- * - **导出是单向的**（v1 不做导入回填）—— 但 JSON 的完整性是为将来留的。
+ * - **JSON 是双向的**（D65）：导出的 JSON 可导入回填 —— **只增不改**（已存在的
+ *   类型 / 块一律跳过）、**幂等**、**导入前必须预览确认**；
+ * - **Markdown 仍是单向的**（人类可读，不解析）→ 选到 md 文件时明确提示「仅支持 JSON」；
  * - **不设门槛**（P7）：随时可拿走全部数据。
  * - ⚠️ **导出文件是明文** —— 里面是用户写的一切。
  */
@@ -87,12 +99,65 @@ fun ExportScreen(
     var typeIds by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     // 待写入的文件文本 —— 用户选定保存位置（SAF）后由回调写入
     var pendingText by remember { mutableStateOf<String?>(null) }
+    // 导入进行中（读文件 / 解析 / 写库）—— 期间禁用导入按钮，防重复触发
+    var importing by remember { mutableStateOf(false) }
+    // 已解析、待用户确认的导入（D65：**预览 + 确认**后才写库）
+    var pendingImport by remember { mutableStateOf<PendingImport?>(null) }
 
     val palette = LocalZNotePalette.current
     val context = LocalContext.current
     val coroScope = rememberCoroutineScope()
     val backupStore = remember { BackupStore(context) }
     var lastBackupAt by remember { mutableLongStateOf(backupStore.lastBackupAt) }
+
+    // ⚠️ **导入 = OpenDocument（只挑 application/json）** —— 只读用户选的文件，
+    //    不申请任何存储权限（SAF）。
+    val jsonPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) {
+            snackbar.show("已取消导入")
+            return@rememberLauncherForActivityResult
+        }
+        importing = true
+        coroScope.launch {
+            val outcome = runCatching {
+                withContext(Dispatchers.IO) {
+                    // ⚠️ Markdown 是**单向**格式（D65）→ 选到 md 明确说清楚，不当成坏 JSON
+                    if (ImportPlan.looksLikeMarkdown(displayNameOf(context, uri))) {
+                        ImportReadOutcome.NotJson
+                    } else {
+                        val text = readImportText(context, uri)
+                        if (text.isBlank()) {
+                            ImportReadOutcome.Empty
+                        } else {
+                            val archive = ExportBridge.parseImport(text)
+                            ImportReadOutcome.Parsed(archive, store.planImport(archive))
+                        }
+                    }
+                }
+            }
+            importing = false
+            outcome.onSuccess { read ->
+                when (read) {
+                    ImportReadOutcome.NotJson -> snackbar.show(
+                        "导入仅支持 JSON 文件（Markdown 是单向导出格式）",
+                    )
+                    ImportReadOutcome.Empty -> snackbar.show("文件是空的，没有可导入的内容")
+                    is ImportReadOutcome.Parsed -> {
+                        if (read.plan.typesToAdd.isEmpty() && read.plan.blocksToAdd.isEmpty()) {
+                            // 幂等：第二次导同一个文件会走到这里 —— 不做「假成功」
+                            snackbar.show(ImportPlan.nothingToImportText(read.plan))
+                        } else {
+                            pendingImport = PendingImport(read.archive, read.plan)
+                        }
+                    }
+                }
+            }.onFailure { error ->
+                snackbar.show("导入失败：${error.message ?: "未知原因"}")
+            }
+        }
+    }
 
     // ⚠️ SAF 的 `CreateDocument` 的 MIME 在构造期固定 → 两种格式各一个 launcher。
     //    这是 C-8.2 方案 A 的落点：导出 = 把**明文快照文件**写到**用户自己选的位置**
@@ -142,6 +207,17 @@ fun ExportScreen(
         blockCount = withContext(Dispatchers.IO) { store.allBlocksForExport().size }
     }
 
+    // V2.68：导出条数跟着「范围」走 —— 此前固定显示全量（选了「按类型」仍写「将导出 3 条」，
+    //        选了一个 0 条的类型也一样）→ 现按当前 typeFilter 实时算
+    var exportCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(scope, typeId) {
+        exportCount = withContext(Dispatchers.IO) {
+            store.allBlocksForExport(
+                typeFilter = if (scope == ExportScope.BY_TYPE) typeId else null,
+            ).size
+        }
+    }
+
     GlassBackdrop(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -184,8 +260,10 @@ fun ExportScreen(
             )
 
             if (scope == ExportScope.BY_TYPE && typeIds.isNotEmpty()) {
-                Row(
+                // V2.67：Row → FlowRow —— 类型多了会横向溢出屏外（不换行也不能滚）
+                FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm),
                     modifier = Modifier.padding(top = Space.sm),
                 ) {
                     for ((id, label) in typeIds) {
@@ -227,7 +305,12 @@ fun ExportScreen(
                 )
                 else -> Column {
                     Text(
-                        text = "将导出 $blockCount 条（含回收站）。",
+                        // V2.70：「按类型」选到 0 条的类型时如实说明 + 禁用按钮（原来照样写「将导出 0 条」且可点）
+                        text = if (exportCount == 0) {
+                            "该范围下没有可导出的条目 —— 换一个类型或范围。"
+                        } else {
+                            "将导出 $exportCount 条（含回收站）。"
+                        },
                         style = ZNoteType.Body,
                         color = palette.textSecondary,
                     )
@@ -243,6 +326,7 @@ fun ExportScreen(
                     ZNoteButton(
                         text = "导出 ${format.label}",
                         modifier = Modifier.fillMaxWidth(),
+                        enabled = exportCount > 0,
                         onClick = {
                             exporting = true
                             failed = false
@@ -299,8 +383,39 @@ fun ExportScreen(
 
             Spacer(Modifier.height(Space.lg))
 
+            // ---- 导入（D65）—— **只支持 JSON**（Markdown 是单向的人类可读格式）
             Text(
-                text = "导出是单向的（v1 不做导入回填）。不设门槛 —— 随时可拿走全部数据。",
+                text = "导入",
+                style = ZNoteType.Label,
+                color = palette.textSecondary,
+            )
+            Text(
+                text = "选一个之前导出的 JSON 文件，把条目与类型定义回填进来。",
+                style = ZNoteType.Body,
+                color = palette.textTertiary,
+                modifier = Modifier.padding(top = Space.xs),
+            )
+            Text(
+                text = "只增不改：已存在的条目与类型一律跳过，不覆盖本地内容；导入前会先给你看摘要。",
+                style = ZNoteType.Body,
+                color = palette.textTertiary,
+                modifier = Modifier.padding(top = Space.xs),
+            )
+            Spacer(Modifier.height(Space.md))
+            ZNoteButton(
+                text = if (importing) "读取中…" else "导入 JSON…",
+                modifier = Modifier.fillMaxWidth(),
+                enabled = !importing,
+                onClick = {
+                    // ⚠️ 只挑 `application/json` —— Markdown 是单向格式，不在导入范围（D65）
+                    jsonPicker.launch(arrayOf("application/json"))
+                },
+            )
+
+            Spacer(Modifier.height(Space.lg))
+
+            Text(
+                text = "JSON 可导出也可导入回填（只增不改）；Markdown 仅单向导出。不设门槛 —— 随时可拿走全部数据。",
                 style = ZNoteType.Body,
                 color = palette.textTertiary,
             )
@@ -311,4 +426,92 @@ fun ExportScreen(
             )
         }
     }
+
+    // ------------------------------------------------ 导入预览 + 确认（D65）
+    // ⚠️ **写库前必须让用户看过摘要并确认** —— 导入是整份归档的批量写入。
+    AnimatedDialogHost(state = pendingImport) { pending ->
+        ZNoteDialog(
+            title = "导入预览",
+            body = ImportPlan.previewText(pending.plan),
+            onDismiss = { pendingImport = null },
+            actions = {
+                ZNoteDialogTextAction(text = "取消", onClick = { pendingImport = null })
+                ZNoteDialogPrimaryAction(
+                    text = ImportPlan.confirmActionText(pending.plan),
+                    onClick = {
+                        pendingImport = null
+                        importing = true
+                        coroScope.launch {
+                            val result = runCatching {
+                                withContext(Dispatchers.IO) { store.importArchive(pending.archive) }
+                            }
+                            importing = false
+                            result.onSuccess { imported ->
+                                snackbar.show(ImportPlan.resultText(imported))
+                            }.onFailure { error ->
+                                snackbar.show("导入失败：${error.message ?: "未知原因"}")
+                            }
+                        }
+                    },
+                )
+            },
+        )
+    }
 }
+
+/** 一份已解析、**待用户确认**的导入（`plan` 是只读算出来的判定）。 */
+private data class PendingImport(val archive: ImportArchive, val plan: ImportPlan.Plan)
+
+/** 选完文件后的读取结果 —— 三种「没有归档可写」的情况都要给可读提示。 */
+private sealed interface ImportReadOutcome {
+    /** 选到的是 Markdown（或扩展名表明不是 JSON）→ 「仅支持 JSON」。 */
+    data object NotJson : ImportReadOutcome
+
+    /** 空文件 —— 不是错误，但没什么可导。 */
+    data object Empty : ImportReadOutcome
+
+    /** 解析成功（Rust 侧已完成格式校验）。 */
+    data class Parsed(val archive: ImportArchive, val plan: ImportPlan.Plan) : ImportReadOutcome
+}
+
+/**
+ * 一次导入最多读多少字节 —— **防大文件把 App 读崩**（`OutOfMemoryError` 是崩溃）。
+ *
+ * 个人量级下全库导出远小于这个数（1 万条 × 约 1KB ≈ 10MB）；超过就明确拒绝，
+ * 让用户知道是「文件太大」而不是「导入坏了」。
+ */
+private const val MAX_IMPORT_BYTES = 32L * 1024 * 1024
+
+/**
+ * 读所选文件的整段文本（UTF-8），**带上限**。
+ *
+ * @throws IllegalStateException 读不到（无权限 / 提供方不返回内容）或超过 [MAX_IMPORT_BYTES]
+ */
+private fun readImportText(context: Context, uri: Uri): String {
+    val input = context.contentResolver.openInputStream(uri)
+        ?: error("无法读取所选文件")
+    input.use { stream ->
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        var total = 0L
+        while (true) {
+            val n = stream.read(buf)
+            if (n < 0) break
+            total += n
+            if (total > MAX_IMPORT_BYTES) error("文件超过 32MB，无法导入")
+            out.write(buf, 0, n)
+        }
+        return out.toString("UTF-8")
+    }
+}
+
+/** 所选文件的显示名（拿不到就 null —— 只用于「是不是 Markdown」的提示判断）。 */
+private fun displayNameOf(context: Context, uri: Uri): String? = runCatching {
+    context.contentResolver.query(
+        uri,
+        arrayOf(android.provider.OpenableColumns.DISPLAY_NAME),
+        null,
+        null,
+        null,
+    )?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+}.getOrNull()

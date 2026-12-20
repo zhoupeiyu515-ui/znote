@@ -10,11 +10,11 @@ package app.znote.nav
  * 阶段 B 的落地批次（`SPEC-screens.md` §3.1.1 ③）：
  * - **B-1a 导航骨架**：`home` · `block/{id}` · `settings/about`
  * - **B-1b 删除闭环**：`trash` · `search?q={q}`
+ * - **B-1d 首次设置**：`onboarding`（S22 · `ROADMAP-oss.md` M1「陌生人闭环」第一块）
  *
- * 其余 19 条（S03 today / S04 view / S06 canvas / S07 capture / S08 attachment /
- * S09 types / S10 type / S11 prop-sheet / S13 settings / S14–S19 settings 群 /
- * S21 update / S22 onboarding / S23 transfer / S24 history / S25 error）
- * 随对应批次落地。
+ * 其余未落地的屏（S06 canvas / S08 attachment / S10 type / S11 prop-sheet /
+ * S15–S16 settings 群 / S19 sync / S21 update / S23 transfer / S24 history 等）
+ * 随对应批次落地 —— 逐条见 `SPEC-screens.md` §3.1.2。
  */
 object Routes {
 
@@ -50,6 +50,24 @@ object Routes {
 
     /** S20 关于与更新。 */
     const val SETTINGS_ABOUT = "settings/about"
+
+    /**
+     * S17 隐私与明文窗口（`SPEC-screens.md` §3.1 · D32）。
+     *
+     * ⚠️ 本屏**只持久化两档明文开关的偏好**（`data/PrivacyStore`）——
+     *    真正的 AI 出设备行为属**阶段 D**；敏感数据模式（按类型标记）也未落地。
+     */
+    const val SETTINGS_PRIVACY = "settings/privacy"
+
+    /**
+     * S22 首次设置向导（`SPEC-screens.md` §3.1 的路由名）。
+     *
+     * ⚠️ **不在 [TABS] 里** → `MainActivity` 的 `tabIndex = -1` → 整屏**没有底栏**
+     *    （向导是一次性流程，底栏会让人以为可以中途跳去别处）。
+     * ⚠️ 它是**首次启动的起点**（`MainActivity` 的三重判定），
+     *    完成时 `popUpTo(ONBOARDING) { inclusive = true }` → 返回键不会再回到向导。
+     */
+    const val ONBOARDING = "onboarding"
 
     /**
      * 旧「时间线」一级页 —— **v1.3 已降为 [ALL] 内的一个视图**（`all?view=timeline`）。

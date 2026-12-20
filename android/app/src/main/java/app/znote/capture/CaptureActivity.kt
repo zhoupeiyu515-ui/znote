@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import app.znote.R
 import app.znote.data.CaptureResult
 import app.znote.data.NoteStore
+import app.znote.data.defaultCaptureTypeId
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Space
@@ -157,6 +158,8 @@ private fun CaptureScreen(
                     singleLine = false,
                     errorText = tooLong,
                     focusRequester = focusRequester,
+                    // V2.67：输入框撑满 weight 给的高度（此前只有一行高）
+                    fillHeight = true,
                 )
                 Text(
                     text = "记下来就行，之后再整理",
@@ -173,7 +176,14 @@ private fun CaptureScreen(
                         val body = text.trim()
                         // 空输入**无反应**（E3：不报错、不提示）
                         if (body.isEmpty()) return@ZNoteButton
-                        when (val r = store.capture(body, source = SOURCE_TILE)) {
+                        when (
+                            val r = store.capture(
+                                body,
+                                source = SOURCE_TILE,
+                                // S22 首次设置里选的默认类型（没选 / 已被删 → 回落 `todo`）
+                                typeId = defaultCaptureTypeId(context, store),
+                            )
+                        ) {
                             is CaptureResult.Saved -> onSaved()
                             is CaptureResult.TooLong -> {
                                 tooLong = context.getString(

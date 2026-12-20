@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import app.znote.R
 import app.znote.ZNoteApp
 import app.znote.data.CaptureResult
+import app.znote.data.defaultCaptureTypeId
 
 /**
  * 捕获入口 ①：Share target（ACTION_SEND · text/plain）。
@@ -38,7 +39,14 @@ class ShareTargetActivity : ComponentActivity() {
         // ⚠️ **超长拒绝保存**（SPEC-editor.md §5.2 / E14）—— 不截断。
         //    分享路径是零 UI 的，没有「拆成多条」的按钮可给 → 只能明确告知未保存。
         //    （阶段 B 的附件 / 长文方案会覆盖这个缺口。）
-        when (val r = store.capture(text, source = SOURCE_SHARE)) {
+        when (
+            val r = store.capture(
+                text,
+                source = SOURCE_SHARE,
+                // S22 首次设置里选的默认类型（没选 / 已被删 → 回落 `todo`）
+                typeId = defaultCaptureTypeId(this, store),
+            )
+        ) {
             is CaptureResult.Saved -> {
                 Toast.makeText(this, R.string.capture_saved, Toast.LENGTH_SHORT).show()
                 finish()

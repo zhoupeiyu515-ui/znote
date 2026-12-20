@@ -10,6 +10,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -42,6 +48,9 @@ import app.znote.capture.CaptureShortcut
 import app.znote.diag.BootTrace
 import app.znote.diag.CrashReporter
 import app.znote.data.NoteStore
+import app.znote.data.OnboardingStore
+import app.znote.data.SeedStore
+import app.znote.nav.Motion
 import app.znote.nav.Routes
 import app.znote.nav.ZNoteNavHost
 import app.znote.theme.Dock
@@ -51,6 +60,7 @@ import app.znote.theme.ThemeMode
 import app.znote.theme.ThemeStore
 import app.znote.theme.ZNoteDock
 import app.znote.theme.ZNoteTheme
+import app.znote.ui.AnimatedSheetHost
 import app.znote.ui.ErrorScreen
 import app.znote.ui.QuickCaptureSheet
 import app.znote.ui.SnackbarController
@@ -235,6 +245,27 @@ private fun MainContent(
     val navController = rememberNavController()
     val activity = LocalActivity.current
 
+    // ---- S22 首次设置向导：起点判定（**只判一次**，`remember` 无 key）----
+    //
+    // 三个条件**全部成立**才是首次启动：
+    //   ① `!OnboardingStore.completed` —— 这台设备上没走完过向导；
+    //   ② `!SeedStore.hasSeed()`      —— 本机还没生成过恢复码（有 seed 说明走过）；
+    //   ③ `store.count() == 0`        —— 库里一条数据都没有（有数据就不该把人拦在向导里）。
+    //
+    // ⚠️ **必须 `remember`（无 key）**：起点只在 NavHost 首次构图时被读一次。
+    //    如果每次都重算（比如 key 用 refreshToken），`completed` 一变成 true 起点就变
+    //    → `NavHost` 的 `remember(route, startDestination, builder)` 命中
+    //    → `setGraph` → **整个返回栈被清空**（这正是 `ZNoteNavHost` 文件头警告的那个坑）。
+    val startDestination = remember {
+        val onboarding = OnboardingStore(context)
+        val seedStore = SeedStore(context)
+        if (!onboarding.completed && !seedStore.hasSeed() && store.count() == 0) {
+            Routes.ONBOARDING
+        } else {
+            Routes.HOME
+        }
+    }
+
     // ⚠️ **Material3 1.4.0 没有 `rememberSnackbarHostState()`** → 用 `remember { SnackbarHostState() }`
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -266,14 +297,27 @@ private fun MainContent(
             themeMode = themeMode,
             onThemeModeChange = onThemeModeChange,
             onQuickCapture = { showCaptureSheet = true },
+            startDestination = startDestination,
         )
 
-        if (tabIndex >= 0) {
+        // V2.67：底栏出场 / 退场带动画（原本 if (tabIndex >= 0) 直接挂载/卸载，
+        //        进详情 / 设置页时底栏同一帧原地消失）。退场期间保留最后选中的 tab。
+        val dockSelected = remember { intArrayOf(0) }
+        if (tabIndex >= 0) dockSelected[0] = tabIndex
+        AnimatedVisibility(
+            visible = tabIndex >= 0,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = slideInVertically(
+                animationSpec = tween(Motion.MEDIUM, easing = Motion.Decelerate),
+            ) { it } + fadeIn(tween(Motion.SHORT)),
+            exit = slideOutVertically(
+                animationSpec = tween(Motion.MEDIUM, easing = Motion.Accelerate),
+            ) { it } + fadeOut(tween(Motion.SHORT)),
+        ) {
             ZNoteDock(
                 tabs = DOCK_TABS,
-                selectedIndex = tabIndex,
+                selectedIndex = dockSelected[0],
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
                     .padding(horizontal = Dock.sideMargin)
                     .padding(bottom = Dock.bottomMargin),
@@ -309,17 +353,20 @@ private fun MainContent(
                 //    不加的话「撤销」会落到三键导航栏里（2026-12-19 实测）。
                 .navigationBarsPadding()
                 .padding(
-                    bottom = if (tabIndex >= 0) {
-                        Dock.height + Dock.bottomMargin + Space.sm
-                    } else {
-                        0.dp
+                    bottom = when {
+                        tabIndex >= 0 -> Dock.height + Dock.bottomMargin + Space.sm
+                        // V2.67：详情页底部有 BottomBar（标记完成 / 更多）—— Snackbar 抬到它上面，
+                        //        否则「已更新状态 · 撤销」会盖住操作条（此前非 tab 页 bottom 一律为 0）
+                        currentRoute == Routes.BLOCK -> 56.dp
+                        else -> 0.dp
                     },
                 ),
         )
 
         // ---- 「记一条」半屏（FAB / 空态「记一条」按钮的出口）----
         // 原型 `openCaptureSheet()`：弹半屏、不离开当前屏；保存后关面板 + 刷新 + 可撤销。
-        if (showCaptureSheet) {
+        // V2.67：AnimatedSheetHost —— 半屏「记一条」有了上滑 / 下滑的进退场动画
+        AnimatedSheetHost(state = if (showCaptureSheet) Unit else null) { _ ->
             QuickCaptureSheet(
                 store = store,
                 onDismiss = { showCaptureSheet = false },

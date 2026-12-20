@@ -686,6 +686,19 @@ fun SearchSlot(
                     inner()
                 },
             )
+            if (query.isNotEmpty()) {
+                // V2.68：清除按钮 —— 此前清空搜索只能一个字一个字删（实测按 3 次 DEL）
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable { onQueryChange("") }
+                        .padding(Space.xs),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(text = "✕", style = ZNoteType.BodySmall, color = p.textTertiary)
+                }
+                Spacer(Modifier.width(Space.xs))
+            }
             if (resultCount != null) {
                 Text(
                     text = resultCount.toString(),
@@ -818,11 +831,21 @@ fun ZNoteTextField(
     focusRequester: FocusRequester? = null,
     imeAction: ImeAction = ImeAction.Default,
     onImeAction: () -> Unit = {},
+    /**
+     * 输入框是否撑满父容器给的高度（V2.67）。
+     * 捕获页 / 记一条半屏的调用方给了 `weight(1f)` —— 此前只拉伸了外层 Column，
+     * 内部 GlassSurface 仍 wrap content → 输入框只有一行高、下方空一大片。
+     */
+    fillHeight: Boolean = false,
 ) {
     val p = LocalZNotePalette.current
     Column(modifier = modifier) {
         GlassSurface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                // fillHeight：用 ColumnScope.weight(1f) 占剩余高度（**非** fillMaxHeight）——
+                // 下面的 errorText 是「非加权子项」先量 → 出错文案不会把输入框挤出容器
+                .then(if (fillHeight) Modifier.weight(1f) else Modifier),
             shape = RoundedCornerShape(Radius.control),
         ) {
             BasicTextField(
@@ -839,6 +862,7 @@ fun ZNoteTextField(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .then(if (fillHeight) Modifier.fillMaxHeight() else Modifier)
                     .padding(horizontal = Space.md, vertical = Space.md)
                     .then(
                         if (focusRequester != null) {

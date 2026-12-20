@@ -1,6 +1,8 @@
 package app.znote.core
 
 import app.znote.data.ExportBlock
+import app.znote.data.ImportArchive
+import app.znote.data.PropertyTombstone
 import app.znote.model.TypeDef
 import app.znote.model.Value
 import uniffi.znote_core_bridge.UExportBlock
@@ -11,6 +13,7 @@ import uniffi.znote_core_bridge.UPropertyTombstone
 import uniffi.znote_core_bridge.evalFilter
 import uniffi.znote_core_bridge.exportJson
 import uniffi.znote_core_bridge.exportMarkdown
+import uniffi.znote_core_bridge.importJson
 import uniffi.znote_core_bridge.parseFilter
 
 /**
@@ -81,6 +84,26 @@ object ExportBridge {
     )
 
     /**
+     * **解析导出 JSON** —— 导入回填的第一步（D65）。
+     *
+     * ⚠️ **格式解析与校验全在 Rust**（`core-model::import`）——
+     *    Android 侧只负责「选文件 → 读文本 → 交给它 → 预览确认 → 写库」。
+     *
+     * @param json 导出文件全文
+     * @return 解析后的类型定义与块（**尚未**判断已存在、**尚未**写库）
+     *
+     * @throws uniffi.znote_core_bridge.BridgeException 非 JSON / `format` 不符 /
+     *   `version` 不支持 / 字段缺失或非法时抛出（`reason` 可直接展示）
+     */
+    fun parseImport(json: String): ImportArchive {
+        val parsed = importJson(json)
+        return ImportArchive(
+            types = parsed.types.map { it.toTypeDef() },
+            blocks = parsed.blocks.map { it.toExportBlock() },
+        )
+    }
+
+    /**
      * 校验 filter 表达式 —— 引用的属性必须存在。
      *
      * @param src 表达式文本
@@ -142,6 +165,34 @@ private fun ExportBlock.toUExportBlock(): UExportBlock = UExportBlock(
             key = it.key,
             deletedAt = it.deletedAt,
             deletedLamport = it.deletedLamport.toULong(),
+            deletedDevice = it.deletedDevice,
+            deletedInstance = it.deletedInstance,
+        )
+    },
+)
+
+/**
+ * FFI 块 → 搬运形状（**U → domain**，导入方向）。
+ *
+ * ⚠️ U 侧的字段名是 `blockId`（Rust 侧记录字段叫 `block_id`，UniFFI 在生成 Kotlin 时转驼峰），
+ *    domain 侧叫 `id` —— 这层就是那条改名。
+ */
+private fun UExportBlock.toExportBlock(): ExportBlock = ExportBlock(
+    id = blockId,
+    typeId = typeId,
+    createdAt = createdAt,
+    updatedAt = updatedAt,
+    deleted = deleted,
+    deletedAt = deletedAt,
+    deletedLamport = deletedLamport.toLong(),
+    deletedDevice = deletedDevice,
+    deletedInstance = deletedInstance,
+    properties = properties.associate { it.key to it.value.toValue() },
+    propertyTombstones = propertyTombstones.associate {
+        it.key to PropertyTombstone(
+            key = it.key,
+            deletedAt = it.deletedAt,
+            deletedLamport = it.deletedLamport.toLong(),
             deletedDevice = it.deletedDevice,
             deletedInstance = it.deletedInstance,
         )

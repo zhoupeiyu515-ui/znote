@@ -195,6 +195,50 @@ class ExportBridgeTest {
         assertTrue("枚举要用中文标签：$md", md.contains("- **状态**：进行中"))
     }
 
+    // ------------------------------------------------------------ 导入（D65）
+
+    @Test
+    fun `导出的JSON可被parseImport读回且逐字段等价`() {
+        val types = listOf(todoType())
+        val blocks = listOf(
+            block(),
+            block(
+                id = "01TRASHED00000000000001",
+                deleted = true,
+                properties = mapOf("body" to Value.Text("旧条目")),
+                tombstones = mapOf(
+                    "due" to PropertyTombstone(
+                        key = "due",
+                        deletedAt = 1_762_250_100_000,
+                        deletedLamport = 77,
+                        deletedDevice = "local",
+                        deletedInstance = "a",
+                    ),
+                ),
+            ),
+        )
+        val json = ExportBridge.toJson(
+            types = types,
+            blocks = blocks,
+            exportedAt = 1_762_300_000_000,
+            exportedAtLocal = null,
+        )
+
+        val archive = ExportBridge.parseImport(json)
+        assertEquals("类型定义必须逐字段等价", types, archive.types)
+        assertEquals("块必须逐字段等价（含墓碑）", blocks, archive.blocks)
+    }
+
+    @Test
+    fun `parseImport拒绝非导出文件`() {
+        val notExport = runCatching { ExportBridge.parseImport("{\"format\": \"other\"}") }
+            .exceptionOrNull()
+        assertNotNull("format 不符必须报错", notExport)
+
+        val notJson = runCatching { ExportBridge.parseImport("这不是 JSON") }.exceptionOrNull()
+        assertNotNull("非 JSON 必须报错", notJson)
+    }
+
     // ------------------------------------------------------------ filter
 
     @Test

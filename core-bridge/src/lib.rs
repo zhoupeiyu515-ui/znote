@@ -825,6 +825,18 @@ pub struct UExportOptions {
     pub exported_at_local: Option<String>,
 }
 
+/// 导入归档（FFI 形状）—— `import_json` 的产物（D65）。
+///
+/// ⚠️ 只是**解析后的数据**（`ImportedArchive`）：还没判断哪些已存在、
+///    还没写库 —— 合并（只增不改）与写库在 Android 侧一个事务里做。
+#[derive(Clone, Debug, PartialEq, uniffi::Record)]
+pub struct UImportArchive {
+    /// 文件里的类型定义（按文件顺序）。
+    pub types: Vec<UTypeDef>,
+    /// 文件里的块（按文件顺序）。
+    pub blocks: Vec<UExportBlock>,
+}
+
 /// 求值 filter 所需的块上下文（FFI 扁平形状）。
 #[derive(Clone, Debug, PartialEq, uniffi::Record)]
 pub struct UFilterContext {
@@ -1026,6 +1038,72 @@ pub fn export_markdown(
     ))
 }
 
+/// **解析导出 JSON** —— 导入回填的第一步（D65）。
+///
+/// ⚠️ **格式与校验规则全在 Rust**（`core-model::import`）—— Android 侧只负责
+///    「选文件 → 读文本 → 交给本函数 → 预览确认 → 写库」。
+///
+/// 校验失败（非 JSON / `format` 不符 / `version` 不支持 / 字段缺失或非法）→
+/// [`BridgeError::Other`]，**不产出半份数据** —— 调用方拿到 `Err` 就不该写任何东西。
+///
+/// @param text 导出文件全文（UTF-8）
+/// @returns 解析后的类型定义与块（尚未判断已存在 / 尚未写库）
+///
+/// # Errors
+///
+/// 文件不是合法导出 → [`BridgeError`]（`reason` 是可直接给用户看的中文原因）。
+#[uniffi::export]
+pub fn import_json(text: String) -> Result<UImportArchive, BridgeError> {
+    let archive = core_model::parse_export_json(&text).map_err(import_error_to_bridge)?;
+    Ok(UImportArchive {
+        types: archive.types.iter().map(typedef_to_ffi).collect(),
+        blocks: archive.blocks.iter().map(export_block_to_ffi).collect(),
+    })
+}
+
+/// `core-model` 的导入错误 → `BridgeError`。
+///
+/// ⚠️ `ImportError` 的 `Display` **不含 value 明文**（只含字段路径与原因）→ 可安全透传。
+fn import_error_to_bridge(e: core_model::ImportError) -> BridgeError {
+    BridgeError::Other {
+        reason: e.to_string(),
+    }
+}
+
+/// 一个导出块（core → FFI）。
+fn export_block_to_ffi(b: &core_model::export::ExportBlock) -> UExportBlock {
+    UExportBlock {
+        block_id: b.id.clone(),
+        type_id: b.type_id.clone(),
+        created_at: b.created_at,
+        updated_at: b.updated_at,
+        deleted: b.deleted,
+        deleted_at: b.deleted_at,
+        deleted_lamport: b.deleted_lamport,
+        deleted_device: b.deleted_device.clone(),
+        deleted_instance: b.deleted_instance.clone(),
+        properties: b
+            .properties
+            .iter()
+            .map(|(key, value)| UExportProperty {
+                key: key.clone(),
+                value: value_to_ffi(value),
+            })
+            .collect(),
+        property_tombstones: b
+            .property_tombstones
+            .iter()
+            .map(|(key, t)| UPropertyTombstone {
+                key: key.clone(),
+                deleted_at: t.deleted_at,
+                deleted_lamport: t.deleted_lamport,
+                deleted_device: t.deleted_device.clone(),
+                deleted_instance: t.deleted_instance.clone(),
+            })
+            .collect(),
+    }
+}
+
 /// 类型定义（FFI → core）。
 fn export_types_from_ffi(
     types: &[UTypeDef],
@@ -1087,6 +1165,56 @@ fn export_options_from_ffi(o: &UExportOptions) -> core_model::export::ExportOpti
         type_filter: o.type_filter.clone(),
         include_trashed: o.include_trashed,
         exported_at_local: o.exported_at_local.clone(),
+    }
+}
+
+// ---------------------------------------------------------------- 恢复码（S22）
+
+/// **生成 12 词恢复码** —— S22 首次设置向导用。
+///
+/// 走 `core-crypto` 的 [`core_crypto::RootSeed`]：`generate()` → `to_mnemonic()`
+/// （16 字节熵 = 128 bit，在 BIP39 里恒对应 12 词）。
+///
+/// ⚠️ **恢复码 = seed 本身** —— 调用方**不得**把它写进日志 / 剪贴板 / 崩溃上报
+///    （`CLAUDE.md` §7.2）。本函数只负责生成，落盘与展示策略在 Android 侧。
+///
+/// # Errors
+///
+/// 系统熵源不可用 → [`BridgeError::Other`]。
+/// 助记词编码意外产出空串（`bip39` 理论上不会失败）→ 同样报 [`BridgeError::Other`] ——
+/// **宁可报错也不返回空串**（空串在 UI 上会变成 12 个空白格，用户以为"抄了"其实没抄）。
+#[uniffi::export]
+pub fn recovery_generate() -> Result<String, BridgeError> {
+    let seed = core_crypto::RootSeed::generate().map_err(crypto_error_to_bridge)?;
+    let mnemonic = seed.to_mnemonic();
+    if mnemonic.is_empty() {
+        return Err(BridgeError::Other {
+            reason: "恢复码生成失败：助记词为空".to_owned(),
+        });
+    }
+    Ok(mnemonic)
+}
+
+/// **校验恢复码** —— 用户输入 / 抄录回来的一串词是否是一条合法的 12 词助记词。
+///
+/// ⚠️ **规则全在 Rust**（`core-crypto` 的 `RootSeed::from_mnemonic`）——
+///    BIP39 的**校验和**不是「12 个英文单词」就能过 → Android 侧不得自己写一套判定
+///    （`CLAUDE.md` §3.2）。
+///
+/// @param mnemonic 用户输入的词串（空格分隔；首尾空白由 `bip39` 的解析器容忍）
+/// @return `true` = 合法（校验和也对）；`false` = 非法（词数不对 / 有词不在词表 / 校验和错）
+#[uniffi::export]
+#[must_use]
+pub fn recovery_validate(mnemonic: String) -> bool {
+    core_crypto::RootSeed::from_mnemonic(&mnemonic).is_ok()
+}
+
+/// `core-crypto` 的错误 → `BridgeError`。
+///
+/// ⚠️ `CryptoError` 的 `Display` **不含密钥 / 密文 / 明文**（见其文档）→ 可以安全透传。
+fn crypto_error_to_bridge(e: core_crypto::CryptoError) -> BridgeError {
+    BridgeError::Other {
+        reason: e.to_string(),
     }
 }
 
@@ -1346,6 +1474,53 @@ mod tests {
         assert!(md.contains("## 待办"), "{md}");
         assert!(md.contains("### 开会讨论定价方案"), "{md}");
     }
+
+    // ───────────────────── 导入（D65）─────────────────────
+
+    #[test]
+    fn import_json解析export_json的产物() {
+        let types = vec![filter_type()];
+        let blocks = vec![sample_block()];
+        let json = export_json(types.clone(), blocks.clone(), sample_options()).unwrap();
+
+        let archive = import_json(json).expect("自己导出的 JSON 必须能读回来");
+        assert_eq!(archive.types, types, "类型定义必须原样回来");
+        assert_eq!(archive.blocks, blocks, "块必须原样回来（含属性与墓碑）");
+    }
+
+    #[test]
+    fn import_json拒绝非导出文件() {
+        let err = import_json("{}".to_owned()).unwrap_err();
+        match err {
+            BridgeError::Other { reason } => {
+                assert!(reason.contains("format"), "原因应指出 format：{reason}")
+            }
+            other => panic!("应为 Other，实际 {other:?}"),
+        }
+        let err = import_json("not json".to_owned()).unwrap_err();
+        assert!(matches!(err, BridgeError::Other { .. }));
+    }
+
+    #[test]
+    fn import_json保留块级与属性级墓碑() {
+        let mut b = sample_block();
+        b.deleted = true;
+        b.deleted_at = 1_762_250_000_000;
+        b.deleted_lamport = 42;
+        b.deleted_device = "local".to_owned();
+        b.deleted_instance = "a".to_owned();
+        b.property_tombstones = vec![UPropertyTombstone {
+            key: "due".to_owned(),
+            deleted_at: 1_762_300_100_000,
+            deleted_lamport: 77,
+            deleted_device: "local".to_owned(),
+            deleted_instance: "a".to_owned(),
+        }];
+        let json = export_json(vec![filter_type()], vec![b.clone()], sample_options()).unwrap();
+
+        let archive = import_json(json).unwrap();
+        assert_eq!(archive.blocks, vec![b]);
+    }
     // ───────────────────── 墓碑与仲裁（V2.25）─────────────────────
 
     /// 一个存活的属性。
@@ -1521,5 +1696,43 @@ mod tests {
         assert_eq!(remaining_visibility_days(now - 3 * day + 1, 3, now), 1);
         assert_eq!(remaining_visibility_days(now - 3 * day, 3, now), -1);
         assert_eq!(remaining_visibility_days(0, 3, now), 0);
+    }
+
+    // ---- S22 恢复码（首次设置向导）----
+
+    #[test]
+    fn 恢复码生成是十二个词且自校验通过() {
+        let m = recovery_generate().unwrap();
+        let words: Vec<&str> = m.split_whitespace().collect();
+        assert_eq!(words.len(), 12, "16 字节熵在 BIP39 里恒对应 12 词");
+        assert!(recovery_validate(m), "自己生成的恢复码必须能通过校验");
+    }
+
+    #[test]
+    fn 两次生成的恢复码不同() {
+        // 熵来自 CSPRNG —— 撞车概率 2^-128，出现即说明生成路径退化成常量
+        let a = recovery_generate().unwrap();
+        let b = recovery_generate().unwrap();
+        assert_ne!(a, b);
+    }
+
+    #[test]
+    fn 恢复码校验认bip39校验和() {
+        // 全零熵的官方测试向量：11 个 abandon + about（校验和正确）
+        let valid = "abandon abandon abandon abandon abandon abandon \
+                     abandon abandon abandon abandon abandon about";
+        assert!(recovery_validate(valid.to_owned()));
+        // 同样 12 个词但校验和错（全 abandon）→ 必须判非法
+        let bad_checksum = "abandon abandon abandon abandon abandon abandon \
+                            abandon abandon abandon abandon abandon abandon";
+        assert!(!recovery_validate(bad_checksum.to_owned()));
+    }
+
+    #[test]
+    fn 恢复码校验拒绝非法输入() {
+        // 空串 / 词数不足 / 词不在 BIP39 词表 / 尾部空白以外的多余分隔
+        assert!(!recovery_validate(String::new()));
+        assert!(!recovery_validate("abandon abandon abandon".to_owned()));
+        assert!(!recovery_validate("zzzz zzzz zzzz zzzz zzzz zzzz zzzz zzzz zzzz zzzz zzzz zzzz".to_owned()));
     }
 }

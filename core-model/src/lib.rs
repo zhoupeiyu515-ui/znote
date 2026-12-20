@@ -16,6 +16,7 @@
 
 pub mod export;
 pub mod filter;
+pub mod import;
 pub mod merge;
 pub mod trash;
 pub mod types;
@@ -30,6 +31,7 @@ pub use filter::{
     CompareOp, FilterContext, FilterError, FilterExpr, Literal, LiteralKind, PresetView,
     PSEUDO_PROP_TYPE, PRESET_VIEWS,
 };
+pub use import::{parse_export_json, ImportError, ImportedArchive, IMPORT_FORMAT};
 pub use merge::{
     apply_block_deletion, block_deletion_meta, cmp_arbitration, cmp_arbitration_meta,
     cmp_block_deletion, cmp_property, merge_maps, property_event_meta, resolve, resolve_all,

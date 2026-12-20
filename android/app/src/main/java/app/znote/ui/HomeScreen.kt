@@ -1,5 +1,8 @@
 package app.znote.ui
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,6 +20,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,6 +41,7 @@ import app.znote.data.NoteStore
 import app.znote.data.PlanOrderStore
 import app.znote.model.DueBuckets
 import app.znote.model.PlanItem
+import app.znote.nav.Motion
 import app.znote.model.PlanText
 import app.znote.model.Value
 import app.znote.theme.Dock
@@ -335,7 +340,8 @@ fun HomeScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(palette.fillWeak3)
-                                .clickable { snackbar.show("提醒中心尚未落地（T-P0-01）") }
+                                // V2.68：去掉「尚未落地（T-P0-01）」的技术提示（新手反馈看不懂）
+                                .clickable { snackbar.show("提醒功能即将推出") }
                                 .semantics { contentDescription = "提醒" }
                                 .padding(Space.sm),
                         ) {
@@ -386,45 +392,88 @@ fun HomeScreen(
                 Spacer(Modifier.height(Space.md))
 
                 // ------------------------------------------------------ 页签内容
-                LazyColumn(
+                // V2.67：切页签带「淡入淡出 + 8dp 上移」（原来硬切、且两个页签共用同一滚动位置）
+                val tabEnter = Motion.viewSwitchIn()
+                val tabExit = Motion.viewSwitchOut()
+                val queueListState = rememberLazyListState()
+                val dayListState = rememberLazyListState()
+                AnimatedContent(
+                    targetState = tab,
+                    transitionSpec = {
+                        (tabEnter togetherWith tabExit).using(SizeTransform(clip = false))
+                    },
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(Space.sm),
-                    contentPadding = PaddingValues(bottom = Space.lg),
-                ) {
-                    when (tab) {
-                        TodayTab.QUEUE -> queueItems(
-                            due = dueItems,
-                            tidy = tidyItems,
-                            loaded = loaded,
-                            onOpen = onOpen,
-                            onCapture = capture,
-                        )
-                        TodayTab.DAY -> {
-                            item(key = "day-stat") {
-                                PlanStatRow(
-                                    total = plans.size,
-                                    done = plans.count { it.status != null && it.status in terminal },
-                                    // 预计工时只累计**未完成**的（原型 `:2615`）
-                                    est = PlanText.formatEst(
-                                        plans
-                                            .filter { it.status == null || it.status !in terminal }
-                                            .sumOf { it.estMin ?: 0 },
-                                    ),
-                                )
-                            }
-                            items(plans, key = { "plan-${it.id}" }) { plan ->
-                                val done = plan.status != null && plan.status in terminal
-                                PlanCard(
-                                    title = plan.title.ifBlank { plan.body.ifBlank { "（无标题）" } },
-                                    body = plan.body,
-                                    chips = planChips(plan, prioLabels),
-                                    done = done,
-                                    statusLabel = plan.status?.let { statusLabel(it) },
-                                    statusColor = plan.status?.let { statusColorOf(it) },
-                                    onOpen = { onOpen(plan.id) },
-                                    onGrip = { orderSheetFor = plan.id },
-                                    onToggleStatus = { toggleStatus(plan) },
-                                )
+                    label = "today-tab",
+                ) { shownTab ->
+                    LazyColumn(
+                        state = if (shownTab == TodayTab.QUEUE) queueListState else dayListState,
+                        modifier = Modifier.fillMaxSize(),
+                        verticalArrangement = Arrangement.spacedBy(Space.sm),
+                        contentPadding = PaddingValues(bottom = Space.lg),
+                    ) {
+                        when (shownTab) {
+                            TodayTab.QUEUE -> queueItems(
+                                due = dueItems,
+                                tidy = tidyItems,
+                                loaded = loaded,
+                                onOpen = onOpen,
+                                onCapture = capture,
+                            )
+                            TodayTab.DAY -> {
+                                if (!loaded) {
+                                    // 读取中不显示 0（与队列页签「读取中不渲染空态」同一口径）
+                                    item(key = "day-loading") {
+                                        Text(
+                                            text = "读取中…",
+                                            style = ZNoteType.Body,
+                                            color = palette.textSecondary,
+                                        )
+                                    }
+                                } else {
+                                    item(key = "day-stat") {
+                                        PlanStatRow(
+                                            total = plans.size,
+                                            done = plans.count { it.status != null && it.status in terminal },
+                                            // 预计工时只累计**未完成**的（原型 `:2615`）
+                                            est = PlanText.formatEst(
+                                                plans
+                                                    .filter { it.status == null || it.status !in terminal }
+                                                    .sumOf { it.estMin ?: 0 },
+                                            ),
+                                        )
+                                    }
+                                    if (plans.isEmpty()) {
+                                        // V2.67：今日页签此前没有空态 —— 0 项时只剩统计行 + 一片空白
+                                        item(key = "day-empty") {
+                                            ZNoteEmptyState(
+                                                title = "今天还没有安排",
+                                                icon = ZNoteIcon.INBOX,
+                                                modifier = Modifier.padding(top = Space.xl),
+                                                action = {
+                                                    ZNoteButton(
+                                                        text = "记一条",
+                                                        primary = false,
+                                                        onClick = capture,
+                                                    )
+                                                },
+                                            )
+                                        }
+                                    }
+                                    items(plans, key = { "plan-${it.id}" }) { plan ->
+                                        val done = plan.status != null && plan.status in terminal
+                                        PlanCard(
+                                            title = plan.title.ifBlank { plan.body.ifBlank { "（无标题）" } },
+                                            body = plan.body,
+                                            chips = planChips(plan, prioLabels),
+                                            done = done,
+                                            statusLabel = plan.status?.let { statusLabel(it) },
+                                            statusColor = plan.status?.let { statusColorOf(it) },
+                                            onOpen = { onOpen(plan.id) },
+                                            onGrip = { orderSheetFor = plan.id },
+                                            onToggleStatus = { toggleStatus(plan) },
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -434,47 +483,48 @@ fun HomeScreen(
     }
 
     // ------------------------------------------------ 半屏「调整顺序」（原型 :2548-2559）
+    // V2.67：AnimatedSheetHost 包一层 → 进退场动画；state = 当前可排的条目 id。
     val sheetId = orderSheetFor
-    if (sheetId != null) {
-        val sheetIndex = plans.indexOfFirst { it.id == sheetId }
-        if (sheetIndex >= 0) {
-            ZNoteSheet(onDismiss = { orderSheetFor = null }, title = "调整顺序") {
-                Column(modifier = Modifier.padding(horizontal = Space.xl)) {
-                    Text(
-                        text = "「今天先做哪个」是本地 UI 状态 —— 只改本机顺序，" +
-                            "不写进数据、不跨端同步。每台设备排得不一样是正常的。",
-                        style = ZNoteType.BodySmall,
-                        color = palette.textSecondary,
-                    )
-                    Spacer(Modifier.height(Space.md))
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        ZNoteButton(
-                            text = "上移",
-                            primary = false,
-                            enabled = sheetIndex > 0,
-                            modifier = Modifier.weight(1f),
-                            onClick = { movePlan(sheetId, -1) },
-                        )
-                        ZNoteButton(
-                            text = "下移",
-                            primary = false,
-                            enabled = sheetIndex < plans.size - 1,
-                            modifier = Modifier.weight(1f),
-                            onClick = { movePlan(sheetId, 1) },
-                        )
-                    }
-                    Spacer(Modifier.height(Space.sm))
+    val sheetIndex = if (sheetId != null) plans.indexOfFirst { it.id == sheetId } else -1
+    if (sheetId != null && sheetIndex < 0) {
+        // 条目在重排后消失（被删 / 取消计划）→ 关掉半屏，不留死面板
+        LaunchedEffect(sheetId) { orderSheetFor = null }
+    }
+    AnimatedSheetHost(state = if (sheetId != null && sheetIndex >= 0) sheetId else null) { id ->
+        val index = plans.indexOfFirst { it.id == id }
+        ZNoteSheet(onDismiss = { orderSheetFor = null }, title = "调整顺序") {
+            Column(modifier = Modifier.padding(horizontal = Space.xl)) {
+                Text(
+                    text = "「今天先做哪个」是本地 UI 状态 —— 只改本机顺序，" +
+                        "不写进数据、不跨端同步。每台设备排得不一样是正常的。",
+                    style = ZNoteType.BodySmall,
+                    color = palette.textSecondary,
+                )
+                Spacer(Modifier.height(Space.md))
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     ZNoteButton(
-                        text = "关闭",
+                        text = "上移",
                         primary = false,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { orderSheetFor = null },
+                        enabled = index > 0,
+                        modifier = Modifier.weight(1f),
+                        onClick = { movePlan(id, -1) },
+                    )
+                    ZNoteButton(
+                        text = "下移",
+                        primary = false,
+                        enabled = index >= 0 && index < plans.size - 1,
+                        modifier = Modifier.weight(1f),
+                        onClick = { movePlan(id, 1) },
                     )
                 }
+                Spacer(Modifier.height(Space.sm))
+                ZNoteButton(
+                    text = "关闭",
+                    primary = false,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { orderSheetFor = null },
+                )
             }
-        } else {
-            // 条目在重排后消失（被删 / 取消计划）→ 关掉半屏，不留死面板
-            LaunchedEffect(sheetId) { orderSheetFor = null }
         }
     }
 }
@@ -497,7 +547,10 @@ private fun LazyListScope.queueItems(
 ) {
     // ⚠️ 读取中不要渲染空态（否则加载完成的瞬间会闪一下「今天没有要做的事」）
     if (!loaded) return
-    if (due.isEmpty() && tidy.isEmpty()) {
+    // V2.68：同一条既有 due 又是 inbox 时，会同时在「到期」和「待整理」两组各出现一次
+    //        （实测：给收集箱条目设了截止后队列里同一条出现两次）→ 待整理组去掉已在到期组的条目
+    val tidyOnly = tidy.filter { t -> due.none { it.id == t.id } }
+    if (due.isEmpty() && tidyOnly.isEmpty()) {
         item(key = "queue-empty") {
             ZNoteEmptyState(
                 // 【视觉减法实验】空态只留一句 —— description 已去掉
@@ -517,15 +570,18 @@ private fun LazyListScope.queueItems(
         }
         items(due, key = { "due-${it.id}" }) { summary -> BlockCard(summary, onOpen) }
     }
-    if (tidy.isNotEmpty()) {
+    if (tidyOnly.isNotEmpty()) {
         item(key = "tidy-label") {
             SectionLabel(
                 text = "待整理",
-                trailing = tidy.size.toString(),
+                trailing = tidyOnly.size.toString(),
                 modifier = Modifier.padding(top = Space.md),
             )
         }
-        items(tidy, key = { "tidy-${it.id}" }) { summary -> BlockCard(summary, onOpen) }
+        // 待整理组不画状态点（状态恒为「收集箱」，与分组名同义 —— V2.68 去冗余）
+        items(tidyOnly, key = { "tidy-${it.id}" }) { summary ->
+            BlockCard(summary, onOpen, showStatus = false)
+        }
     }
 }
 
@@ -573,13 +629,13 @@ private fun CountLink(text: String, onClick: () -> Unit) {
  *    两者都空才显示占位。
  */
 @Composable
-private fun BlockCard(item: BlockSummary, onOpen: (String) -> Unit) {
+private fun BlockCard(item: BlockSummary, onOpen: (String) -> Unit, showStatus: Boolean = true) {
     GlassStrip(
         title = item.title.ifBlank { item.body.ifBlank { "（无内容）" } },
         meta = relativeTime(item.updatedAt),
         onClick = { onOpen(item.id) },
         trailing = {
-            if (item.status != null) {
+            if (showStatus && item.status != null) {
                 StatusDot(
                     label = statusLabel(item.status),
                     color = statusColorOf(item.status),

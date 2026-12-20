@@ -1,5 +1,10 @@
 package app.znote.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -12,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -87,6 +93,8 @@ fun InboxScreen(
     refreshToken: Int,
     snackbar: SnackbarController,
     onQuickCapture: () -> Unit,
+    /** 打开条目详情 —— V2.67：此前整卡点击只能多选，待整理里的条目打不开详情。 */
+    onOpen: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalZNotePalette.current
@@ -99,6 +107,11 @@ fun InboxScreen(
     /** 多选（原型 `STATE.tidySel`）—— 点卡片本体 = 选中；点卡片里的动作按钮 = 单条动作。 */
     var selected by remember { mutableStateOf(emptySet<String>()) }
     var bulkSheet by remember { mutableStateOf(false) }
+    // 多选栏退场动画期间 selected 已清空 —— 记住最后一个数字，避免闪「已选 0 条」
+    var lastSelectedCount by remember { mutableStateOf(0) }
+    LaunchedEffect(selected.size) {
+        if (selected.isNotEmpty()) lastSelectedCount = selected.size
+    }
 
     // 「超过 3 天」阈值（原型 `tidyOverdueCount`：3 天前的条目）
     val overdueThreshold = 3L * 24 * 60 * 60 * 1000
@@ -119,10 +132,20 @@ fun InboxScreen(
     LaunchedEffect(refreshToken) { reload() }
 
     fun fileAsTodo(item: BlockSummary) {
+        // V2.68：归入待办的同时加入「今日计划」（plan=true）——
+        //   实测：「进行中」的条目在今日屏的两个页签都看不到（队列只有 到期/待整理 两组，
+        //   今日页签只列 plan=true）→ 点「→ 待办」后条目去向成谜。现写入 plan 旧值供撤销。
+        val prevPlan = store.blockProperties(item.id).firstOrNull { it.first == "plan" }?.second
         store.putValue(item.id, "status", Value.Enum("open"))
+        store.putValue(item.id, "plan", Value.Bool(true))
         scope.launch { reload() }
         snackbar.show("已归入待办", actionLabel = "撤销") {
             store.putValue(item.id, "status", Value.Enum("inbox"))
+            if (prevPlan == null) {
+                store.deleteProperty(item.id, "plan")
+            } else {
+                store.putValue(item.id, "plan", prevPlan)
+            }
             scope.launch { reload() }
         }
     }
@@ -136,16 +159,24 @@ fun InboxScreen(
         }
     }
 
-    /** 批量归档 → 待办。撤销 = 批量写回 `inbox`。 */
+    /** 批量归档 → 待办。撤销 = 批量写回 `inbox`（+ 恢复 plan 原值，V2.68）。 */
     fun bulkTodo() {
         val ids = selected.toList()
         if (ids.isEmpty()) return
+        val prevPlans = ids.associateWith { id ->
+            store.blockProperties(id).firstOrNull { it.first == "plan" }?.second
+        }
         ids.forEach { id -> store.putValue(id, "status", Value.Enum("open")) }
+        ids.forEach { id -> store.putValue(id, "plan", Value.Bool(true)) }
         selected = emptySet()
         bulkSheet = false
         scope.launch { reload() }
         snackbar.show("已归档为待办 ${ids.size} 条", actionLabel = "撤销") {
             ids.forEach { id -> store.putValue(id, "status", Value.Enum("inbox")) }
+            ids.forEach { id ->
+                val p = prevPlans[id]
+                if (p == null) store.deleteProperty(id, "plan") else store.putValue(id, "plan", p)
+            }
             scope.launch { reload() }
         }
     }
@@ -168,6 +199,8 @@ fun InboxScreen(
     val openCapture = onQuickCapture
 
     GlassBackdrop(modifier = modifier.fillMaxSize()) {
+        // V2.68：外层包 Box —— 多选栏改为**底部浮层**（见下），不占 Column 流的位置
+        Box(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -193,7 +226,7 @@ fun InboxScreen(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(palette.fillWeak3)
-                            .clickable { snackbar.show("提醒中心尚未落地（T-P0-01）") }
+                            .clickable { snackbar.show("提醒功能即将推出") }
                             .padding(Space.sm),
                     ) {
                         ZNoteIconView(
@@ -229,33 +262,7 @@ fun InboxScreen(
             }
             Spacer(Modifier.height(10.dp))
 
-            // ---- 多选栏（原型 `bulkbar`）：已选 N 条 · 批量归档 · 取消 ----
-            if (selected.isNotEmpty()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Text(
-                        text = "已选 ${selected.size} 条",
-                        style = ZNoteType.BodySmall,
-                        color = palette.textPrimary,
-                    )
-                    Spacer(Modifier.weight(1f))
-                    ZNoteButton(text = "批量归档", onClick = { bulkSheet = true })
-                    Text(
-                        text = "取消",
-                        style = ZNoteType.BodySmall,
-                        color = palette.brandCyan,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(Radius.control))
-                            .clickable { selected = emptySet() }
-                            .padding(horizontal = Space.sm, vertical = Space.xs),
-                    )
-                }
-            }
+            // （V2.68：多选栏从「列表前插入」改为底部浮层 —— 见本屏末尾的 AnimatedVisibility）
 
             if (items.isEmpty() || shown.isEmpty()) {
                 ZNoteEmptyState(
@@ -275,30 +282,86 @@ fun InboxScreen(
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = Space.lg),
+                // 多选时底部多留一截 —— 浮层多选栏会盖在列表最下面的条目上
+                contentPadding = PaddingValues(
+                    bottom = if (selected.isNotEmpty()) 72.dp else Space.lg,
+                ),
                 verticalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 items(shown, key = { it.id }) { item ->
                     InboxCard(
                         item = item,
                         selected = item.id in selected,
+                        // 已有选中 → 点卡片 = 切换多选；无选中 → 点卡片 = 打开详情
+                        selectionMode = selected.isNotEmpty(),
                         onToggle = {
                             selected = if (item.id in selected) selected - item.id else selected + item.id
                         },
+                        onOpen = { onOpen(item.id) },
                         onTodo = { fileAsTodo(item) },
                         onDrop = { discard(item) },
                     )
                 }
             }
         }
+
+        // ---- 多选栏（原型 `bulkbar`）：已选 N 条 · 批量归档 · 取消 ----
+        // V2.68：**底部浮层**（悬在列表上方、底栏之上）—— 此前插在筛选行与列表之间，
+        //        一出现就把整个列表下移 ~60px → 刚瞄好的第二个选择圈位置就变了
+        //        （实测连点两张卡只选中 1 条）；动画也从「展开推挤」改为「上滑」。
+        AnimatedVisibility(
+            visible = selected.isNotEmpty(),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                // ⚠️ 必须与 Column 同样避让系统导航栏 —— 漏了 navigationBarsPadding 时浮层落在
+                //    dock 上方 32px 左右、压住底栏 tab 区（实测点「取消」会点到「我的」）
+                .navigationBarsPadding()
+                .padding(horizontal = Space.lg)
+                .padding(bottom = Dock.height + Dock.bottomMargin + Space.md),
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut(),
+        ) {
+            val count = if (selected.isNotEmpty()) selected.size else lastSelectedCount
+            GlassSurface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(Radius.card)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Space.md, vertical = Space.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        text = "已选 $count 条",
+                        style = ZNoteType.BodySmall,
+                        color = palette.textPrimary,
+                    )
+                    Spacer(Modifier.weight(1f))
+                    ZNoteButton(text = "批量归档", onClick = { bulkSheet = true })
+                    Text(
+                        text = "取消",
+                        style = ZNoteType.BodySmall,
+                        color = palette.brandCyan,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(Radius.control))
+                            .clickable { selected = emptySet() }
+                            .padding(horizontal = Space.sm, vertical = Space.xs),
+                    )
+                }
+            }
+        }
+        }
     }
 
     // ---- 批量归档半屏（原型 `openBulkSheet`）----
-    if (bulkSheet && selected.isNotEmpty()) {
+    // V2.67：AnimatedSheetHost —— 进退场动画；state 取「当前选中集合」
+    //        （退出动画期间仍有 N 条可显示，不会闪「归档 0 条」）。
+    val bulkState = if (bulkSheet && selected.isNotEmpty()) selected else null
+    AnimatedSheetHost(state = bulkState) { sel ->
+        val count = sel.size
         ZNoteSheet(
             onDismiss = { bulkSheet = false },
-            title = "归档 ${selected.size} 条",
-            description = "一次写入 ${selected.size} 条 · 可撤销",
+            title = "归档 $count 条",
+            description = "一次写入 $count 条 · 可撤销",
         ) {
             Column(Modifier.padding(horizontal = Space.xl)) {
                 GlassStrip(
@@ -367,7 +430,10 @@ private fun InboxFilterPill(
 private fun InboxCard(
     item: BlockSummary,
     selected: Boolean,
+    /** 多选模式（已有选中）→ 点卡片 = 切换选中；否则 = 打开详情。 */
+    selectionMode: Boolean,
     onToggle: () -> Unit,
+    onOpen: () -> Unit,
     onTodo: () -> Unit,
     onDrop: () -> Unit,
 ) {
@@ -376,7 +442,9 @@ private fun InboxCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onToggle)
+                // V2.67：点卡片本体 = 打开详情（此前只能多选，条目打不开详情）；
+                //        已有多选 → 点卡片 = 切换选中（保持原多选流）
+                .clickable(onClick = if (selectionMode) onToggle else onOpen)
                 .padding(horizontal = Space.lg, vertical = Space.md),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -396,7 +464,15 @@ private fun InboxCard(
                     color = p.textSecondary,
                 )
                 Spacer(Modifier.weight(1f))
-                SelectionRing(selected = selected)
+                // 选择圈本身可点 —— 没进入多选时也能点它进入多选（V2.67）
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onToggle)
+                        .padding(Space.sm),
+                ) {
+                    SelectionRing(selected = selected)
+                }
             }
             Spacer(Modifier.height(6.dp))
             Text(
@@ -464,7 +540,10 @@ private fun InboxActionButton(
             .background(if (primary) p.brandCyan else Color.Transparent)
             .border(1.dp, if (primary) Color.Transparent else p.glassHair, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = Space.md, vertical = 5.dp),
+            // V2.67：触控高度 27dp → 40dp（原 5dp 竖内距太矮，手指容易点偏）
+            .heightIn(min = 40.dp)
+            .padding(horizontal = Space.md),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,

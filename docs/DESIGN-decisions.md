@@ -16,6 +16,8 @@
 
 非商业产品、单用户、无账号体系。
 
+> **更新 · D64（2026-12-20）**：定位改为 **开源 · GitHub 公开发布**（AGPL-3.0 · 免费 · GitHub Releases 分发）—— 不再限于个人自用；**单用户数据模型、无账号体系不变**。见 D64。
+
 ---
 
 ## 1. 已定决策速查
@@ -2695,6 +2697,108 @@ Zpy 裁定「**统一到青**」，即**以代码为准** → Android 侧改青�
 
 ---
 
+### D64 · 定位从「个人自用」改为「开源 · GitHub 公开发布」
+
+**触发**（2026-12-20）：Zpy 确认定位改为「开源 GitHub 的那种」，其余（分发渠道 / 许可证 / 收费）授权由本决策给出。
+
+#### 一、决策
+
+| 项 | 决定 |
+|---|---|
+| 定位 | **开源 · GitHub 公开发布的本地优先捕获工作台**（Android 优先）—— 不再限于「个人自用」 |
+| 分发渠道 | **GitHub Releases**（源码公开 + APK 直装）。**v1.0 前不投应用商店**：国内商店需 App 备案 + 软著，Google Play 需开发者账号 + 隐私政策 + Data safety 表 —— 先把「GitHub 可装」跑通 |
+| 许可证 | **AGPL-3.0**（`AGPL-3.0-or-later`；`LICENSE` 全文入库，`Cargo.toml` 的 `license` 同步）。理由：项目规划有同步中继（网络服务）→ AGPL 的网络使用条款能保证被修改后部署的中继也开源，与「可自托管、无锁定」同向；同类开源笔记工具（Joplin / Logseq / AppFlowy）同为 AGPL-3.0。**日后要更宽松（MIT / Apache）只需换 `LICENSE` + `Cargo.toml` 一处** |
+| 收费 | **免费**，无付费 / 商业化计划 |
+| 首要用户 | 「Zpy 本人」→ **技术型个人用户（P0 人群）**（`PRODUCT-plan` §1.2）；三类人群的优先级不变 |
+
+#### 二、什么没变（防误读）
+
+- **D1–D63 全部有效**：单用户数据模型、**无账号体系、无多租户、无团队协作**。（每个用户各自用自己的设备与数据 —— 不是 SaaS。）
+- E2EE（T3）、D32 明文窗口、无遥测、导出自由等硬约束一条不动。
+- 「公开发布」= 代码公开 + APK 可装；**不等于运营公共托管服务** —— 中继是否开公共实例，是阶段 C 另一件事。
+
+#### 三、连带改动
+
+| 文件 | 改动 |
+|---|---|
+| `README.md` | 许可段 → AGPL-3.0 |
+| `Cargo.toml` | `license = "UNLICENSED"` → `"AGPL-3.0-or-later"` |
+| `LICENSE` | **新增**（AGPL-3.0 全文） |
+| `CLAUDE.md` §1.1 / §1.2 | 定位行 → 开源 · GitHub 公开发布；「单人自用」→「单用户」 |
+| `PRODUCT-plan.md` §1.2 | 首要用户段改写；「不服务」清单的「商业化」一条按 D64 改写 |
+| `docs/ROADMAP-oss.md` | **新增**：公开发布路线（近期 / 中期 / 长期 · 里程碑 · 未落地屏二分 · 风险） |
+
+#### 四、附带重审
+
+「被否决的方案」里的 **「GitHub Releases 作为更新源」**：当时否决的前提是「仓库必须公开 → 暴露面不可接受」→ **D64 起仓库本来就公开，前提已变** → 该条不再是定论。更新源是否改用 GitHub Releases **另议**；**D34 的信任根（Android 签名校验 + 证书指纹）不变**。
+
+---
+
+### D65 · 导出改为**双向**：JSON 可导入回填（只增不改），Markdown 仍单向
+
+**触发**（2026-12-20）：Zpy 拍板 —— 导出从「单向（v1 不做导入回填）」改成**双向**：
+导出的 JSON 能导回 App 回填数据。原规格（`SPEC-core-model.md` §11.5.1）写着「导出是单向的」，
+`PRODUCT-plan` 的退出判据里写着「导出可往返（导出→导入→等价）」—— 这条从「将来」变成「现在」。
+
+#### 一、决策
+
+| 项 | 决定 |
+|---|---|
+| **范围** | **JSON 双向**（导出可导回）；**Markdown 仍单向**（人类可读格式，不解析）。选到 `.md` 时**明确提示「仅支持 JSON」**——不把它当坏 JSON 报错 |
+| **合并策略** | **只增不改（skip-if-exists）**：类型 `type_id` 本地已存在 → **跳过**（不覆盖用户改过的定义）；块 `id` 本地已存在（**含已删除的块**）→ **整块跳过**（不做逐属性合并） |
+| **缺类型** | 块的 `type_id` 既不在导入文件的 `types` 里、也不在本地 → 跳过该块并计数 |
+| **幂等** | 同一文件导两次 → 第二次**全部跳过**，连事务都不开（不产生任何写入） |
+| **校验** | 非 JSON / `format != "znote-export"` / `version != 1` / 字段缺失或取值非法 → **不写任何东西**，返回可读原因（不含正文） |
+| **属性级版本元信息** | 导出格式里**没有**属性级 `lamport` / `device_id` / `instance` → 写属性行时由本机补 `lamport.next()` + `LOCAL_DEVICE_ID` / `LOCAL_INSTANCE` + 当前时间；写入前把时钟 **`observe` 到导入数据里的最大 `deleted_lamport`**（否则本机之后的新写入会输给导入进来的墓碑） |
+| **按文件原样写入** | 块的 `id / type_id / created_at / updated_at / deleted / deleted_at / deleted_lamport / deleted_device / deleted_instance`，以及属性级墓碑的 4 个 meta 字段 —— 那是导出时那台设备的仲裁依据 |
+| **预览 + 确认** | 导入**前**必须给出摘要（将新增 N 条 / 跳过 M 条 / 新增类型 K 个）并由用户确认；完成后给回执（「已导入 N 条（跳过 M 条）」） |
+| **事务** | 整份导入在**一个事务**里；每写完一个块 `reindex`（否则导入的条目搜不到） |
+
+#### 二、没变的
+
+- **D1–D64 全部有效**。导出**仍不设门槛**（P7）、仍是明文快照写用户自选位置（SAF）、**不申请任何权限**。
+- **导出格式（`znote-export` v1）字段一个没动** —— 导入是「照着现有 JSON 形状读回来」，不是新格式。
+- **`Value` 的 `{"t":..,"v":..}` 编码**原样复用（与本地存储、serde 表示逐字节相同）。
+- **Markdown 导出格式**一字未动。
+
+#### 三、连带改动
+
+| 文件 | 改动 |
+|---|---|
+| `core-model/src/import.rs` | **新增**：`parse_export_json`（serde_json 解析 + 校验）+ `ImportError` + `ImportedArchive`；§11.6 的规则落点 |
+| `core-model/src/export.rs` / `lib.rs` | 「单向」的注释改写为「JSON 双向 / Markdown 单向」；导出 `parse_export_json` |
+| `core-bridge/src/lib.rs` | **新增 FFI `import_json`**（19 → 20 个导出）+ `UImportArchive`；复用 `UTypeDef` / `UExportBlock` |
+| `android/.../core/ExportBridge.kt` | 新增 `parseImport`（U → domain 映射） |
+| `android/.../data/ImportPlan.kt` | **新增**：合并判定（纯函数）+ 预览/结果文案 + `looksLikeMarkdown`；`ImportArchive` / `ImportResult` |
+| `android/.../data/NoteStore.kt` | 新增 `planImport` / `importArchive`（一个事务：类型 → `loadTypes` → 块 + 属性 + 墓碑 + `reindex`；写入前 `observe` 时钟） |
+| `android/.../ui/ExportScreen.kt` | 追加「导入 JSON…」入口（`OpenDocument`）→ 解析 → `ZNoteDialog` 预览确认 → 写库 → 回执；Markdown 文件明确提示仅支持 JSON |
+| `docs/SPEC-core-model.md` | §11.5.1 改写为双向；§11.5.6 落地状态；**新增 §11.6「导入（D65）」** |
+| `docs/SPEC-screens.md` | S18 关键规则 + §4 功能矩阵「导出 → 导出 / 导入」 |
+| `docs/ROADMAP-oss.md` / `TASKS.md` / `PRODUCT-plan.md` | M1「导入 → 导出往返」标已落地；退出判据那条同步 |
+| `README.md` | FFI / 测试数 / 决策范围同步 |
+
+#### 四、被否决的方案
+
+| 方案 | 否决理由 |
+|---|---|
+| **导入时覆盖本地（last-write-wins）** | 导入文件是**用户手选的一份快照**，不是同步对端 —— 「覆盖」等于用一份旧快照**静默抹掉本地的新内容**。与 D14「墓碑永不清理」的精神也冲突 |
+| **逐属性合并** | 块是写入单位；半块合并会产生**本地从未有过**的属性组合（用户的直觉里「这条我改过」是整条） |
+| **同一文件重复导入就重复插一份** | 会把库变成一堆重复条目 —— 幂等（skip-if-exists）是必须 |
+| **导入 Markdown** | Markdown 是给人类看/粘到别处的格式，**结构有损**（属性顺序/隐藏属性/墓碑都没有）→ 读回来必然是近似，不如明确说只支持 JSON |
+| **导入格式另起一套 v2（带属性级版本元信息）** | 现有 JSON 形状已经够用；改格式要同时改导出、要处理旧文件兼容 —— 收益只是「属性 lamport 跟着走」，而导入本来就是**本机的新写入**（分配本机 lamport 才是对的语义） |
+
+#### 五、验证
+
+| 项 | 结果 |
+|---|---|
+| `core-model/tests/import_tests.rs` | **11 条**：往返等价（类型 + 块逐字段）· 7 种 `Value` 变体往返 · 空 `blocks` · 墓碑保留 · 非 JSON / 错 format / 错 version / 非法值 / 缺字段 / 类型不自洽 / 重复块 id 全部被拒 |
+| `core-bridge` Rust 测试 | `export_json` → `import_json` 往返等价 + 拒绝非导出文件 + 墓碑保留 |
+| Kotlin `ImportPlanTest` | **11 条**：已存在跳过（含已删除块）· 类型跳过 · 缺类型 · 类型定义块不导 · 幂等 · 文案 |
+| Kotlin `ExportBridgeTest` | 2 条真调 Rust：`toJson` → `parseImport` 往返等价 · 拒绝非导出文件 |
+| 门禁 | `cargo test --workspace` · `cargo clippy -D warnings` · `./gradlew testDebugUnitTest` · `assembleDebug` · `python tools/check_docs_consistency.py` |
+
+---
+
 ## 3. 被否决的方案
 
 | 方案 | 否决理由 |
@@ -2717,7 +2821,7 @@ Zpy 裁定「**统一到青**」，即**以代码为准** → Android 侧改青�
 | **后台行为批量出设备明文**（如一次性把全库送去分类） | D32：A 档后台自动**恒为单条**。B 档只允许**用户当场勾选 + 逐次确认**，且**不记忆授权** |
 | **静默 / 后台自动安装 APK** | Android 平台硬限制：非 Play 渠道一律弹系统安装框、需用户点「安装」。**任何方案都绕不过**（Play 的自动更新也只在 Play 渠道有效） |
 | **`REQUEST_INSTALL_PACKAGES` + `FileProvider` 安装路径** | 会引入危险权限（用户还得自己去设置里开"安装未知来源应用"）→ 打破阶段 A「manifest 刻意零权限」的属性。改用 `PackageInstaller.Session`（D34 第 3 条） |
-| **GitHub Releases 作为更新源** | 仓库必须**公开** → 对 T3 + 重度敏感数据不合适（APK 本身不含用户数据，但公开仓库是持续暴露面）。改用**局域网直连 + 中继 R2**（D34 第 2 条） |
+| **GitHub Releases 作为更新源** | 仓库必须**公开** → 对 T3 + 重度敏感数据不合适（APK 本身不含用户数据，但公开仓库是持续暴露面）。改用**局域网直连 + 中继 R2**（D34 第 2 条）<br>⚠️ **2026-12-20 · D64：前提已变** —— 定位改为开源公开发布，仓库本来就公开 → 此条不再是定论，更新源是否改用 GitHub Releases 另议；**D34 的信任根不变** |
 | overlay 灵动岛进 v1 | `SYSTEM_ALERT_WINDOW` 需用户进「特殊权限」手动授予，开启率是真实流失点；v1 捕捉面已 6 项，超载 |
 | 给 `Value` 加 `Struct` / `List` 结构化变体 | 嵌套深度失控 → 破坏 SPEC §1.2「受控 JSON，不允许任意嵌套」；`Value` 退化为通用 JSON，全部校验重写 |
 | `type_def` 走独立表 | 违反 D16：设计变更不再自动同步，「加一种新用法 = 插一行数据」的核心卖点归零 |
@@ -2754,6 +2858,8 @@ Zpy 裁定「**统一到青**」，即**以代码为准** → Android 侧改青�
 - **2026-11-05（补充 8 · V2.6）**：**D34 应用内更新定案 + 签名改造落地（本次有代码改动）**。**问题**：release 原用 **debug keystore**（**公开密钥**，密码固定 `android`）签名 → 任何人可签出同签名 APK 覆盖安装，与 D26 的 T3 冲突；且反复手装包是真实摩擦。**决策**：**D34** —— ① release 改**专用 keystore**（`android/znote-release.jks` + `android/keystore.properties`，**均不入库**，`build.gradle.kts` 在文件缺失时**回落 debug** 以保证无密钥环境仍可构建）；② **两种版本源同一接口**（局域网直连 / 中继 R2）；③ 安装走 **`PackageInstaller.Session`**（**不引入新权限**）；④ 校验双保险（APK `sha256` + **签名证书指纹**，动态读已装版本）；⑤ **降级防护**（本地记录已装过的最高 `versionCode`）；⑥ **检查更新只在设置页手动触发**（守 §7.2 启动路径禁网）。**决定性论证**：Android 的签名验证把信任根放在**平台**上 → **中继被完全控制也换不掉 APK**，最多只能**阻止更新**（不能降级，客户端自防）→ **T3 下安全**，且**局域网可用明文 HTTP**（信任来自指纹，不来自 TLS）。**代码改动**：`android/app/build.gradle.kts`（读 `keystore.properties` + `signingConfigs.znoteRelease` + `versionCode` 1→2）、`.gitignore`（忽略 `keystore.properties`）、**新建 `tools/serve_update.py`**（生成清单 + 起局域网服务，纯标准库）。**新建 `docs/SPEC-update.md`**（平台边界 / 信任根 / 清单协议 / 两种源 / 客户端流程 / 安装路径 / 相容性核对 / UI / 失败文案 / 发版流程 / 18 条验收场景）。**验证**：`assembleRelease` ✅ BUILD SUCCESSFUL；APK 证书指纹 `c4621987…` == keystore 指纹 ✅；`serve_update.py` 端到端生成清单 ✅（versionCode 2 / 0.2.0 / 2.3 MB）。**⚠️ 换密钥后旧版本无法覆盖 → 需卸载重装一次（丢本地数据）** |
 - **2026-11-05（补充 9 · V2.7）**：**阶段 A 逐条对照审查 + 补齐编辑能力**（本次有代码改动，**未新增决策** —— 全部是既有规格的实现补齐与缺陷修复）。新建 [`AUDIT-stageA.md`](archive/AUDIT-stageA.md) —— 对照 §7.1 / §6.2 / §6.5 / `SPEC-editor` E1–E15 / `SPEC-core-model` §11.1.2 / `CLAUDE.md` §1.3·§3.4·§7.2 → **21 项发现**。**🔴 高危 5 项全修**：① `capture()` 无 `max_len` 校验（违反 §3.4 + E14）→ 字节级校验 + **显式拒绝不截断**；② `listByStatus` 依赖 **JSON1（编译期可选扩展）** → 不可用时「收集箱」崩溃（与 trigram 同源的未探测风险）→ 改精确 LIKE，不依赖可选扩展；③ `onUpgrade` **DROP 全部表** = 静默删库（违反 D14 精神）→ 不删数据；④ `putProperty` 用 `CONFLICT_REPLACE` → 将来会抹掉属性级墓碑、**已删属性复活**（违反 D27/INV-6）→ UPDATE-then-INSERT；⑤ 统计按 **UTC** 切分 → **污染 A1 生死判据** → 改本地时区。**🟡 4 项已修**：类型名未进索引 · LIKE 命中 JSON 结构字段 → 新增 `block_search` 纯文本表 · LIKE 通配符未转义 · 老库缺索引 → 自愈重建。**实现 E5/E6**（标签编辑 + 截止日期编辑）。**验证**：`--rerun-tasks` 强制重编译 96 任务实跑 ✅，Kotlin **24 测试全绿**，Rust 99 全绿、clippy 干净。**⚠️ 阶段 A 仍未完成 —— A1/A3/A4/A5/A6 零观测**
 - **2026-11-11（补充 10）**：**D36 · 采纳外部 PRD 的部分内容**（**代码零改动**）。来源：一份外部 PRD（产品需求文档 v1.0，2026-11-11）。**采纳 7 项**（异常场景表 E1–E14 → `PRODUCT-plan.md` §10 · 双向绑定规则 → `SPEC-editor.md` §3.6 · 每日计划看板 + 任务复盘 → S27/S28 · 存储管理页 → S26 · 起步模板集 4 组 `type_def` → `PRODUCT-plan.md` §5.7.3.1 · 任务类竞品对比 → `RESEARCH-competitors.md` §9 · 厂商 ROM 适配清单 → `PRODUCT-plan.md` §10.3）；**剔除 6 项**（冲突弹窗裁决 / iOS 视觉基线 / 准时性承诺 / 逐条加密 + 生物识别 / Flutter-RN / 悬浮球进 v1）；**改写 3 项**（去标题快照 · 默认不级联删除 · 5 个任务页 → 2 屏）。**D35 视觉体系一行未动**；`PRODUCT-plan.md` §1.1 痛点校准**未动**（「是否升为第 4 条痛点」列为 **C-9 待决**）。**D1–D35 全部仍有效**。
+- **2026-12-20 · D64**：**定位从「个人自用」改为「开源 · GitHub 公开发布」**（AGPL-3.0 · 免费 · GitHub Releases 分发）。新增 `LICENSE`（AGPL-3.0 全文）、新增 [`ROADMAP-oss.md`](ROADMAP-oss.md)（公开发布路线）；`README.md` / `CLAUDE.md` §1.1·§1.2 / `PRODUCT-plan.md` §1.2 / `Cargo.toml` 的 license 同步。**D1–D63 全部仍有效**。
+- **2026-12-20 · D65**：**导出改为双向：JSON 可导入回填**（`core-model::import` + FFI `import_json` + `NoteStore.importArchive` + S18 导入入口）。合并策略 **只增不改（skip-if-exists）**、**幂等**、**导入前预览确认**、校验失败不写任何东西；**Markdown 仍单向**。`SPEC-core-model.md` §11.5.1 改写 + **新增 §11.6「导入」**；`SPEC-screens.md` S18 与 §4 功能矩阵同步；`ROADMAP-oss.md` M1 的「导入 → 导出往返」标已落地。**D1–D64 全部仍有效**。
 
 ---
 

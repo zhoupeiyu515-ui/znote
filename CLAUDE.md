@@ -12,7 +12,7 @@
 | 项 | 内容 |
 |---|---|
 | 项目名称 | Z-Note |
-| 定位 | **个人自用工具**（非商业、非团队、非交付型项目） |
+| 定位 | **开源 · GitHub 公开发布的本地优先捕获工作台**（D64，2026-12-20；非团队、非交付型项目） |
 | 核心目标 | 让「随手记一件事」的成本低到接近零，并且自动变成结构化的待办与笔记，电脑↔手机无缝 |
 | 产出物 | ① Android App（Kotlin + Compose）② Rust 核心库（core-model / core-crypto / core-sync / core-cli）③ Cloudflare 中继（Worker + Durable Object + R2） |
 | 一句话 | 本地优先、端到端加密的「捕获 → 自动整理 → 待办 → 定时回顾」个人工作台 |
@@ -22,7 +22,7 @@
 - **手机是唯一主端**，Android 优先；桌面端**后置**（`core-cli` 是唯一现成的桌面入口）。
 - **离线优先**：断网时捕获、整理、查看必须完整可用；中继只是同步通道，不是真相来源。
 - **单用户**：无多租户、无组织、无分享、无账号体系（见 1.3 硬性约束）。
-- **数据规模**：个人量级（预计 1 万条块 / 10 万条属性以内）。所有设计以「单人自用」为前提，**不做企业级扩展性投入**。
+- **数据规模**：个人量级（预计 1 万条块 / 10 万条属性以内）。所有设计以「单用户」为前提，**不做企业级扩展性投入**（D64：公开发布不改变此约束）。
 
 ### 1.3 项目整体约束（硬性，不可擅自更改）
 
@@ -332,10 +332,10 @@ Z-Note/
 | core-model 实现 | 🟡 进行中 | 类型 + 合并算法 + 类型定义扁平编解码（D22）+ 仲裁比较器去墙钟（D23）+ `Value::Num` 有限值校验（用例 20 / INV-11）+ **V2.25 删除语义按 D27 读法 A' 重写**（`cmp_block_deletion` / `apply_block_deletion` / `cmp_property` + `Property` 5 个属性级墓碑字段 + `trash` 可见期模块；**旧的 `deletion_wins` / `cmp_deletion_vs_prop` 已删除**）+ **V2.28 视图 filter 引擎**（`core-model/src/filter.rs`：递归下降解析 + 求值 + `prop_key` 存在性校验 + 相对日期基准 `today`/`today+N d` + 8 个预置视图）+ **V2.28 导出格式**（`core-model/src/export.rs`：JSON 完整镜像 + Markdown 按类型分组，**纯函数无 IO**）；`cargo clippy -D warnings` 干净；测试数见 `docs/CHANGELOG.md` 最新条目 |
 | core-crypto | 🟡 进行中 | 密钥派生 / AEAD / Ed25519 签名 / 12 词恢复码已实现，21 条黄金向量测试；**签名链已实装**（`canonical.rs::build_sign_msg_v2` 把 32 字节 `prev_hash` 纳入签名消息 + `verify.rs::verify_device_chain` 逐条验链）；**换机密钥传递（X25519）、设备担保注册待做** |
 | core-sync | 🟡 进行中 | 9 步同步状态机 + **两个链头锚点**（`chain_head` / `verified_head`）+ **客户端侧验签验链**（T3 下中继的校验不可信）+ 退避重试（§4.1）+ **oplog 折叠与磁盘背压（§4.4，V2.17）**+ **V2.25 恢复 op + `apply_remote` 三路路由**（按**形态**判别 —— `key` 是否为空，**绝不按 `deleted` 布尔**；修掉了「恢复 op 掉进属性分支 → 块永远恢复不了」）；`cargo clippy -D warnings` 干净。**未做**：附件通道（R2）· 换机 join（X25519）· 同步触发时机表（§4.2）· 网络切换自适应（§4.3）· **属性级墓碑的 wire 形态（阶段 C）** |
-| core-bridge | ✅ **V2.18 已通 · V2.25/28 扩展** | UniFFI 绑定层（Rust → .so → JNA → Kotlin）；typedef 编解码 4 个 + **V2.25 新增 6 个**（`lamport_next_after` / `cmp_arbitration_meta` / `is_visible_in_trash` / `remaining_visibility_days` / `merge_property` / `merge_block_deletion`）+ **V2.28 新增 7 个**（`parse_filter` / `eval_filter` / `preset_views` / `preset_view_expr` / `preset_view_label` / `export_json` / `export_markdown`）+ 4 个扁平 record（`UProperty` / `UBlockDeletion` / `UExportBlock` / `UFilterContext`）；Gradle 自动交叉编译 + 自动生成 Kotlin 绑定（**每次构建重新生成 → 不可能漂移**）；**28 条 JVM 单测真调 Rust**（加载宿主 `.dll`，**不需要真机**）。**未接**：core-crypto（B-2）· core-sync（B-3）· Android 侧改用 Rust 实现（当前手写实现仍在用） |
+| core-bridge | ✅ **V2.18 已通 · V2.25/28 扩展** | UniFFI 绑定层（Rust → .so → JNA → Kotlin）；typedef 编解码 4 个 + **V2.25 新增 6 个**（`lamport_next_after` / `cmp_arbitration_meta` / `is_visible_in_trash` / `remaining_visibility_days` / `merge_property` / `merge_block_deletion`）+ **V2.28 新增 7 个**（`parse_filter` / `eval_filter` / `preset_views` / `preset_view_expr` / `preset_view_label` / `export_json` / `export_markdown`）+ **D65 新增 1 个**（`import_json` —— 导入回填，FFI 共 20 个）+ 4 个扁平 record（`UProperty` / `UBlockDeletion` / `UExportBlock` / `UFilterContext`）+ `UImportArchive`；Gradle 自动交叉编译 + 自动生成 Kotlin 绑定（**每次构建重新生成 → 不可能漂移**）；**30 条 JVM 单测真调 Rust**（加载宿主 `.dll`，**不需要真机**）。**未接**：core-crypto（B-2 —— V2.68 起已接 `RootSeed` 的恢复码生成/校验）· core-sync（B-3）· Android 侧改用 Rust 实现（当前手写实现仍在用） |
 | core-cli | 🟡 进行中 | **HTTP 传输**（reqwest+rustls）+ **真 HTTP 双设备验证器**（`core-cli relay` / `core-cli sync-demo`）+ 退避重试端到端 + token 门禁；**未做**：中继 R2 源 |
 | 中继（`relay/`） | 🟡 **更新分发已写**（V2.20） | **更新分发 Worker + R2 已写完**（`/latest.json` + `/apk/*` + `/v1/health`；零密钥零鉴权 —— 信任根是 Android 签名验证）。**⚠️ 同步中继（DO + oplog + 仲裁）仍未写**（阶段 C）；**部署验证阻塞在 Zpy 的 CF 账号 + `wrangler` 登录** |
-| Android App | 🟡 **阶段 B 进行中（V2.25 地基三件套已落地）** | 工程骨架 + 数据层（手写 SQLite + **FTS5 trigram，带运行期探测与 LIKE 降级**）+ Share target / QS 磁贴 + 三视图 + 标签/截止编辑；**V2.25 阶段 B 地基三件套**：① **core-model/core-sync 删除语义按 D27 读法 A' 重写**（旧的 `deletion_wins` 已删）；② **Android 数据层**：`DB_VERSION` 1→2（`properties` 表补 5 个**属性级墓碑**列，`onUpgrade` 只做 `ALTER TABLE ADD COLUMN`，**绝不 DROP 表**）+ **lamport 改逻辑时钟**（墙钟做不到「恢复严格大于删除」→ 撤销会失效）+ 块级/属性级删除与恢复 + 回收站查询 + **所有读取路径加 `deleted = 0`**；③ **导航骨架**：`MainActivity` 的 if-else 硬切 → **NavHost + 27 屏路由表**（**已落地 13 条** + 2 个迁移期别名 `timeline` / `view/{viewId}`；逐条见 `docs/SPEC-screens.md` §3.1）+ **返回键双机制互斥**（栈深 1 = 再按一次退出 / 栈深 > 1 = 逐级回退）+ **详情页 ⋮ 菜单 → 删除 → Snackbar 撤销 → 回收站 → 恢复**的完整闭环 + `BlockDetailScreen` ViewModel 化（`SPEC-ui` #16）；验证：测试数见 `docs/CHANGELOG.md` 最新条目 · `assembleDebug`/`assembleRelease` ✅（versionCode **17** / 0.17.0）· `tools/repro_startup_sql.py` 三模式全绿（v2 新库 / **v1→v2 迁移不丢数据** / 无 trigram）；**⚠️ 待真机复验**（**返回栈三项** —— 返回键矩阵 / 根界面二次退出 / 返回栈不被清空；**删除与回收站已于 2026-11-15 验过**，见 `docs/HANDOFF.md` §3） |
+| Android App | 🟡 **阶段 B 进行中（V2.25 地基三件套已落地）** | 工程骨架 + 数据层（手写 SQLite + **FTS5 trigram，带运行期探测与 LIKE 降级**）+ Share target / QS 磁贴 + 三视图 + 标签/截止编辑；**V2.25 阶段 B 地基三件套**：① **core-model/core-sync 删除语义按 D27 读法 A' 重写**（旧的 `deletion_wins` 已删）；② **Android 数据层**：`DB_VERSION` 1→2（`properties` 表补 5 个**属性级墓碑**列，`onUpgrade` 只做 `ALTER TABLE ADD COLUMN`，**绝不 DROP 表**）+ **lamport 改逻辑时钟**（墙钟做不到「恢复严格大于删除」→ 撤销会失效）+ 块级/属性级删除与恢复 + 回收站查询 + **所有读取路径加 `deleted = 0`**；③ **导航骨架**：`MainActivity` 的 if-else 硬切 → **NavHost + 27 屏路由表**（**已落地 15 条** + 2 个迁移期别名 `timeline` / `view/{viewId}`；逐条见 `docs/SPEC-screens.md` §3.1）+ **返回键双机制互斥**（栈深 1 = 再按一次退出 / 栈深 > 1 = 逐级回退）+ **详情页 ⋮ 菜单 → 删除 → Snackbar 撤销 → 回收站 → 恢复**的完整闭环 + `BlockDetailScreen` ViewModel 化（`SPEC-ui` #16）；验证：测试数见 `docs/CHANGELOG.md` 最新条目 · `assembleDebug`/`assembleRelease` ✅（versionCode **17** / 0.17.0）· `tools/repro_startup_sql.py` 三模式全绿（v2 新库 / **v1→v2 迁移不丢数据** / 无 trigram）；**⚠️ 待真机复验**（**返回栈三项** —— 返回键矩阵 / 根界面二次退出 / 返回栈不被清空；**删除与回收站已于 2026-11-15 验过**，见 `docs/HANDOFF.md` §3） |
 | **阶段 A 审查** | ✅ **已完成（V2.7）** | 见 [`docs/archive/AUDIT-stageA.md`](docs/archive/AUDIT-stageA.md) —— 对照 §7.1（7 项）· §6.2（9 项）· E1–E15 · `SPEC-core-model` §11.1.2 · `CLAUDE.md` §1.3/§3.4/§7.2。**21 项发现**：🔴 5（全部已修）· 🟡 11（4 已修 / 7 归阶段 B）· 🟢 5 |
 | **用户行为验证** | 🟢 **阶段 A 已达标** | Zpy 确认 A1 / A3 通过 → **阶段 B 开工**（V2.25）。⚠️ 阶段 B 的新功能**仍需真机验证**（导航返回栈 / 撤销 / 回收站） |
 
@@ -345,7 +345,7 @@ Z-Note/
 > 阶段 B 的核心不是继续铺屏，是**先把导航定案写进规格**。
 
 1. ~~导航定案并回写规格~~ ✅ **已完成（V2.29 · D38）** —— 方案 A：**今日 / 待整理 / 全部 / 我的 + 中央记录**，已写入 `docs/SPEC-screens.md` v1.3（新增 S29、S01 收窄、S03 并入、§3 拓扑重画为四层）。**代码落地进度**：① S29 待整理屏 ✅ 已建（`fa69e44`）；② 底栏四格 + 中央记录键 ✅ 已渲染（真机确认）；③ **导航收尾 ✅ 已完成（V2.33）**：`all?view=` 路由 + 底栏第 3 格「全部」+ 时间线降为视图（旧 `timeline` / `view/{viewId}` 保留别名一个版本）；④ **仍待做**：S01 收窄为执行队列（搜索框与视图切换要移入 S04）· `types` 降为设置子页。
-2. **阶段 B 剩余屏幕** —— 27 屏规格已落地 **13 条路由**（home / inbox / all?view= / types / me / search?q= / block / trash / settings-capture / settings-export / settings/about + `CaptureActivity` + 错误页；另有 `timeline` / `view/{viewId}` 两个迁移期别名）；其余按批次补，**逐屏清单见 `docs/SPEC-screens.md` §3.1.2**。
+2. **阶段 B 剩余屏幕** —— 27 屏规格已落地 **15 条路由**（home / inbox / all?view= / types / me / search?q= / block / trash / settings-capture / settings-export / settings/about / **settings-privacy** / **onboarding** + `CaptureActivity` + 错误页；另有 `timeline` / `view/{viewId}` 两个迁移期别名）；其余按批次补，**逐屏清单见 `docs/SPEC-screens.md` §3.1.2**。
 3. **阶段 B 剩余能力** —— 提醒与过期策略（C-6 已定 A 档）/ 附件 / 属性级墓碑的 wire 形态（阶段 C）。
 4. **阶段 C · 同步与加密收敛** —— `relay/` 目前只有更新分发（`/latest.json` + APK + health），**DO + oplog + per-field LWW 仲裁仍是 0 行**；`core-sync` 客户端已写但**无真实对端** → 验证级别只能记为「集成(mock)」，**不得在任何交付里写「同步已就绪」**。
 5. **阶段 E · 桌面端与多端** —— 桌面捕获入口（浏览器扩展 / 全局快捷键）优先于灵动岛；README 承诺的「电脑↔手机两个端」目前只有 CLI 驱动器。

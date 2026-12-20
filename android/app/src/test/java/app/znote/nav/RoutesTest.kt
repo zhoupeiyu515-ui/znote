@@ -1,6 +1,7 @@
 package app.znote.nav
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -80,5 +81,26 @@ class RoutesTest {
         //    它多带一个 `q` 参数 → 落地时预填搜索词。
         assertTrue("搜索深链必须是独立 pattern", Routes.SEARCH != Routes.ALL)
         assertTrue("搜索深链必须带 q 参数", Routes.SEARCH.contains("q"))
+    }
+
+    // ---- S22 首次设置向导（B-1d）----
+
+    @Test
+    fun `首次设置向导不在底栏里`() {
+        // 路由名与 `SPEC-screens.md` §3.1 一致
+        assertEquals("onboarding", Routes.ONBOARDING)
+        // ⚠️ 不在 `TABS` → `MainActivity` 的 `tabIndex = -1` → **整屏没有底栏**：
+        //    一次性流程不该让人中途跳去别的 tab（跳走就再也回不来了）。
+        assertFalse("向导不能出现在底栏", Routes.TABS.contains(Routes.ONBOARDING))
+    }
+
+    // ---- S17 隐私与明文窗口（V2.72）----
+
+    @Test
+    fun `隐私屏的路由名与规格一致且不在底栏里`() {
+        // 路由名与 `SPEC-screens.md` §3.1 路由表一致
+        assertEquals("settings/privacy", Routes.SETTINGS_PRIVACY)
+        // ⚠️ 设置子页 → 不在 `TABS` → 底栏不显示（二级全屏页，返回逐级回退）
+        assertFalse("设置子页不能出现在底栏", Routes.TABS.contains(Routes.SETTINGS_PRIVACY))
     }
 }

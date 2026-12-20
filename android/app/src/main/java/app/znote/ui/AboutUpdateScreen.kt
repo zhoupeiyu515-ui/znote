@@ -14,7 +14,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,6 +48,7 @@ import app.znote.theme.ZNoteDialog
 import app.znote.theme.ZNoteDialogPrimaryAction
 import app.znote.theme.ZNoteDialogTextAction
 import app.znote.theme.ZNoteProgressBar
+import app.znote.theme.ZNoteTopBar
 import app.znote.theme.ZNoteType
 import app.znote.update.InstallOutcome
 import app.znote.update.UpdateFormat
@@ -139,18 +142,15 @@ fun AboutUpdateScreen(
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
+                    // V2.67：补 verticalScroll —— 此前内容超出屏高不能滚，小屏 / 大字体下底部按钮被截断
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = Space.lg),
             ) {
+                // V2.67：改用统一 ZNoteTopBar（原为 M3 TextButton + "←" 字符 —— 字号 / 触控区 /
+                //        ripple 都跟其它子屏的 ZNoteTopBar 不一样）
+                ZNoteTopBar(title = "关于与更新", onBack = onBack)
+
                 Spacer(Modifier.height(Space.md))
-
-                // 顶栏：返回 + 标题
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onBack) { Text("←") }
-                    Spacer(Modifier.width(Space.sm))
-                    Text(text = "关于与更新", style = ZNoteType.Title, color = palette.textPrimary)
-                }
-
-                Spacer(Modifier.height(Space.lg))
 
                 // ---- 版本信息 ----
                 GlassSurface(modifier = Modifier.fillMaxWidth()) {
@@ -308,9 +308,17 @@ fun AboutUpdateScreen(
                 }
 
                 if (state is UpdateUiState.Failed) {
+                    val failed = state as UpdateUiState.Failed
                     Spacer(Modifier.height(Space.sm))
                     Text(
-                        text = "更新失败：" + ((state as UpdateUiState.Failed).error.message ?: "未知原因"),
+                        // V2.68：进页面自动检查（silent）失败 → 中性提示（此前一进页面就是
+                        //        「更新失败：无法连接更新源…」，从没配过更新源的人第一眼像报错）；
+                        //        手动点「检查更新」失败才显示「更新失败：…」
+                        text = if (failed.silent) {
+                            "还没找到更新源 —— 检查电脑上的更新服务是否开着，再点「检查更新」"
+                        } else {
+                            "更新失败：" + (failed.error.message ?: "未知原因")
+                        },
                         style = ZNoteType.Body,
                         color = palette.textSecondary,
                     )
@@ -368,8 +376,8 @@ fun AboutUpdateScreen(
     }
 
     // ---- 发现新版本对话框 ----
-    val available = state as? UpdateUiState.Available
-    if (available != null) {
+    // V2.67：AnimatedDialogHost 包一层 → 淡入淡出（原 if (available != null) 直接挂载/卸载）
+    AnimatedDialogHost(state = state as? UpdateUiState.Available) { available ->
         val manifest = available.manifest
         // ⚠️ **收编到 `ZNoteDialog`**（T-P1-19）—— 原用 M3 `AlertDialog`，
         //    形状 / 配色 / 按钮排布全是 M3 规范，与本项目自建体系不一致。

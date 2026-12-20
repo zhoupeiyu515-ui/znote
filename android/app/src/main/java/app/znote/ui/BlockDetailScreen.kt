@@ -8,6 +8,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,6 +33,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,9 +42,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -71,6 +79,8 @@ import app.znote.theme.Space
 import app.znote.theme.StatusDot
 import app.znote.theme.statusColorOf
 import app.znote.theme.ZNoteChip
+import app.znote.theme.ZNoteDialogPrimaryAction
+import app.znote.theme.ZNoteDialogTextAction
 import app.znote.theme.ZNoteDivider
 import app.znote.theme.ZNoteIcon
 import app.znote.theme.ZNoteIconView
@@ -141,6 +151,11 @@ fun BlockDetailScreen(
     // ⚠️ **类型定义按需加载** —— 详情页的属性区完全由 `type_def` 驱动，
     //    所以必须先拿到类型定义才知道有哪些属性、怎么分区。
     var typeDef by remember(blockId) { mutableStateOf<TypeDef?>(null) }
+    /**
+     * 详情数据（含类型定义）是否读完 ——
+     * ⚠️ 没有它的话，`typeDef` 的初值 null 会在加载期间误触发「类型已被删除」提示（V2.67 修）。
+     */
+    var detailLoaded by remember(blockId) { mutableStateOf(false) }
     var historyTags by remember(blockId) { mutableStateOf<List<String>>(emptyList()) }
 
     // ⚠️ **属性值与反向链接** —— **一律在 IO 线程读**（不能在组合期查库）。
@@ -184,6 +199,7 @@ fun BlockDetailScreen(
         referrers = loaded.referrers
         refTargets = loaded.refTargets
         historyTags = loaded.tags
+        detailLoaded = true
     }
 
     LaunchedEffect(blockId) { reload() }
@@ -281,6 +297,13 @@ fun BlockDetailScreen(
         GlassBackdrop(modifier = Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
                 ZNoteTopBar(title = "条目", onBack = onBack)
+                // 加载态不再是一片空白（V2.67）
+                Text(
+                    text = "加载中…",
+                    style = ZNoteType.Body,
+                    color = palette.textTertiary,
+                    modifier = Modifier.padding(horizontal = Space.lg, vertical = Space.md),
+                )
             }
         }
         return
@@ -328,13 +351,15 @@ fun BlockDetailScreen(
             //    但**它的类型定义已不存在** → `store.type(typeId)` 返回 null。
             //    此时**必须明示**，不能静默回落成「条目」：
             //    静默 = 用户以为属性区是空的 = 「数据丢了」的错觉。
-            if (def == null) {
+            if (def == null && detailLoaded) {
                 Spacer(Modifier.height(Space.md))
                 Text(
                     text = "这条属于的类型已被删除 —— 内容保留，可正常搜索与查看。" +
                         "恢复该类型后属性区会重新出现。",
                     style = ZNoteType.BodySmall,
                     color = palette.textSecondary,
+                    // ⚠️ 此前没有水平内边距 → 文字贴屏幕左缘（V2.67 修）
+                    modifier = Modifier.padding(horizontal = Space.lg),
                 )
             }
 
@@ -572,8 +597,10 @@ fun BlockDetailScreen(
     }
 
     // ---- 半屏弹层 ----
-    when (val s = sheet) {
-        null -> Unit
+    // V2.67：包一层 AnimatedSheetHost —— 弹层有进退场动画（原本 if (sheet != null) 直接卸载，硬闪）；
+    //        退出动画期间用「最后一个非空 sheet」顶住内容。
+    AnimatedSheetHost(state = sheet) { s ->
+    when (s) {
         is DetailSheet.Enum -> {
             val prop = s.prop
             ZNoteSheet(
@@ -711,8 +738,23 @@ fun BlockDetailScreen(
             }
         }
         is DetailSheet.Menu -> {
+            // V2.68：「今日计划」的唯一入口 —— `plan` 属性是 HIDDEN（详情属性区看不到它），
+            //        此前**整个 App 没有任何地方能把它设为 true** → 「今日」页签永远空。
+            //        放在「更多」菜单第一项（切换式：加入 / 移出）。
+            val inPlan = (values["plan"] as? Value.Bool)?.v == true
             ZNoteSheet(onDismiss = { sheet = null }) {
                 Column(modifier = Modifier.padding(horizontal = Space.xl)) {
+                    MenuRow(
+                        text = if (inPlan) "移出今日计划" else "加入今日计划",
+                        onClick = {
+                            if (inPlan) {
+                                clearProperty("plan", "今日计划")
+                            } else {
+                                writeValue("plan", Value.Bool(true), values["plan"], "今日计划")
+                            }
+                            sheet = null
+                        },
+                    )
                     MenuRow(text = "复制", onClick = {
                         copyToClipboard(context, d.body)
                         sheet = null
@@ -728,6 +770,7 @@ fun BlockDetailScreen(
                 }
             }
         }
+    }
     }
 }
 
@@ -831,7 +874,19 @@ private fun InlineEditableText(
 ) {
     val palette = LocalZNotePalette.current
     // ⚠️ **编辑期间的草稿** —— 与已保存值分开，改坏了可以取消。
-    var draft by remember(value, editing) { mutableStateOf(value) }
+    // V2.68：用 TextFieldValue 把初始光标放在**末尾**（此前用 String 重载 → 光标默认在开头，
+    //        点开标题输入一个词会变成前置：实测 ` urgent` + `dianfei 100` → ` urgentdianfei 100`）
+    var draft by remember(value, editing) {
+        mutableStateOf(TextFieldValue(text = value, selection = TextRange(value.length)))
+    }
+    val focusRequester = remember { FocusRequester() }
+
+    // 进入编辑态即聚焦（否则还要再点一次输入框才出键盘）
+    LaunchedEffect(editing) {
+        if (editing) focusRequester.requestFocus()
+    }
+    // 编辑态按返回 = 取消编辑（先退回查看态，不离开详情页）
+    BackHandler(enabled = editing) { onCancel() }
 
     if (!editing) {
         Box(
@@ -856,27 +911,51 @@ private fun InlineEditableText(
         return
     }
 
-    BasicTextField(
-        value = draft,
-        onValueChange = { draft = it },
-        singleLine = singleLine,
-        textStyle = style.copy(color = palette.textPrimary),
-        cursorBrush = SolidColor(palette.brandCyan),
-        keyboardOptions = KeyboardOptions(
-            imeAction = if (singleLine) ImeAction.Done else ImeAction.Default,
-        ),
-        keyboardActions = KeyboardActions(
-            onDone = { onSave(draft) },
-            onGo = { onSave(draft) },
-        ),
-        modifier = Modifier.fillMaxWidth(),
-        decorationBox = { inner ->
-            if (draft.isEmpty()) {
-                Text(text = placeholder, style = style, color = placeholderColor)
-            }
-            inner()
-        },
-    )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        BasicTextField(
+            value = draft,
+            onValueChange = { draft = it },
+            singleLine = singleLine,
+            textStyle = style.copy(color = palette.textPrimary),
+            cursorBrush = SolidColor(palette.brandCyan),
+            keyboardOptions = KeyboardOptions(
+                // 单行才用 Done；多行回车 = 换行，保存走下面的「完成」
+                imeAction = if (singleLine) ImeAction.Done else ImeAction.Default,
+            ),
+            keyboardActions = KeyboardActions(
+                onDone = { onSave(draft.text) },
+                onGo = { onSave(draft.text) },
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester),
+            decorationBox = { inner ->
+                if (draft.text.isEmpty()) {
+                    Text(text = placeholder, style = style, color = placeholderColor)
+                }
+                inner()
+            },
+        )
+        Spacer(Modifier.height(Space.xs))
+        // 编辑态发丝线（青色）—— 查看态与编辑态肉眼可分
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(palette.brandCyan.copy(alpha = 0.55f)),
+        )
+        Spacer(Modifier.height(Space.xs))
+        // ⚠️ **多行编辑没有键盘 Done**（回车是换行）→ 必须有可点的「完成 / 取消」
+        //    （V2.67 修：此前多行正文一旦进入编辑态就无法保存/退出，只能返回丢稿）
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(Space.sm, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ZNoteDialogTextAction(text = "取消", onClick = onCancel)
+            ZNoteDialogPrimaryAction(text = "完成", onClick = { onSave(draft.text) })
+        }
+    }
 }
 
 /**
@@ -997,7 +1076,8 @@ private fun ValueEditor(
                     decorationBox = { inner ->
                         if (draft.isEmpty()) {
                             Text(
-                                text = prop.label,
+                                // V2.70：预估的单位是分钟（存储值），用户不知道填 90 还是 1.5 小时
+                                text = if (prop.key == "est") "分钟（例如 90）" else prop.label,
                                 style = ZNoteType.Body,
                                 color = palette.textTertiary,
                             )
@@ -1008,6 +1088,11 @@ private fun ValueEditor(
             }
             ValueType.DATE -> {
                 // ⚠️ **快捷 chip 组**（原型 `index.html:3035-3046`：今天 / 明天 / 下周 / 选择… / 清除）。
+                // V2.68：把原型里本来就有、实现里漏掉的「选择…」补上（系统日期选择器）——
+                //        此前只有 今天 / 明天 / 下周 三选一，选不了「下周三」这类具体日期
+                //        （多角色体验：待办用户实测卡在这里）
+                var showPicker by remember { mutableStateOf(false) }
+                val pickerContext = LocalContext.current
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(Space.sm),
                     verticalArrangement = Arrangement.spacedBy(Space.sm),
@@ -1022,12 +1107,38 @@ private fun ValueEditor(
                             },
                         )
                     }
+                    PropChip(
+                        text = "选择日期…",
+                        selected = false,
+                        onClick = { showPicker = true },
+                    )
                     if (current != null) {
                         PropChip(
                             text = "清除",
                             selected = false,
                             onClick = onClear,
                         )
+                    }
+                }
+                if (showPicker) {
+                    val initial = (current as? Value.Date)?.v
+                        ?.let { Dates.toLocalDate(it) } ?: LocalDate.now()
+                    val dialog = remember {
+                        android.app.DatePickerDialog(
+                            pickerContext,
+                            { _, year, month, day ->
+                                onSave(Value.Date(Dates.toIsoUtc(LocalDate.of(year, month + 1, day))))
+                                showPicker = false
+                            },
+                            initial.year,
+                            initial.monthValue - 1,
+                            initial.dayOfMonth,
+                        )
+                    }
+                    DisposableEffect(dialog) {
+                        dialog.setOnDismissListener { showPicker = false }
+                        dialog.show()
+                        onDispose { dialog.dismiss() }
                     }
                 }
             }

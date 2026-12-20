@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package app.znote.ui
 
 import androidx.compose.foundation.background
@@ -5,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -18,8 +21,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,23 +43,31 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.znote.data.NoteStore
 import app.znote.data.TypeOrderStore
+import app.znote.model.PropDef
+import app.znote.model.TypeDefCodec
 import app.znote.model.TypeDraft
-import app.znote.theme.Dock
+import app.znote.model.UiHint
+import app.znote.model.ValueOption
+import app.znote.model.ValueType
+import app.znote.model.Writer
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassSurface
 import app.znote.theme.IconSize
 import app.znote.theme.LocalZNotePalette
-import app.znote.theme.Masthead
+import app.znote.theme.PropChip
 import app.znote.theme.SectionLabel
+import app.znote.theme.Sheet
 import app.znote.theme.Space
 import app.znote.theme.ZNoteButton
 import app.znote.theme.ZNoteDialog
 import app.znote.theme.ZNoteDialogPrimaryAction
 import app.znote.theme.ZNoteDialogTextAction
+import app.znote.theme.ZNoteDivider
 import app.znote.theme.ZNoteEmptyState
 import app.znote.theme.ZNoteIcon
 import app.znote.theme.ZNoteSheet
 import app.znote.theme.ZNoteTextField
+import app.znote.theme.ZNoteTopBar
 import app.znote.theme.ZNoteType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -87,6 +100,8 @@ fun TypesScreen(
     store: NoteStore,
     refreshToken: Int,
     snackbar: SnackbarController,
+    /** 返回 —— S09 是从「我的 → 类型管理」进入的**二级页**，必须有返回入口（V2.67 修）。 */
+    onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -100,6 +115,8 @@ fun TypesScreen(
 
     /** 正在打开「类型顺序与删除」半屏的类型 id（`null` = 关着）。 */
     var sheetFor by remember { mutableStateOf<String?>(null) }
+    /** 正在「编辑类型」半屏（改名 / 加属性）的类型 id（`null` = 关着）。V2.70 */
+    var editingType by remember { mutableStateOf<String?>(null) }
     /** 正在确认删除的类型 id（`null` = 关着）。 */
     var deletingFor by remember { mutableStateOf<String?>(null) }
     /** 「新建类型」半屏是否打开。 */
@@ -165,17 +182,21 @@ fun TypesScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = Space.lg)
-                .padding(bottom = Dock.height + Dock.bottomMargin + Space.md),
+                // ⚠️ 本页是二级页（底栏不在）→ 不预留底栏高度（原 Dock 高度留白 = 一条空带）
+                .padding(bottom = Space.xxl),
         ) {
-            Spacer(Modifier.height(Space.md))
+            // ⚠️ 二级页 → 顶栏带返回（此前用 Masthead 无返回键，只能按系统返回；V2.67 修）
+            ZNoteTopBar(title = "类型管理", onBack = onBack)
 
-            // 原型 S09 的标题是「类型管理」（子屏 · 从「我的 → 类型管理」进入）
-            Masthead(
-                title = "类型管理",
-                subtitle = "类型即数据 · 可增删改排序 · 零发版",
+            Spacer(Modifier.height(Space.sm))
+            Text(
+                // ⚠️ 文案如实：当前能力是 新建 / 删除 / 本机排序（原写「可增删改排序」但无「改」的入口）
+                text = "类型即数据 · 新建 / 删除 / 本机排序 · 零发版",
+                style = ZNoteType.BodySmall,
+                color = LocalZNotePalette.current.textSecondary,
             )
 
-            Spacer(Modifier.height(Space.lg))
+            Spacer(Modifier.height(Space.md))
 
             when {
                 !loaded -> Unit
@@ -209,6 +230,8 @@ fun TypesScreen(
                             },
                             color = typeColor(index),
                             onGrip = { sheetFor = row.typeId },
+                            // V2.70：点类型行本体 → 「编辑类型」半屏（改名 / 加属性）
+                            onEdit = { editingType = row.typeId },
                         )
                     }
                     item(key = "types-new") {
@@ -226,7 +249,8 @@ fun TypesScreen(
     }
 
     // ------------------------------------------------ 半屏「新建类型」
-    if (creating) {
+    // V2.67：AnimatedSheetHost 包一层 → 进退场动画
+    AnimatedSheetHost(state = if (creating) Unit else null) { _ ->
         NewTypeSheet(
             existingIds = rows.map { it.typeId },
             onDismiss = { creating = false },
@@ -237,7 +261,6 @@ fun TypesScreen(
                     if (ok) {
                         creating = false
                         reloadKey++
-                        reload()
                         snackbar.show("已新建类型「${label.ifBlank { typeId }}」· 立即可用")
                     } else {
                         // ⚠️ **失败要说明原因**（不吞异常、不做假成功）
@@ -249,83 +272,96 @@ fun TypesScreen(
     }
 
     // ------------------------------------------------ 半屏「类型顺序与删除」
+    // V2.67：AnimatedSheetHost 包一层 → 进退场动画（state = 当前类型行）
     val sheetId = sheetFor
-    if (sheetId != null) {
-        val index = rows.indexOfFirst { it.typeId == sheetId }
-        if (index >= 0) {
-            val row = rows[index]
-            ZNoteSheet(
-                onDismiss = { sheetFor = null },
-                title = "类型顺序与删除",
-                description = "类型顺序是本机 UI 状态 —— 只改本机排列，" +
-                    "不写进数据、不跨端同步。",
-            ) {
-                Column(modifier = Modifier.padding(horizontal = Space.xl)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        ZNoteButton(
-                            text = "上移",
-                            primary = false,
-                            enabled = index > 0,
-                            modifier = Modifier.weight(1f),
-                            onClick = { moveType(sheetId, -1) },
-                        )
-                        ZNoteButton(
-                            text = "下移",
-                            primary = false,
-                            enabled = index < rows.size - 1,
-                            modifier = Modifier.weight(1f),
-                            onClick = { moveType(sheetId, 1) },
-                        )
-                    }
-                    Spacer(Modifier.height(Space.sm))
+    val sheetRow = if (sheetId != null) rows.firstOrNull { it.typeId == sheetId } else null
+    if (sheetId != null && sheetRow == null) {
+        // 类型在重排 / 删除后消失 → 关掉半屏，不留死面板
+        LaunchedEffect(sheetId) { sheetFor = null }
+    }
+    AnimatedSheetHost(state = sheetRow) { row ->
+        val index = rows.indexOfFirst { it.typeId == row.typeId }
+        ZNoteSheet(
+            onDismiss = { sheetFor = null },
+            title = "类型顺序与删除",
+            description = "类型顺序是本机 UI 状态 —— 只改本机排列，" +
+                "不写进数据、不跨端同步。",
+        ) {
+            Column(modifier = Modifier.padding(horizontal = Space.xl)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                     ZNoteButton(
-                        text = "关闭",
+                        text = "上移",
+                        primary = false,
+                        enabled = index > 0,
+                        modifier = Modifier.weight(1f),
+                        onClick = { moveType(row.typeId, -1) },
+                    )
+                    ZNoteButton(
+                        text = "下移",
+                        primary = false,
+                        enabled = index >= 0 && index < rows.size - 1,
+                        modifier = Modifier.weight(1f),
+                        onClick = { moveType(row.typeId, 1) },
+                    )
+                }
+                Spacer(Modifier.height(Space.sm))
+                ZNoteButton(
+                    text = "关闭",
+                    primary = false,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { sheetFor = null },
+                )
+                Spacer(Modifier.height(Space.sm))
+                // ⚠️ **出厂默认类型不可删** —— 它是捕获的固定落点（决策见交付说明）
+                if (row.typeId == NoteStore.DEFAULT_TYPE_ID) {
+                    Text(
+                        text = "「${row.label}」是出厂默认类型 —— 捕获的固定落点，不能删除。",
+                        style = ZNoteType.BodySmall,
+                        color = LocalZNotePalette.current.textSecondary,
+                    )
+                } else {
+                    ZNoteButton(
+                        text = "删除类型",
                         primary = false,
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = { sheetFor = null },
+                        onClick = {
+                            sheetFor = null
+                            deletingFor = row.typeId
+                        },
                     )
-                    Spacer(Modifier.height(Space.sm))
-                    // ⚠️ **出厂默认类型不可删** —— 它是捕获的固定落点（决策见交付说明）
-                    if (row.typeId == NoteStore.DEFAULT_TYPE_ID) {
-                        Text(
-                            text = "「${row.label}」是出厂默认类型 —— 捕获的固定落点，不能删除。",
-                            style = ZNoteType.BodySmall,
-                            color = LocalZNotePalette.current.textSecondary,
-                        )
-                    } else {
-                        ZNoteButton(
-                            text = "删除类型",
-                            primary = false,
-                            modifier = Modifier.fillMaxWidth(),
-                            onClick = {
-                                sheetFor = null
-                                deletingFor = sheetId
-                            },
-                        )
-                    }
                 }
             }
-        } else {
-            // 类型在重排 / 删除后消失 → 关掉半屏，不留死面板
-            LaunchedEffect(sheetId) { sheetFor = null }
         }
     }
 
+    // ------------------------------------------------ 半屏「编辑类型」（V2.70：改名 / 增属性）
+    val editingRow = if (editingType != null) rows.firstOrNull { it.typeId == editingType } else null
+    AnimatedSheetHost(state = editingRow) { row ->
+        TypeEditSheet(
+            store = store,
+            row = row,
+            onDismiss = { editingType = null },
+            onChanged = { reloadKey++ },
+            snackbar = snackbar,
+        )
+    }
+
     // ------------------------------------------------ 确认删除对话框
+    // V2.67：AnimatedDialogHost 包一层 → 淡入淡出
     val deletingId = deletingFor
-    if (deletingId != null) {
-        val row = rows.firstOrNull { it.typeId == deletingId }
+    AnimatedDialogHost(state = deletingId) { id ->
+        val row = rows.firstOrNull { it.typeId == id }
         // ⚠️ **计数走真实查询**（只数不写，决策①）
         // ⚠️ **不在组合期查库** → 打开对话框时查一次，存进状态。
         // ⚠️ 用 `countByType`（`COUNT(*)`，无 LIMIT）—— 不能用 `listByType(...).size`：
         //    那条查询带 LIMIT，超过上限后数字是错的。
-        var itemCount by remember(deletingId) { mutableStateOf(0) }
-        LaunchedEffect(deletingId) {
-            itemCount = withContext(Dispatchers.IO) { store.countByType(deletingId) }
+        var itemCount by remember(id) { mutableStateOf(0) }
+        LaunchedEffect(id) {
+            itemCount = withContext(Dispatchers.IO) { store.countByType(id) }
         }
         val impact = TypeDraft.deleteImpact(
             itemCount = itemCount,
-            typeLabel = row?.label ?: deletingId,
+            typeLabel = row?.label ?: id,
         )
         ZNoteDialog(
             title = "删除类型「${impact.typeLabel}」？",
@@ -338,10 +374,9 @@ fun TypesScreen(
                     onClick = {
                         deletingFor = null
                         scope.launch {
-                            val ok = withContext(Dispatchers.IO) { store.deleteType(deletingId) }
+                            val ok = withContext(Dispatchers.IO) { store.deleteType(id) }
                             if (ok) {
                                 reloadKey++
-                                reload()
                                 // ⚠️ **可撤销** —— 块级墓碑 → `restoreType` 翻回来
                                 snackbar.show(
                                     message = "已删除类型 · 条目保留",
@@ -349,11 +384,10 @@ fun TypesScreen(
                                 ) {
                                     scope.launch {
                                         val restored = withContext(Dispatchers.IO) {
-                                            store.restoreType(deletingId)
+                                            store.restoreType(id)
                                         }
                                         if (restored) {
                                             reloadKey++
-                                            reload()
                                             snackbar.show("已恢复类型")
                                         } else {
                                             snackbar.show("恢复失败")
@@ -384,10 +418,17 @@ private fun TypeRowCard(
     percent: Int,
     color: Color,
     onGrip: () -> Unit,
+    onEdit: () -> Unit,
 ) {
     val p = LocalZNotePalette.current
     GlassSurface(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(Space.md)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                // V2.70：点行本体 = 编辑类型（grip 的 clickable 在子节点，点击优先消费）
+                .clickable(onClick = onEdit)
+                .padding(Space.md),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 // ⚠️ **grip「⣿」** —— 与 `PlanCard` 的 grip 同一形态（原型 `.prop-row` 的 `⣿`）
                 Text(
@@ -568,3 +609,371 @@ private data class TypeRow(
     /** 属性数 —— 展示要求里的「类型名 + 属性数 + 条目数」。 */
     val propCount: Int,
 )
+
+// ---------------------------------------------------------------- 编辑类型（V2.70）
+
+/**
+ * 「新增属性」可选的 7 种值类型（V2.71 起补上 ENUM 与 REF）。
+ * ENUM 的选项在表单里用「逗号分隔的文字」输入：中文写 label，
+ * 存储字面量自动生成 `v1..vN`（`TypeDefCodec.validate` 要求字面量是 ASCII 标识符）。
+ */
+private val ADDABLE_VALUE_TYPES = listOf(
+    ValueType.TEXT, ValueType.NUM, ValueType.DATE, ValueType.BOOL,
+    ValueType.TAGS, ValueType.ENUM, ValueType.REF,
+)
+
+/** ValueType 的中文名。 */
+private fun valueTypeLabel(t: ValueType): String = when (t) {
+    ValueType.TEXT -> "文本"
+    ValueType.NUM -> "数字"
+    ValueType.BOOL -> "开关"
+    ValueType.DATE -> "日期"
+    ValueType.TAGS -> "标签"
+    ValueType.REF -> "引用"
+    ValueType.ENUM -> "枚举"
+}
+
+/** 新增属性时按值类型给一个默认的 ui_hint（用户不选这个技术概念）。 */
+private fun uiHintForType(t: ValueType): UiHint = when (t) {
+    ValueType.NUM -> UiHint.COUNTER
+    ValueType.TAGS -> UiHint.CHIP
+    else -> UiHint.ROW
+}
+
+/**
+ * 「编辑类型」半屏 —— **V2.70**（S10 类型编辑的最小落点：改名 + 新增属性）。
+ *
+ * ⚠️ **不做**：删除 / 修改已有属性 —— 那要写属性级墓碑、还牵动条目里已有的值（另一个量级）。
+ */
+@Composable
+private fun TypeEditSheet(
+    store: NoteStore,
+    row: TypeRow,
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit,
+    snackbar: SnackbarController,
+) {
+    val palette = LocalZNotePalette.current
+    val scope = rememberCoroutineScope()
+
+    // 名称草稿（改名成功后 row.label 变 → remember key 变 → 草稿跟着重置）
+    var labelDraft by remember(row.typeId, row.label) { mutableStateOf(row.label) }
+    var savingName by remember { mutableStateOf(false) }
+
+    // 新增属性表单
+    var showAdd by remember { mutableStateOf(false) }
+    var propLabel by remember { mutableStateOf("") }
+    var propKey by remember { mutableStateOf("") }
+    var propType by remember { mutableStateOf(ValueType.TEXT) }
+    var adding by remember { mutableStateOf(false) }
+    // 新增 ENUM 属性时的选项草稿（逗号分隔）
+    var enumOptions by remember { mutableStateOf("") }
+
+    // V2.71：点属性行 → 改显示名 / 删除属性
+    var editingPropKey by remember { mutableStateOf<String?>(null) }
+    var propRename by remember { mutableStateOf("") }
+    var propBusy by remember { mutableStateOf(false) }
+    var removingProp by remember { mutableStateOf<PropDef?>(null) }
+
+    val props = store.type(row.typeId)?.props.orEmpty()
+
+    ZNoteSheet(
+        onDismiss = onDismiss,
+        title = "编辑类型",
+        description = "可改类型名；点属性行可改显示名 / 删除；可新增属性",
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Space.xl),
+        ) {
+            Text(text = "类型名", style = ZNoteType.Label, color = palette.textSecondary)
+            Spacer(Modifier.height(Space.xs))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            ) {
+                ZNoteTextField(
+                    value = labelDraft,
+                    onValueChange = { labelDraft = it },
+                    placeholder = row.typeId,
+                    modifier = Modifier.weight(1f),
+                )
+                ZNoteButton(
+                    text = "保存名称",
+                    enabled = labelDraft.trim().isNotEmpty() &&
+                        labelDraft.trim() != row.label && !savingName,
+                    onClick = {
+                        val next = labelDraft.trim()
+                        savingName = true
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) {
+                                store.renameType(row.typeId, next)
+                            }
+                            savingName = false
+                            if (ok) {
+                                onChanged()
+                                snackbar.show("已改名为「$next」")
+                            } else {
+                                snackbar.show("改名失败")
+                            }
+                        }
+                    },
+                )
+            }
+            Spacer(Modifier.height(Space.xs))
+            Text(
+                text = "type_id：${row.typeId}（创建后不可改 —— 条目按它归属）",
+                style = ZNoteType.Caption,
+                color = palette.textTertiary,
+            )
+
+            Spacer(Modifier.height(Space.lg))
+            ZNoteDivider()
+            Spacer(Modifier.height(Space.sm))
+
+            SectionLabel(text = "属性", trailing = "${props.size} 个")
+            for (prop in props) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    // V2.71：点属性行 → 展开「改显示名 / 删除属性」编辑区
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                editingPropKey = if (editingPropKey == prop.key) null else prop.key
+                                propRename = prop.label
+                            }
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(text = prop.label, style = ZNoteType.Body, color = palette.textPrimary)
+                        Spacer(Modifier.width(Space.sm))
+                        Text(text = prop.key, style = ZNoteType.Caption, color = palette.textTertiary)
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = valueTypeLabel(prop.valueType),
+                            style = ZNoteType.Caption,
+                            color = palette.textSecondary,
+                        )
+                    }
+                    if (editingPropKey == prop.key) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                        ) {
+                            ZNoteTextField(
+                                value = propRename,
+                                onValueChange = { propRename = it },
+                                placeholder = prop.label,
+                                modifier = Modifier.weight(1f),
+                            )
+                            ZNoteButton(
+                                text = "保存",
+                                enabled = propRename.trim().isNotEmpty() &&
+                                    propRename.trim() != prop.label && !propBusy,
+                                onClick = {
+                                    val next = propRename.trim()
+                                    propBusy = true
+                                    scope.launch {
+                                        val ok = withContext(Dispatchers.IO) {
+                                            store.renameTypeProp(row.typeId, prop.key, next)
+                                        }
+                                        propBusy = false
+                                        if (ok) {
+                                            onChanged()
+                                            snackbar.show("属性已改名为「$next」")
+                                        } else {
+                                            snackbar.show("改名失败")
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                        Spacer(Modifier.height(Space.xs))
+                        Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            ZNoteButton(
+                                text = "删除属性",
+                                primary = false,
+                                modifier = Modifier.weight(1f),
+                                onClick = { removingProp = prop },
+                            )
+                            ZNoteButton(
+                                text = "收起",
+                                primary = false,
+                                modifier = Modifier.weight(1f),
+                                onClick = { editingPropKey = null },
+                            )
+                        }
+                        Spacer(Modifier.height(Space.sm))
+                    }
+                }
+            }
+            Spacer(Modifier.height(Space.sm))
+
+            if (!showAdd) {
+                ZNoteButton(
+                    text = "＋ 新增属性",
+                    primary = false,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = { showAdd = true },
+                )
+            } else {
+                Text(text = "新增属性", style = ZNoteType.Label, color = palette.textSecondary)
+                Spacer(Modifier.height(Space.xs))
+                ZNoteTextField(
+                    value = propLabel,
+                    onValueChange = { propLabel = it },
+                    placeholder = "属性名（例如：评分）",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(Space.sm))
+                ZNoteTextField(
+                    value = propKey,
+                    onValueChange = { propKey = it },
+                    placeholder = "属性 key（英文，例如：rating）",
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(Space.sm))
+                Text(text = "值类型", style = ZNoteType.Label, color = palette.textSecondary)
+                Spacer(Modifier.height(Space.xs))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                    verticalArrangement = Arrangement.spacedBy(Space.sm),
+                ) {
+                    for (t in ADDABLE_VALUE_TYPES) {
+                        PropChip(
+                            text = valueTypeLabel(t),
+                            selected = propType == t,
+                            onClick = { propType = t },
+                        )
+                    }
+                }
+                if (propType == ValueType.ENUM) {
+                    Spacer(Modifier.height(Space.sm))
+                    ZNoteTextField(
+                        value = enumOptions,
+                        onValueChange = { enumOptions = it },
+                        placeholder = "选项（逗号分隔，例如：高,中,低）",
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                val k = propKey.trim()
+                val opts = enumOptions.split(',', '，').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                val keyError = when {
+                    k.isEmpty() -> null
+                    !TypeDefCodec.isValidIdentifier(k) -> "key 只能用英文字母、数字、下划线或连字符"
+                    props.any { it.key == k } -> "key「$k」已存在，换一个"
+                    else -> null
+                }
+                val enumError = if (propType == ValueType.ENUM && opts.isEmpty()) {
+                    "枚举至少要写一个选项（逗号分隔）"
+                } else {
+                    null
+                }
+                val formError = keyError ?: enumError
+                if (formError != null) {
+                    Spacer(Modifier.height(Space.xs))
+                    Text(text = formError, style = ZNoteType.BodySmall, color = palette.brandDanger)
+                }
+                Spacer(Modifier.height(Space.sm))
+                Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
+                    ZNoteButton(
+                        text = "取消",
+                        primary = false,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            showAdd = false
+                            propLabel = ""
+                            propKey = ""
+                            enumOptions = ""
+                        },
+                    )
+                    ZNoteButton(
+                        text = "添加",
+                        modifier = Modifier.weight(1f),
+                        enabled = propLabel.trim().isNotEmpty() && k.isNotEmpty() &&
+                            formError == null && !adding,
+                        onClick = {
+                            val prop = PropDef(
+                                key = k,
+                                label = propLabel.trim(),
+                                valueType = propType,
+                                // ENUM：中文写 label，存储字面量自动生成 v1..vN（validate 要求 ASCII）
+                                values = if (propType == ValueType.ENUM) {
+                                    opts.mapIndexed { i, lab ->
+                                        ValueOption(
+                                            value = "v${i + 1}",
+                                            label = lab,
+                                            color = null,
+                                            terminal = false,
+                                            order = i,
+                                        )
+                                    }
+                                } else {
+                                    emptyList()
+                                },
+                                required = false,
+                                writer = Writer.USER,
+                                uiHint = uiHintForType(propType),
+                                defaultValue = null,
+                                maxLen = null,
+                            )
+                            adding = true
+                            scope.launch {
+                                val ok = withContext(Dispatchers.IO) {
+                                    store.addTypeProp(row.typeId, prop)
+                                }
+                                adding = false
+                                if (ok) {
+                                    onChanged()
+                                    snackbar.show("已添加属性「${prop.label}」")
+                                    showAdd = false
+                                    propLabel = ""
+                                    propKey = ""
+                                    enumOptions = ""
+                                } else {
+                                    snackbar.show("添加失败")
+                                }
+                            }
+                        },
+                    )
+                }
+            }
+            Spacer(Modifier.height(Sheet.bottomPadding))
+        }
+    }
+
+    // ---- 删除属性确认（V2.71）----
+    AnimatedDialogHost(state = removingProp) { prop ->
+        ZNoteDialog(
+            title = "删除属性「${prop.label}」？",
+            body = "它会从类型定义里移除（写墓碑，不是物理删除）。\n\n" +
+                "条目里已有的值不会消失 —— 只是这个属性不再显示。删除后暂不支持撤销。",
+            onDismiss = { removingProp = null },
+            actions = {
+                ZNoteDialogTextAction(text = "取消", onClick = { removingProp = null })
+                ZNoteDialogPrimaryAction(
+                    text = "删除",
+                    onClick = {
+                        val key = prop.key
+                        val label = prop.label
+                        removingProp = null
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) {
+                                store.removeTypeProp(row.typeId, key)
+                            }
+                            if (ok) {
+                                onChanged()
+                                if (editingPropKey == key) editingPropKey = null
+                                snackbar.show("已删除属性「$label」")
+                            } else {
+                                snackbar.show("删除失败")
+                            }
+                        }
+                    },
+                )
+            },
+        )
+    }
+}

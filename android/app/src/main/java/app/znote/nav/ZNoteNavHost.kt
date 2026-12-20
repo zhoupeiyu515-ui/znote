@@ -19,6 +19,8 @@ import app.znote.ui.CaptureSettingsScreen
 import app.znote.ui.HomeScreen
 import app.znote.ui.InboxScreen
 import app.znote.ui.MeScreen
+import app.znote.ui.OnboardingScreen
+import app.znote.ui.PrivacyScreen
 import app.znote.ui.TypesScreen
 import app.znote.ui.SnackbarController
 import app.znote.ui.ExportScreen
@@ -46,6 +48,13 @@ fun ZNoteNavHost(
     onThemeModeChange: (ThemeMode) -> Unit,
     /** 「记一条」半屏 —— App 内 FAB / 空态「记一条」按钮的统一出口。 */
     onQuickCapture: () -> Unit = {},
+    /**
+     * 起始目的地。
+     *
+     * 默认 [Routes.HOME]（老调用点不用改）。**首次启动**时由 `MainActivity` 传
+     * [Routes.ONBOARDING] —— 判定条件见 `MainActivity` 的 `isFirstLaunch`。
+     */
+    startDestination: String = Routes.HOME,
     modifier: Modifier = Modifier,
 ) {
     // ⚠⚠⚠ **builder lambda 必须是稳定引用** —— 见文件头注释。
@@ -70,7 +79,7 @@ fun ZNoteNavHost(
 
     NavHost(
         navController = navController,
-        startDestination = Routes.HOME,
+        startDestination = startDestination,
         modifier = modifier,
         builder = builder,
     )
@@ -96,12 +105,37 @@ private fun navGraphBuilder(
     onThemeModeChange: (ThemeMode) -> Unit,
     onQuickCapture: () -> Unit,
 ): NavGraphBuilder.() -> Unit = {
+    // ------------------------------------------------- S22 首次设置向导（B-1d）
+    //
+    // ⚠️ **它是首次启动的起点**（`MainActivity` 传 `startDestination = ONBOARDING`），
+    //    所以注册在最前面。**不在 `Routes.TABS` 里** → `tabIndex = -1` → 没有底栏
+    //    （一次性流程不该让人中途跳走）。
+    //
+    // ⚠️ **完成时 `popUpTo(ONBOARDING) { inclusive = true }`** —— 把向导本身从栈里
+    //    弹掉：否则返回键会退回向导（已经设完了，再看到它是死路）。
+    composable(
+        route = Routes.ONBOARDING,
+        enterTransition = { Motion.crossFadeUp() },
+        exitTransition = { Motion.crossFadeOut() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
+        popExitTransition = { Motion.crossFadeOut() },
+    ) {
+        OnboardingScreen(
+            store = store,
+            onDone = {
+                navController.navigate(Routes.HOME) {
+                    popUpTo(Routes.ONBOARDING) { inclusive = true }
+                }
+            },
+        )
+    }
+
     // ------------------------------------------------------------- S01 首屏
     composable(
         route = Routes.HOME,
         enterTransition = { Motion.crossFadeUp() },
         exitTransition = { Motion.crossFadeOut() },
-        popEnterTransition = { Motion.crossFadeUp() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
         popExitTransition = { Motion.crossFadeOut() },
     ) {
         HomeScreen(
@@ -119,7 +153,15 @@ private fun navGraphBuilder(
                 }
             },
             // 刊头「N 项今天到期」→ S04 的「已逾期」预置视图（原型 `:2642` 的 `#/view/overdue`）
-            onOpenView = { viewId -> navController.navigate(Routes.view(viewId)) },
+            // ⚠️ 走 S04「全部」的正路由 `all?view=`（底栏第 3 格高亮）。
+            //    旧写法 `Routes.view(viewId)` 是**别名路由**，不在 `Routes.TABS` 里 →
+            //    `MainActivity` 的 tabIndex = -1 → 底栏整条消失，层级不对（V2.67 修）。
+            onOpenView = { viewId ->
+                navController.navigate(Routes.all(viewId)) {
+                    popUpTo(Routes.HOME) { saveState = true }
+                    launchSingleTop = true
+                }
+            },
             onQuickCapture = onQuickCapture,
         )
     }
@@ -129,7 +171,7 @@ private fun navGraphBuilder(
         route = Routes.INBOX,
         enterTransition = { Motion.crossFadeUp() },
         exitTransition = { Motion.crossFadeOut() },
-        popEnterTransition = { Motion.crossFadeUp() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
         popExitTransition = { Motion.crossFadeOut() },
     ) {
         InboxScreen(
@@ -137,6 +179,8 @@ private fun navGraphBuilder(
             refreshToken = refreshToken(),
             snackbar = snackbar(),
             onQuickCapture = onQuickCapture,
+            // 待整理 → 详情（V2.67：此前整卡点击只能多选，条目打不开详情）
+            onOpen = { id -> navController.navigate(Routes.block(id)) },
         )
     }
 
@@ -162,7 +206,7 @@ private fun navGraphBuilder(
         ),
         enterTransition = { Motion.crossFadeUp() },
         exitTransition = { Motion.crossFadeOut() },
-        popEnterTransition = { Motion.crossFadeUp() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
         popExitTransition = { Motion.crossFadeOut() },
     ) { entry ->
         AllScreen(
@@ -188,7 +232,7 @@ private fun navGraphBuilder(
         route = Routes.TIMELINE,
         enterTransition = { Motion.crossFadeUp() },
         exitTransition = { Motion.crossFadeOut() },
-        popEnterTransition = { Motion.crossFadeUp() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
         popExitTransition = { Motion.crossFadeOut() },
     ) {
         AllScreen(
@@ -210,7 +254,7 @@ private fun navGraphBuilder(
         route = Routes.TYPES,
         enterTransition = { Motion.crossFadeUp() },
         exitTransition = { Motion.crossFadeOut() },
-        popEnterTransition = { Motion.crossFadeUp() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
         popExitTransition = { Motion.crossFadeOut() },
     ) {
         TypesScreen(
@@ -219,6 +263,8 @@ private fun navGraphBuilder(
             // ⚠️ **Snackbar 挂在 NavHost 之上**（`MainActivity`）→ 删除类型的「撤销」在
             //    离开本页后仍可按（与 `InboxScreen` / `BlockDetailScreen` 同一机制）。
             snackbar = snackbar(),
+            // 二级页 → 顶栏返回键（V2.67）
+            onBack = { navController.popBackStack() },
         )
     }
 
@@ -227,7 +273,7 @@ private fun navGraphBuilder(
         route = Routes.ME,
         enterTransition = { Motion.crossFadeUp() },
         exitTransition = { Motion.crossFadeOut() },
-        popEnterTransition = { Motion.crossFadeUp() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
         popExitTransition = { Motion.crossFadeOut() },
     ) {
         MeScreen(
@@ -240,7 +286,9 @@ private fun navGraphBuilder(
             onOpenCapture = { navController.navigate(Routes.SETTINGS_CAPTURE) },
             // ⚠️ **S09 的入口 = S13 我的 → 类型管理**（`SPEC-screens.md:324`）
             onOpenTypes = { navController.navigate(Routes.TYPES) },
-            snackbar = snackbar(),
+            // S17 隐私与明文窗口（两档明文开关）—— 返回本屏时摘要会重算（ON_RESUME）
+            onOpenPrivacy = { navController.navigate(Routes.SETTINGS_PRIVACY) },
+            // V2.68：不再传 snackbar —— 「我的」里的未落地 3 行是不可点的占位（即将推出）
         )
     }
 
@@ -287,19 +335,24 @@ private fun navGraphBuilder(
         arguments = listOf(navArgument("id") { type = NavType.StringType }),
         enterTransition = { Motion.crossFadeUp() },
         exitTransition = { Motion.crossFadeOut() },
-        popEnterTransition = { Motion.crossFadeUp() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
         popExitTransition = { Motion.crossFadeOut() },
     ) { entry ->
+        val currentBlockId = entry.arguments?.getString("id").orEmpty()
         BlockDetailScreen(
             store = store,
-            blockId = entry.arguments?.getString("id").orEmpty(),
+            blockId = currentBlockId,
             snackbar = snackbar(),
             onBack = { navController.popBackStack() },
             onDeleted = { navController.popBackStack() },
             // ⚠️ **反向链接 / 来源行跳转**（T-P0-07）：跳到另一个条目详情。
-            //    ⚠️ 用 `launchSingleTop` —— 同一个条目不叠栈（连点两下不会开两屏）。
+            //    ⚠️ **不再用 `launchSingleTop`**（V2.67 修）：Navigation 的 singleTop 只比较
+            //    destination、**不比较参数** → 从 A 的「关联」点进 B 会**替换** A 的 entry，
+            //    返回键直接回 A 的上一级（跳过 A）。这里改成：同 id 不重复导航，其余正常入栈。
             onOpenBlock = { id ->
-                navController.navigate(Routes.block(id)) { launchSingleTop = true }
+                if (id != currentBlockId) {
+                    navController.navigate(Routes.block(id))
+                }
             },
         )
     }
@@ -309,7 +362,7 @@ private fun navGraphBuilder(
         route = Routes.TRASH,
         enterTransition = { Motion.crossFadeUp() },
         exitTransition = { Motion.crossFadeOut() },
-        popEnterTransition = { Motion.crossFadeUp() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
         popExitTransition = { Motion.crossFadeOut() },
     ) {
         TrashScreen(
@@ -325,7 +378,7 @@ private fun navGraphBuilder(
         arguments = listOf(navArgument("viewId") { type = NavType.StringType }),
         enterTransition = { Motion.crossFadeUp() },
         exitTransition = { Motion.crossFadeOut() },
-        popEnterTransition = { Motion.crossFadeUp() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
         popExitTransition = { Motion.crossFadeOut() },
     ) { entry ->
         // 旧 `view/{viewId}` 路由 = **别名**，与 `all?view=` 渲染同一屏
@@ -349,10 +402,24 @@ private fun navGraphBuilder(
         route = Routes.SETTINGS_CAPTURE,
         enterTransition = { Motion.crossFadeUp() },
         exitTransition = { Motion.crossFadeOut() },
-        popEnterTransition = { Motion.crossFadeUp() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
         popExitTransition = { Motion.crossFadeOut() },
     ) {
         CaptureSettingsScreen(onBack = { navController.popBackStack() })
+    }
+
+    // ----------------------------------------------- S17 隐私与明文窗口（D32）
+    //
+    // ⚠️ 本屏**只写本机偏好**（`data/PrivacyStore`）—— 真正的 AI 出设备行为属阶段 D，
+    //    敏感数据模式（按类型标记）也未落地（屏上是不可点的占位行，不是死按钮）。
+    composable(
+        route = Routes.SETTINGS_PRIVACY,
+        enterTransition = { Motion.crossFadeUp() },
+        exitTransition = { Motion.crossFadeOut() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
+        popExitTransition = { Motion.crossFadeOut() },
+    ) {
+        PrivacyScreen(onBack = { navController.popBackStack() })
     }
 
     // ------------------------------------------------------------- S18 导出
@@ -360,7 +427,7 @@ private fun navGraphBuilder(
         route = Routes.SETTINGS_EXPORT,
         enterTransition = { Motion.crossFadeUp() },
         exitTransition = { Motion.crossFadeOut() },
-        popEnterTransition = { Motion.crossFadeUp() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
         popExitTransition = { Motion.crossFadeOut() },
     ) {
         ExportScreen(
@@ -375,7 +442,7 @@ private fun navGraphBuilder(
         route = Routes.SETTINGS_ABOUT,
         enterTransition = { Motion.crossFadeUp() },
         exitTransition = { Motion.crossFadeOut() },
-        popEnterTransition = { Motion.crossFadeUp() },
+        popEnterTransition = { Motion.crossFadeFromTop() },
         popExitTransition = { Motion.crossFadeOut() },
     ) {
         AboutUpdateScreen(onBack = { navController.popBackStack() })

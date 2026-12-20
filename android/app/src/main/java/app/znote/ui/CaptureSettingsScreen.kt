@@ -30,7 +30,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import app.znote.capture.CaptureEntries
 import app.znote.capture.CaptureShortcut
 import app.znote.capture.CaptureWidgetProvider
-import app.znote.theme.Dock
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
 import app.znote.theme.LocalZNotePalette
@@ -121,8 +120,9 @@ fun CaptureSettingsScreen(
                 Spacer(Modifier.height(Space.md))
             }
 
-            // 底栏是浮层 —— 内容让出它的高度，末条不被压住
-            Spacer(Modifier.height(Dock.height + Dock.bottomMargin + Space.xxl))
+            // V2.67：本页是从「我的」进入的二级页（底栏不显示）→ 不再预留底栏高度，
+            //        只留普通底部余量（原来有一整条 Dock 高度的空白）
+            Spacer(Modifier.height(Space.xxl))
         }
     }
 }

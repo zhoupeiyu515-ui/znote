@@ -1,10 +1,13 @@
 package app.znote.ui
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -58,6 +61,7 @@ import app.znote.theme.ZNoteIcon
 import app.znote.theme.ZNoteType
 import app.znote.theme.statusColorOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
@@ -72,6 +76,9 @@ import java.time.ZoneId
  * `SPEC-screens.md` INV-N2「时间线 / 按类型 / 筛选是 S04 内的视图切换」。
  */
 const val TIMELINE_VIEW = "timeline"
+
+/** 搜索结果上限（与 `NoteStore.search` 的默认 limit 同值）—— 命中数达到它时顶栏写明「仅前 N 条」。 */
+private const val SEARCH_LIMIT = 50
 
 /**
  * **「按类型」tab 的视图 ID** —— 原型 `#/view/type` 的落点。
@@ -183,8 +190,13 @@ fun AllScreen(
 
     // ⚠️ `refreshToken` 进 key：捕获页保存 / 回收站恢复后返回，列表要刷新
     // ⚠️ **key 用 `currentViewId`（屏内状态）而非路由参数 `viewId`** —— 切视图改的是屏内状态。
+    // 是否已经完成过一次加载 —— 只有「首次」才进空白加载态（V2.67）
+    var everLoaded by remember { mutableStateOf(false) }
     LaunchedEffect(currentViewId, refreshToken) {
-        loaded = false
+        // ⚠️ V2.67：切视图 / 刷新时**不再**把 loaded 置回 false ——
+        //    之前每次切视图都先 loaded=false → AnimatedContent 的 200ms 转场里淡入的是空白，
+        //    等 IO 回来内容再硬切出来，转场等于白播。现在保留旧列表直到新数据到位。
+        if (!everLoaded) loaded = false
         blocks = withContext(Dispatchers.IO) {
             if (isTimeline || isByType) store.listRecent(200) else runView(store, currentViewId)
         }
@@ -192,6 +204,7 @@ fun AllScreen(
             types = withContext(Dispatchers.IO) { store.allTypesForExport() }
         }
         loaded = true
+        everLoaded = true
     }
 
     // ⚠️ **搜索就地过滤，不换屏**（`SPEC-screens.md:201`）—— 只重查库，不导航。
@@ -203,8 +216,10 @@ fun AllScreen(
             searchLoaded = true
             return@LaunchedEffect
         }
+        // ⚠️ V2.67：180ms 防抖 —— 原来每敲一个字就查一次库，且查询期间结果区被清空 → 闪
+        delay(180)
         searchLoaded = false
-        hits = withContext(Dispatchers.IO) { store.search(q) }
+        hits = withContext(Dispatchers.IO) { store.search(q, SEARCH_LIMIT) }
         searchLoaded = true
     }
 
@@ -242,7 +257,9 @@ fun AllScreen(
                     searching -> if (!searchLoaded) {
                         "搜索中…"
                     } else {
-                        "「$query」· ${shown.size} 条"
+                        // V2.70：命中了整页上限（50）时如实写「仅前 50 条」—— 否则用户以为就这么多
+                        "「$query」· ${shown.size} 条" +
+                            if (hits.size >= SEARCH_LIMIT) " · 仅前 $SEARCH_LIMIT 条" else ""
                     }
                     !loaded -> "读取中…"
                     isTimeline -> if (selectedDay == null) {
@@ -280,40 +297,51 @@ fun AllScreen(
             // ---- 三视图 tab（原型 `tabs`）：时间线 / 按类型 / 筛选 ▾ ----
             // ⚠️ **切视图 = 改屏内状态 + 播内容转场**（T-P1-04 · `SPEC-ui.md` §3.3）。
             //    同时**同步回路由**（`onSelectView`）→ 深链/分享链接仍带着当前视图。
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                item(key = "tab-timeline") {
-                    ZNoteChip(
-                        text = "时间线",
-                        selected = activeTab == "timeline",
-                        onClick = { selectView(TIMELINE_VIEW) },
-                    )
-                }
-                item(key = "tab-by-type") {
-                    ZNoteChip(
-                        text = "按类型",
-                        selected = activeTab == BY_TYPE_VIEW,
-                        onClick = { selectView(BY_TYPE_VIEW) },
-                    )
-                }
-                item(key = "tab-filter") {
-                    ZNoteChip(
-                        text = "筛选 ▾",
-                        selected = activeTab == "filter",
-                        onClick = { selectView(lastFilterView) },
-                    )
-                }
-            }
-
-            // ---- 「筛选」tab 下的预置视图 chips（原型：进 filter 才显示 presets）----
-            if (activeTab == "filter") {
-                Spacer(Modifier.height(Space.xs))
+            // ⚠️ V2.67：**搜索态下隐藏视图 chips** —— 搜索态优先渲染（见下方 AnimatedContent），
+            //    此前 chips 仍可点 → 点了重播转场 + 重查库，但画面不变（空点一下）。
+            if (!searching) {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    items(filterViews, key = { it.id }) { view ->
+                    item(key = "tab-timeline") {
                         ZNoteChip(
-                            text = view.label,
-                            selected = view.id == currentViewId,
-                            onClick = { selectView(view.id) },
+                            text = "时间线",
+                            selected = activeTab == "timeline",
+                            onClick = { selectView(TIMELINE_VIEW) },
                         )
+                    }
+                    item(key = "tab-by-type") {
+                        ZNoteChip(
+                            text = "按类型",
+                            selected = activeTab == BY_TYPE_VIEW,
+                            onClick = { selectView(BY_TYPE_VIEW) },
+                        )
+                    }
+                    item(key = "tab-filter") {
+                        ZNoteChip(
+                            text = "筛选 ▾",
+                            selected = activeTab == "filter",
+                            onClick = { selectView(lastFilterView) },
+                        )
+                    }
+                }
+
+                // ---- 「筛选」tab 下的预置视图 chips（原型：进 filter 才显示 presets）----
+                // V2.67：出现/消失带展开动画（此前直接插入 → 列表整体往下跳）
+                AnimatedVisibility(
+                    visible = activeTab == "filter",
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut(),
+                ) {
+                    Column {
+                        Spacer(Modifier.height(Space.xs))
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
+                            items(filterViews, key = { it.id }) { view ->
+                                ZNoteChip(
+                                    text = view.label,
+                                    selected = view.id == currentViewId,
+                                    onClick = { selectView(view.id) },
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -369,7 +397,9 @@ fun AllScreen(
                 when {
                     // ⚠️ **搜索态优先** —— 有搜索词时，本屏显示的是搜索结果，不是视图列表。
                     key.isSearching -> when {
-                        !searchLoaded -> Unit
+                        // ⚠️ V2.67：首次搜索（还没有任何结果）时保持安静；**已有旧结果则继续显示**
+                        //    直到新结果返回 —— 原来 `!searchLoaded -> Unit` 每敲一个字清空一次 → 闪
+                        !searchLoaded && hits.isEmpty() -> Unit
                         searchEmpty != null -> ZNoteEmptyState(
                             title = searchEmpty.title,
                             description = searchEmpty.hint,
@@ -468,7 +498,8 @@ private fun SearchFilterChips(
     LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
         item(key = "chip-time") {
             ZNoteChip(
-                text = "按时间",
+                // V2.70：原名「按时间」看不出是排序还是筛选（实测用户困惑）→ 改成能读懂的状态名
+                text = "最新在前",
                 selected = filter.newestFirst,
                 onClick = onToggleNewest,
             )

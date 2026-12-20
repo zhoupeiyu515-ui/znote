@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import app.znote.R
 import app.znote.data.CaptureResult
 import app.znote.data.NoteStore
+import app.znote.data.defaultCaptureTypeId
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Space
 import app.znote.theme.ZNoteButton
@@ -90,6 +91,8 @@ fun QuickCaptureSheet(
                 singleLine = false,
                 errorText = tooLong,
                 focusRequester = focusRequester,
+                // V2.67：输入框撑满 weight 给的高度（此前只有一行高、下面空一大片）
+                fillHeight = true,
             )
             Row(
                 modifier = Modifier
@@ -110,7 +113,14 @@ fun QuickCaptureSheet(
                         val body = text.trim()
                         // 空输入无反应（E3）
                         if (body.isEmpty()) return@ZNoteButton
-                        when (val r = store.capture(body, source = SOURCE_SHEET)) {
+                        when (
+                            val r = store.capture(
+                                body,
+                                source = SOURCE_SHEET,
+                                // S22 首次设置里选的默认类型（没选 / 已被删 → 回落 `todo`）
+                                typeId = defaultCaptureTypeId(context, store),
+                            )
+                        ) {
                             is CaptureResult.Saved -> onSaved(r.blockId)
                             is CaptureResult.TooLong -> tooLong = context.getString(
                                 R.string.capture_too_long, r.chars, r.limitBytes,

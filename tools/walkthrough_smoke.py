@@ -200,6 +200,69 @@ class Driver:
         return _Ctx()
 
 
+def pass_onboarding(drv: Driver, timeout: float = 40.0) -> None:
+    """走出 S22 首次设置向导（V2.68 起 `--reset` 冷启动后的必经路，V2.70 补进脚本）。
+
+    五步：① 欢迎（开始）→ ② 恢复码（读 12 个词 → 打开「我已抄录」开关 → 下一步
+    → 抽查 3 个词：按「第 N 个词」的序号填回刚才的词表 → 下一步）→ ③ 默认类型（跳过）
+    → ④ 中继（下一步）→ ⑤ 明文出设备（完成）→ 今日屏。
+    """
+    words: dict[int, str] = {}
+    state = {"toggled": False}
+    t0 = time.time()
+    last_texts: list[str] = []
+    while time.time() - t0 < timeout:
+        ns = drv.dump()
+        texts = [n.text for n in ns]
+        last_texts = texts
+        joined = " ".join(texts)
+        # 到达今日屏 → 向导走完了
+        if any("项到期未完成" in t for t in texts):
+            return
+        # 首次启动的系统浮层（添加小部件 / 通知胶囊）
+        if "暂不" in texts:
+            drv.tap_text("暂不", exact=True); time.sleep(0.6); continue
+        if "取消" in texts and any("小部件" in t for t in texts):
+            drv.tap_text("取消", exact=True); time.sleep(0.6); continue
+        # 记住恢复码词表（抽查态会收起词表，题面只给序号）
+        for t in texts:
+            m = re.match(r"^(\d+)\.\s*([a-zA-Z]+)\s*$", t.strip())
+            if m:
+                words[int(m.group(1))] = m.group(2).lower()
+        if "开始" in texts:
+            drv.tap_text("开始", exact=True); time.sleep(0.8); continue
+        if "抽查 3 个词" in joined:
+            positions = []
+            for t in texts:
+                m = re.match(r"^第\s*(\d+)\s*个词$", t.strip())
+                if m:
+                    positions.append(int(m.group(1)))
+            edits = sorted([n for n in ns if n.cls.endswith("EditText")], key=lambda n: n.bounds[1])
+            for e, pos in zip(edits, positions):
+                drv.tap_node(e); time.sleep(0.3)
+                drv.input_text(words.get(pos, "")); time.sleep(0.25)
+            drv.tap_text("下一步", exact=True); time.sleep(0.9)
+            state["toggled"] = False   # 若抽查失败会回到抄录态（开关已被取消）→ 允许再开
+            continue
+        if "我已抄录并妥善保存" in texts:
+            if not state["toggled"]:
+                row = next(n for n in ns if n.text == "我已抄录并妥善保存")
+                sw = [n for n in ns if n.clickable and n.bounds[0] > row.bounds[0]
+                      and n.bounds[1] < row.bounds[3] + 40 and n.bounds[3] > row.bounds[1] - 40]
+                if sw:
+                    drv.tap_node(sw[0]); time.sleep(0.5)
+                    state["toggled"] = True
+            drv.tap_text("下一步", exact=True); time.sleep(0.8); continue
+        if "默认类型" in texts:
+            drv.tap_text("跳过", exact=True); time.sleep(0.7); continue
+        if "明文出设备" in texts:
+            drv.tap_text("完成", exact=True); time.sleep(1.0); continue
+        if "中继" in texts and "下一步" in texts:
+            drv.tap_text("下一步", exact=True); time.sleep(0.7); continue
+        time.sleep(0.5)
+    raise AssertionError("S22 向导超时没走完（最后看到的文字：" + str(last_texts[:8]) + "）")
+
+
 def ensure_home(drv: Driver) -> None:
     """回到「今日」屏（点底部今日 tab，或按返回键兜底）。"""
     for _ in range(8):
@@ -238,6 +301,8 @@ def run(drv: Driver, do_reset: bool) -> None:
                     time.sleep(0.8)
                 else:
                     break
+            # V2.68 起首次启动多了 S22 首次设置向导（欢迎 → 恢复码 → 抽查 → 默认类型 → 中继 → 明文）
+            pass_onboarding(drv)
     else:
         drv.shell("am", "start", "-n", ACTIVITY)
 

@@ -28,6 +28,7 @@ import app.znote.BuildConfig
 import app.znote.capture.CaptureEntries
 import app.znote.data.DEFAULT_TRASH_VISIBLE_DAYS
 import app.znote.data.NoteStore
+import app.znote.data.PrivacyStore
 import app.znote.theme.Dock
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
@@ -55,9 +56,12 @@ import kotlinx.coroutines.withContext
  * 段标      系统 → 外观与动效 / 唤醒与提醒 / 隐私与明文窗口 / 同步与加密 / 关于与更新
  * ```
  *
- * ⚠️ **9 行的内容一字不改**（原型 D44 明文）：行名与状态摘要照原型写；
- *    还没落地的屏（存储管理 / 唤醒与提醒 / 隐私与明文窗口 / 同步与加密）
- *    **不藏起来、不做死按钮** —— 点击用 Snackbar 明说「尚未落地」。
+ * ⚠️ **还没落地的 3 行**（存储管理 / 唤醒与提醒 / 同步与加密）
+ *    V2.68：从「可点 → Snackbar『尚未落地（Sxx）』」改为**不可点的占位行**
+ *    （meta 写「即将推出」、无 chevron）—— 多角色体验里新手点了 4 个都弹一句
+ *    `尚未落地（S26）` 的技术提示，像坏了的按钮。
+ *    ⚠️ **S17 隐私与明文窗口已于 V2.73 落地** → 从占位行改为**可点行**
+ *    （meta = 两档开关摘要 `PrivacyStore.summary`）。
  */
 @Composable
 fun MeScreen(
@@ -70,7 +74,8 @@ fun MeScreen(
     onOpenCapture: () -> Unit,
     /** S09 类型管理（`SPEC-screens.md:324`：S09 的入口 = S13 我的 → 类型管理）。 */
     onOpenTypes: () -> Unit,
-    snackbar: SnackbarController,
+    /** S17 隐私与明文窗口（两档明文开关 · D32）。 */
+    onOpenPrivacy: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showAppearance by remember { mutableStateOf(false) }
@@ -80,8 +85,15 @@ fun MeScreen(
     var captureReady by remember {
         mutableStateOf(CaptureEntries.readyCount(CaptureEntries.detect(context)))
     }
+    // ⚠️ **两档明文开关的摘要也要在返回本屏时刷新** —— 用户多半是「进 S17 拨开关 → 返回」，
+    //    只在组合期读一次的话，回到「我的」看到的还是旧摘要（看起来像开关没生效）。
+    val privacyStore = remember(context) { PrivacyStore(context) }
+    var privacySummary by remember {
+        mutableStateOf(PrivacyStore.summary(privacyStore.aiA, privacyStore.aiB))
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         captureReady = CaptureEntries.readyCount(CaptureEntries.detect(context))
+        privacySummary = PrivacyStore.summary(privacyStore.aiA, privacyStore.aiB)
     }
 
     // ⚠️ **类型数 / 回收站数都是真实读出来的**（数据会变，不能写死）。
@@ -170,11 +182,12 @@ fun MeScreen(
                 onClick = onOpenExport,
             )
             Spacer(Modifier.height(Space.sm))
+            // V2.68：未落地的 3 行 = 不可点的占位（meta 标「即将推出」，无 chevron）
+            //        —— 原来可点 → 弹 Snackbar「尚未落地（S26）」的技术提示（新手反馈像坏按钮）
+            //        ⚠️ V2.73 起 S17 隐私与明文窗口已落地 → 不在占位行之列（见下方「系统」段）
             GlassStrip(
                 title = "存储管理",
-                meta = "应用占用 · 可清理缓存",
-                chevron = true,
-                onClick = { snackbar.show("存储管理尚未落地（S26）") },
+                meta = "应用占用 · 可清理缓存 · 即将推出",
             )
 
             // ---- 系统 ----
@@ -188,23 +201,20 @@ fun MeScreen(
             Spacer(Modifier.height(Space.sm))
             GlassStrip(
                 title = "唤醒与提醒",
-                meta = "本地唤醒开 · 云端唤醒关",
-                chevron = true,
-                onClick = { snackbar.show("唤醒与提醒尚未落地（S15）") },
+                meta = "即将推出",
             )
             Spacer(Modifier.height(Space.sm))
+            // V2.73：S17 落地 → 从「即将推出」占位行改为可点行；meta = 两档开关摘要
             GlassStrip(
                 title = "隐私与明文窗口",
-                meta = "A 档关 · B 档关",
+                meta = privacySummary,
                 chevron = true,
-                onClick = { snackbar.show("隐私与明文窗口尚未落地（S17）") },
+                onClick = onOpenPrivacy,
             )
             Spacer(Modifier.height(Space.sm))
             GlassStrip(
                 title = "同步与加密",
-                meta = "阶段 C 启用",
-                chevron = true,
-                onClick = { snackbar.show("同步与加密尚未落地（S19）") },
+                meta = "即将推出",
             )
             Spacer(Modifier.height(Space.sm))
             GlassStrip(
@@ -218,7 +228,8 @@ fun MeScreen(
         }
     }
 
-    if (showAppearance) {
+    // V2.67：AnimatedDialogHost 包一层 → 淡入淡出
+    AnimatedDialogHost(state = if (showAppearance) Unit else null) { _ ->
         AppearanceDialog(
             current = themeMode,
             onSelect = onThemeModeChange,

@@ -10,10 +10,12 @@
 //!
 //! | 格式 | 用途 | 原则 |
 //! |---|---|---|
-//! | **JSON** | 完整镜像 —— 将来导入回填时可直接反序列化 | 字段级完整，含类型定义与墓碑元信息 |
+//! | **JSON** | 完整镜像 —— 可被 [`crate::import::parse_export_json`] 读回（D65） | 字段级完整，含类型定义与墓碑元信息 |
 //! | **Markdown** | 人类可读 —— 能用任何文本工具打开 | 按类型分组，属性按声明顺序 |
 //!
-//! ⚠️ **导出是单向的**（v1 不做导入回填）—— 但 JSON 的完整性是为**将来**留的。
+//! ⚠️ **JSON 是双向的**（D65：导出的 JSON 可导入回填，合并策略只增不改 ——
+//!    见 `docs/SPEC-core-model.md` §11.6）；**Markdown 仍是单向的**（人类可读格式，
+//!    不解析）。
 
 use crate::types::{Dir, PropDef, SortSpec, TypeDef, Value, ValueType};
 use std::collections::BTreeMap;

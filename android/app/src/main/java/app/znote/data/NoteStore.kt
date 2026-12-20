@@ -324,6 +324,98 @@ class NoteStore(private val db: ZNoteDb) {
         return ok
     }
 
+    /**
+     * 修改一个类型的显示名（V2.70）。
+     *
+     * 走 [TypeDefCodec.encode] **整份重写**（键值确定、幂等），不动属性 / 默认值 / schema_version。
+     * @return false = 类型不存在 / 新名为空 / 与原名相同（幂等，不写库）。
+     */
+    fun renameType(typeId: String, newLabel: String): Boolean {
+        val label = newLabel.trim()
+        if (label.isEmpty()) return false
+        val def = types[typeId] ?: return false
+        if (def.label == label) return false
+        return writeTypeDef(def.copy(label = label))
+    }
+
+    /**
+     * 给一个类型**新增一个属性**（V2.70 · S10 类型编辑的最小落点）。
+     *
+     * ⚠️ 校验：`key` 必须是合法标识符（与 type_id 同规则：ASCII `[A-Za-z0-9_-]{1,64}`）
+     *    且不与现有属性重复（重复 = 静默覆盖别人的属性，必须挡住）。
+     * ⚠️ 只**新增**、不删除 / 不改名已有属性 —— 删除属性要写属性级墓碑、并牵动条目里的
+     *    既有值，属于另一个量级的事（不做半吊子）。
+     */
+    fun addTypeProp(typeId: String, prop: PropDef): Boolean {
+        val def = types[typeId] ?: return false
+        if (!TypeDefCodec.isValidIdentifier(prop.key)) return false
+        if (def.props.any { it.key == prop.key }) return false
+        return writeTypeDef(def.copy(props = def.props + prop))
+    }
+
+    /**
+     * 修改一个已有属性的**显示名（label）**（V2.71）。
+     *
+     * ⚠️ **只改 label** —— 不改 `key`（条目里的值按 key 存，改了就失联）、
+     *    不改 `value_type`（已有值的类型会打架）。
+     * @return false = 类型 / 属性不存在、新名称为空、或与原名称相同（幂等，不写库）。
+     */
+    fun renameTypeProp(typeId: String, propKey: String, newLabel: String): Boolean {
+        val def = types[typeId] ?: return false
+        val label = newLabel.trim()
+        if (label.isEmpty()) return false
+        val current = def.props.firstOrNull { it.key == propKey } ?: return false
+        if (current.label == label) return false
+        val next = def.props.map { if (it.key == propKey) it.copy(label = label) else it }
+        return writeTypeDef(def.copy(props = next))
+    }
+
+    /**
+     * 从类型定义里**删除一个属性**（V2.71）。
+     *
+     * - 写**属性级墓碑**（`prop/<key>` 及 `prop/<key>/…` 的全部现存扁平键 + `default/<key>`）——
+     *   （注：这里不能写 Slash-Star，Kotlin 的块注释可嵌套，会开一个嵌套注释使整份文件解析失败。）
+     *   不是物理删除（墓碑保留，D14）。
+     * - 条目里该属性已有的值**不动**（只是该属性不再属于类型 → 详情页不再渲染它）。
+     * - ⚠️ `default/<key>` 必须一起墓碑：否则 decode 后 `defaults` 引用了未声明的属性 →
+     *   `TypeDef.validate()` 抛错 → **整个类型解码失败从注册表消失**。
+     *
+     * @return 是否真的删掉了（`false` = 类型 / 属性不存在，或删完 decode 没生效）。
+     */
+    fun removeTypeProp(typeId: String, propKey: String): Boolean {
+        val def = types[typeId] ?: return false
+        if (def.props.none { it.key == propKey }) return false
+        val blockId = typeBlockId(typeId)
+        if (!typeExists(blockId)) return false
+        val prefix = "prop/$propKey"
+        val keys = blockProperties(blockId).map { it.first }.filter {
+            it == prefix || it.startsWith("$prefix/") || it == "default/$propKey"
+        }
+        for (k in keys) deleteProperty(blockId, k)
+        loadTypes()
+        return types[typeId]?.props?.none { it.key == propKey } == true
+    }
+
+    /**
+     * 把一个 [TypeDef] 整份写回它的 `type:<id>` 块（[TypeDefCodec.encode] 的扁平条目逐键
+     * `putProperty` → lamport 递增、墓碑清零），随后 [loadTypes] 让注册表与库一致。
+     */
+    private fun writeTypeDef(def: TypeDef): Boolean {
+        val blockId = typeBlockId(def.typeId)
+        if (!typeExists(blockId)) return false
+        val now = System.currentTimeMillis()
+        val entries = TypeDefCodec.encode(def)
+        writable.beginTransaction()
+        try {
+            for ((key, value) in entries) putProperty(blockId, key, value, now)
+            writable.setTransactionSuccessful()
+        } finally {
+            writable.endTransaction()
+        }
+        loadTypes()
+        return true
+    }
+
     /** 类型的块 id —— `type:<typeId>`。 */
     private fun typeBlockId(typeId: String): String = "type:$typeId"
 
@@ -1521,6 +1613,262 @@ class NoteStore(private val db: ZNoteDb) {
 
     /** 全部类型定义 —— 供导出用（**即使只导一个类型也要全带**，否则文件不自洽）。 */
     fun allTypesForExport(): List<TypeDef> = types.values.sortedBy { it.typeId }
+
+    /**
+     * 只读算出这份归档的导入判定（**不写任何东西**）—— 供导入前的预览（D65）。
+     *
+     * ⚠️ 与 [importArchive] 用的是**同一个**判定函数 → 预览里说的「将新增 N 条」
+     *    就是真写进去的 N 条（除非两次之间有别的写入）。
+     */
+    fun planImport(archive: ImportArchive): ImportPlan.Plan = ImportPlan.plan(
+        archive = archive,
+        existingTypeIds = existingTypeIds(),
+        existingBlockIds = existingBlockIds(archive.blocks.map { it.id }),
+    )
+
+    /**
+     * 把一份**已解析的导入归档**写进本地库（**D65**：只增不改 / skip-if-exists）。
+     *
+     * ## 判定
+     *
+     * 合并判定在 [ImportPlan]（纯函数，可 JVM 单测）—— 这里只负责**按判定结果落库**：
+     * - 类型：`type_id` 本地不存在 → 写入完整定义（`type:<id>` 块 + 扁平属性）；
+     * - 块：`id` 本地不存在（**含已删除的块也算存在**）→ 插入；已存在 → 整块跳过；
+     * - 引用的 `type_id` 既不在文件里也不在本地 → 跳过该块并计数。
+     *
+     * ## 事务边界
+     *
+     * **整份导入在一个事务里**（`beginTransaction` / `setTransactionSuccessful`）——
+     * 中途失败整份回滚，不留「导了一半」的半截归档（半截类型定义 = 整个类型解码不出来）。
+     *
+     * ## lamport 与版本元信息
+     *
+     * 导出格式里**没有**属性级的 `lamport` / `device_id` / `instance`（只有墓碑有 meta）→
+     * 写属性行时由本机补：`lamport.next()` + [LOCAL_DEVICE_ID] / [LOCAL_INSTANCE] + 当前时间。
+     * 块的 `created_at` / `updated_at` / 块级墓碑 5 字段、属性级墓碑的 4 个 meta 字段
+     * **按文件原样写入** —— 它们是导出时那台设备的仲裁依据，改了就错了。
+     * 写入前把时钟 `observe` 到导入数据里的最大 `deleted_lamport` → 本机之后的新写入
+     * 严格排在导入的墓碑之后（§3.6.3 的大者胜）。
+     *
+     * ## 为什么每块写完都 `reindex`
+     *
+     * 检索索引是派生数据；不重建的话导入的条目**搜不到**（检索是 P0 能力，§11.1）。
+     *
+     * @param archive `ExportBridge.parseImport` 的产物
+     * @returns 新增 / 跳过的计数（**只含数字**，可安全进日志）
+     */
+    fun importArchive(archive: ImportArchive): ImportResult {
+        val plan = planImport(archive)
+
+        // ⚠️ **先把时钟抬到导入数据里最大的 deleted_lamport 之上** —— 否则本机之后写这个块 /
+        //    属性的 lamport 会输给导入进来的墓碑（§3.6.3：`(lamport, device, instance)` 大者胜）
+        //    → 用户改不动刚导入的条目。
+        var maxSeenDeleted = 0L
+        for (block in archive.blocks) {
+            if (block.deletedLamport > maxSeenDeleted) maxSeenDeleted = block.deletedLamport
+            for (t in block.propertyTombstones.values) {
+                if (t.deletedLamport > maxSeenDeleted) maxSeenDeleted = t.deletedLamport
+            }
+        }
+        lamport.observe(maxSeenDeleted)
+
+        if (plan.typesToAdd.isEmpty() && plan.blocksToAdd.isEmpty()) {
+            // 没有可写的 —— **连事务都不开**（幂等：第二次导入同一个文件走这条）
+            return ImportResult(
+                addedTypes = 0,
+                addedBlocks = 0,
+                skippedBlocks = plan.skippedBlocks,
+                missingTypeBlocks = plan.missingTypeBlocks,
+            )
+        }
+
+        val now = System.currentTimeMillis()
+        var addedTypes = 0
+        var addedBlocks = 0
+        writable.beginTransaction()
+        try {
+            for (def in plan.typesToAdd) {
+                if (writeImportedType(def, now)) addedTypes++
+            }
+            // ⚠️ **reindex 需要类型定义**（检索索引范围由 `ui_hint` / `value_type` 决定）→
+            //    在事务里重载注册表（同一连接看得到未提交的行）；事务回滚时
+            //    下面的 `finally` 会再载一次把它复原。
+            loadTypes()
+            for (block in plan.blocksToAdd) {
+                if (writeImportedBlock(block, now)) addedBlocks++
+            }
+            writable.setTransactionSuccessful()
+        } finally {
+            writable.endTransaction()
+            // 让内存里的类型注册表与库一致（无论提交还是回滚）
+            loadTypes()
+        }
+        return ImportResult(
+            addedTypes = addedTypes,
+            addedBlocks = addedBlocks,
+            skippedBlocks = plan.skippedBlocks,
+            missingTypeBlocks = plan.missingTypeBlocks,
+        )
+    }
+
+    /** 本地**已有**的类型 id（含已删除的类型 —— 只增不改）。 */
+    private fun existingTypeIds(): Set<String> {
+        val out = mutableSetOf<String>()
+        writable.rawQuery(
+            "SELECT id FROM $TABLE_BLOCKS WHERE id LIKE 'type:%'",
+            null,
+        ).use { c ->
+            while (c.moveToNext()) out += c.getString(0).removePrefix("type:")
+        }
+        return out
+    }
+
+    /**
+     * 这些块 id 里**本地已有**的那些（**含已删除的块** —— 墓碑也算存在，D14）。
+     *
+     * ⚠️ `IN` 的参数个数有上限（`SQLITE_MAX_VARIABLE_NUMBER`）→ 按 500 分批（同 [summariesOf]）。
+     */
+    private fun existingBlockIds(ids: List<String>): Set<String> {
+        if (ids.isEmpty()) return emptySet()
+        val out = mutableSetOf<String>()
+        ids.chunked(500).forEach { chunk ->
+            val placeholders = chunk.joinToString(",") { "?" }
+            writable.rawQuery(
+                "SELECT id FROM $TABLE_BLOCKS WHERE id IN ($placeholders)",
+                chunk.toTypedArray(),
+            ).use { c ->
+                while (c.moveToNext()) out += c.getString(0)
+            }
+        }
+        return out
+    }
+
+    /**
+     * 写一个导入的类型定义（`type:<id>` 块 + 扁平属性）。
+     *
+     * ⚠️ **一个键都不覆盖**：块行用 `CONFLICT_IGNORE`，命中已存在行（并发 / 判定与实际之间
+     *    有新写入）就**什么都不写**并返回 false。
+     */
+    private fun writeImportedType(def: TypeDef, now: Long): Boolean {
+        val blockId = typeBlockId(def.typeId)
+        val rowId = writable.insertWithOnConflict(
+            TABLE_BLOCKS, null,
+            ContentValues().apply {
+                put("id", blockId)
+                put("type_id", TYPE_DEF_TYPE_ID)
+                put("created_at", now)
+                put("updated_at", now)
+                put("deleted", 0)
+                put("deleted_at", 0)
+                put("deleted_lamport", 0)
+                put("deleted_device", "")
+                put("deleted_instance", "")
+            },
+            android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE,
+        )
+        if (rowId == -1L) return false
+        // ⚠️ 扁平属性走 `TypeDefCodec.encode`（与 `createType` 同源）——
+        //    lamport / device / instance 由 `putProperty` 补（导入格式里没有这些）。
+        for ((key, value) in TypeDefCodec.encode(def)) putProperty(blockId, key, value, now)
+        return true
+    }
+
+    /**
+     * 写一个导入的块：块行（**按文件原样**）+ 存活属性行 + 属性级墓碑行 + 重建检索索引。
+     *
+     * ⚠️ 块行**不做 `CONFLICT_REPLACE`** —— 判定为「本地不存在」才走到这里，
+     *    并发下若已被写入则应「只增不改」地跳过 → 用 `CONFLICT_IGNORE`。
+     */
+    private fun writeImportedBlock(block: ExportBlock, now: Long): Boolean {
+        val rowId = writable.insertWithOnConflict(
+            TABLE_BLOCKS, null,
+            ContentValues().apply {
+                put("id", block.id)
+                put("type_id", block.typeId)
+                put("created_at", block.createdAt)
+                put("updated_at", block.updatedAt)
+                put("deleted", if (block.deleted) 1 else 0)
+                put("deleted_at", block.deletedAt)
+                put("deleted_lamport", block.deletedLamport)
+                put("deleted_device", block.deletedDevice)
+                put("deleted_instance", block.deletedInstance)
+            },
+            android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE,
+        )
+        if (rowId == -1L) return false
+
+        for ((key, value) in block.properties) {
+            putImportedProperty(block.id, key, value, now)
+        }
+        for ((key, tombstone) in block.propertyTombstones) {
+            // ⚠️ 同一 key 既在存活属性里又在墓碑里（文件被手改过）→ **以存活属性为准**
+            if (block.properties.containsKey(key)) continue
+            putImportedTombstone(block.id, key, tombstone, now)
+        }
+        reindex(block.id)
+        return true
+    }
+
+    /**
+     * 写一条导入的**存活属性**行。
+     *
+     * ⚠️ 属性级版本元信息（`lamport` / `device_id` / `instance` / `ts`）**不在导出格式里**
+     *    → 由本机补：`lamport.next()` + [LOCAL_DEVICE_ID] / [LOCAL_INSTANCE] + 当前时间。
+     */
+    private fun putImportedProperty(blockId: String, key: String, value: Value, now: Long) {
+        writable.insertWithOnConflict(
+            TABLE_PROPERTIES, null,
+            ContentValues().apply {
+                put("block_id", blockId)
+                put("key", key)
+                put("value", ValueCodec.encode(value))
+                put("lamport", lamport.next())
+                put("device_id", LOCAL_DEVICE_ID)
+                put("instance", LOCAL_INSTANCE)
+                put("ts", now)
+                put("deleted", 0)
+                put("deleted_at", 0)
+                put("deleted_lamport", 0)
+                put("deleted_device", "")
+                put("deleted_instance", "")
+            },
+            android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE,
+        )
+    }
+
+    /**
+     * 写一条导入的**属性级墓碑**行。
+     *
+     * ⚠️ 墓碑的 4 个 meta 字段**按文件原样写入**（那是导出时那台设备的仲裁依据）；
+     *    只有 `lamport` / `device_id` / `instance` / `ts` 是本机补的（导出格式里没有）。
+     * ⚠️ `value` 列 NOT NULL，而墓碑行不需要值（读取一律 `deleted = 0` 过滤）→
+     *    写一个空文本的合法编码（`{"t":"Text","v":""}`）。
+     */
+    private fun putImportedTombstone(
+        blockId: String,
+        key: String,
+        tombstone: PropertyTombstone,
+        now: Long,
+    ) {
+        writable.insertWithOnConflict(
+            TABLE_PROPERTIES, null,
+            ContentValues().apply {
+                put("block_id", blockId)
+                put("key", key)
+                put("value", ValueCodec.encode(Value.Text("")))
+                put("lamport", lamport.next())
+                put("device_id", LOCAL_DEVICE_ID)
+                put("instance", LOCAL_INSTANCE)
+                put("ts", now)
+                put("deleted", 1)
+                put("deleted_at", tombstone.deletedAt)
+                put("deleted_lamport", tombstone.deletedLamport)
+                put("deleted_device", tombstone.deletedDevice)
+                put("deleted_instance", tombstone.deletedInstance)
+            },
+            android.database.sqlite.SQLiteDatabase.CONFLICT_IGNORE,
+        )
+    }
 
     // ---------------------------------------------------------------- 工具
 

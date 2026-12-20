@@ -83,6 +83,17 @@ object Motion {
             slideOutVertically(tween(durationMillis = durationMs, easing = Standard)) { it / 4 }
 
     /**
+     * **返回（pop）时上一页的进入转场** —— 淡入 + 从上方 1/4 屏落到原位。
+     *
+     * ⚠️ V2.67：此前所有路由的 `popEnterTransition` 也用 [crossFadeUp]（从下方上浮）→
+     *    返回时「方向」和前进一模一样，看着像又往前走了一层。返回改为自上而下，
+     *    与 push 的「自下而上」方向相反。时长 / 缓动与 [crossFadeUp] 同源。
+     */
+    fun crossFadeFromTop(durationMs: Int = STANDARD): EnterTransition =
+        fadeIn(tween(durationMillis = durationMs, easing = Standard)) +
+            slideInVertically(tween(durationMillis = durationMs, easing = Standard)) { -it / 4 }
+
+    /**
      * 视图切换 —— 淡入淡出 + 8dp 上移，**[VIEW_SWITCH]ms**（`SPEC-ui.md` §3.3）。
      *
      * ⚠️ **这是「内容级」转场**，不是屏幕转场 —— 用在 `AnimatedContent` 里包裹
