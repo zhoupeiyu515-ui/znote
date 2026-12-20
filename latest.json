@@ -1,9 +1,10 @@
 {
-  "versionCode": 17,
-  "versionName": "0.17.0",
+  "versionCode": 18,
+  "versionName": "0.18.0",
   "url": "app-release.apk",
   "size": 8061736,
-  "sha256": "18a9462492d2f612c4545ade582ee8a7d109d4e70d2a65d7fbeb70c00ceb20d8",
+  "sha256": "0dee2ca0d7c7178497de60cecdc030994a97164652b0b41b16d513302d5b5ec6",
   "certSha256": "c46219877a1e3cafdb1843f7caf24fb0f128952f4ab91a446d9979ee0fa8911f",
-  "publishedAt": "2026-12-20T18:16:38Z"
+  "publishedAt": "2026-12-20T19:26:50Z",
+  "notes": "界面修复：弹层实底、返回上一级、自建 Snackbar、底栏点击不出现方块、更新屏重排；详见仓库 CHANGELOG V2.83。"
 }
