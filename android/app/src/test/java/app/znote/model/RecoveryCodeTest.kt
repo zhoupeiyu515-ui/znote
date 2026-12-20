@@ -110,4 +110,61 @@ class RecoveryCodeTest {
         assertEquals("brave", RecoveryCode.normalize("  BRAVE\n"))
         assertEquals("juniper", RecoveryCode.normalize("Juniper"))
     }
+
+    // ------------------------------------------------ 错槽判定（V2.77 · 抽查答错就地改）
+
+    /** 抽查位固定的样本：第 2 / 5 / 9 个词（0-based 下标 1 / 4 / 8）。 */
+    private val quiz = listOf(1, 4, 8)
+
+    @Test
+    fun `全对时没有错槽`() {
+        val words = RecoveryCode.words(sample)
+        val wrong = RecoveryCode.wrongPositions(quiz, listOf("brave", "ember", "ivory"), words)
+        assertTrue("全对必须是空集", wrong.isEmpty())
+    }
+
+    @Test
+    fun `只有一个词错时只标那一个槽`() {
+        // 抽查答错要就地改 —— 标错位置错位的话用户会去改一个本来对的词
+        val words = RecoveryCode.words(sample)
+        val wrong = RecoveryCode.wrongPositions(quiz, listOf("brave", "ember", "ivorx"), words)
+        assertEquals("只应标第 3 个槽（下标 2）", setOf(2), wrong)
+        val wrongFirst = RecoveryCode.wrongPositions(quiz, listOf("braev", "ember", "ivory"), words)
+        assertEquals(setOf(0), wrongFirst)
+    }
+
+    @Test
+    fun `大小写与首尾空白不算错槽`() {
+        val words = RecoveryCode.words(sample)
+        val wrong = RecoveryCode.wrongPositions(quiz, listOf("  BRAVE ", "Ember", "IVORY"), words)
+        assertTrue(wrong.isEmpty())
+    }
+
+    @Test
+    fun `没填的槽（空串或答案短于抽查）算错`() {
+        val words = RecoveryCode.words(sample)
+        assertEquals(setOf(1), RecoveryCode.wrongPositions(quiz, listOf("brave", "", "ivory"), words))
+        // 答案表比抽查位短 = 后面的槽没填 → 同样算错（不能因为「没回答」就跳过）
+        assertEquals(
+            setOf(1, 2),
+            RecoveryCode.wrongPositions(quiz, listOf("brave"), words),
+        )
+    }
+
+    @Test
+    fun `全错时三个槽都标出来`() {
+        val words = RecoveryCode.words(sample)
+        val wrong = RecoveryCode.wrongPositions(quiz, listOf("", "", ""), words)
+        assertEquals(setOf(0, 1, 2), wrong)
+    }
+
+    @Test
+    fun `词位越界算错而不是跳过`() {
+        // 词表不完整时宁可拦下 —— 让用户带着不完整的恢复码进下一步 = 换机必丢数据
+        val words = RecoveryCode.words(sample)
+        val wrong = RecoveryCode.wrongPositions(listOf(1, 99), listOf("brave", "whatever"), words)
+        assertEquals(setOf(1), wrong)
+        // 词表整个空掉 → 一个都过不了（3 个槽全标错）
+        assertEquals(setOf(0, 1, 2), RecoveryCode.wrongPositions(quiz, emptyList(), emptyList()))
+    }
 }

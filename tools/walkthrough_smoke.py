@@ -224,6 +224,10 @@ def pass_onboarding(drv: Driver, timeout: float = 40.0) -> None:
             drv.tap_text("暂不", exact=True); time.sleep(0.6); continue
         if "取消" in texts and any("小部件" in t for t in texts):
             drv.tap_text("取消", exact=True); time.sleep(0.6); continue
+        # 桌面 Launcher 的「轻触并按住此微件…」添加微件界面（2026-12-20 实测：pm clear
+        # 之后的首次启动会弹它，文字是「此微件」不是「小部件」→ 上一行匹配不到）→ 返回键关掉
+        if any("此微件" in t for t in texts):
+            drv.shell("input", "keyevent", "KEYCODE_BACK"); time.sleep(0.8); continue
         # 记住恢复码词表（抽查态会收起词表，题面只给序号）
         for t in texts:
             m = re.match(r"^(\d+)\.\s*([a-zA-Z]+)\s*$", t.strip())

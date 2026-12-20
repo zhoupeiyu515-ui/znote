@@ -74,7 +74,7 @@ import kotlinx.coroutines.withContext
  * | ① | 12 个词逐个编号 + 等宽字阶 + 抄写间距 | [RecoveryWordsGrid]：3 列 × 4 行，`ZNoteType.Numeral`（等宽族），格间留白 |
  * | ② | **不默认打码 / 不折叠** | 词直接可读 —— 「隐藏」应由用户主动点，本屏不提供默认遮挡 |
  * | ③ | 必须先勾「我已抄录」才能继续 | 底部主按钮 `enabled = copied`（**不是**弹窗二次确认） |
- * | ④ | 抽查 3 个词、逐个输入、错则回抄录步 | [RecoveryQuiz]：3 个输入框（**不是选择题**），全对才进下一步 |
+ * | ④ | 抽查 3 个词、逐个输入、错则不放过 | [RecoveryQuiz]：3 个输入框（**不是选择题**），全对才进下一步；**答错留下就地改**（V2.77），错词位标「不对」 |
  * | ⑤ | 明写「唯一的后门 / 不要截图」 | 抄录页的两段文案（照原型） |
  * | ⑥ | **不得有「复制到剪贴板」按钮** | 本屏**没有任何复制动作**（剪贴板会被别的 App 读到 —— `CLAUDE.md` §2.2） |
  * | ⑦ | 与换机 4 词校验短语区分 | 标题是「恢复码」；抽查是**输入**而不是带序号的方块 |
@@ -82,8 +82,16 @@ import kotlinx.coroutines.withContext
  * ## 抽查时为什么把词藏起来
  *
  * 抽查的目的是验证「**真的抄下来了**」。词还摆在屏幕上的话，照着敲一遍就过了
- * → 抽查等于没有。所以进入抽查态后词表收起，只剩 3 个输入框；
- * 想再看一眼 = 返回上一步再进来（词表回来，勾选保留）。
+ * → 抽查等于没有。所以进入抽查态后词表收起，只剩 3 个输入框。
+ *
+ * ## 抽查答错怎么办（V2.77 —— Codex 走查 P9）
+ *
+ * **留在抽查页、保留已填答案**，把对不上的那几位标出来（[RecoveryCode.wrongPositions] +
+ * 输入框的 `errorText`）+ 顶部提示「有 N 个词不对」。此前答错是**整页退回抄录态**
+ * （清答案 + 取消勾选 + 要重新勾选重新抽查）= 让用户重抄一遍来改一个错别字。
+ *
+ * 想看词表 = 主动点「**重看词表**」→ 回到抄录态（勾选取消、答案清空 —— 等价旧行为）。
+ * 安全约束没变：**抽查态仍隐藏词表**，词表只能靠「重看词表」拿回来。
  *
  * ## seed 的落盘时机（安全相关的取舍）
  *
@@ -114,8 +122,8 @@ fun OnboardingScreen(
     // 抽查态：null = 抄录态；非 null = 正在抽查这些词位
     var quizIndices by remember { mutableStateOf<List<Int>?>(null) }
     var answers by remember { mutableStateOf(emptyList<String>()) }
-    // 抽查没过 → 回抄录步并提示（不惩罚，只是要求重抄）
-    var quizWrong by remember { mutableStateOf(false) }
+    // 抽查答错的**输入槽**（V2.77：留在抽查页就地改，不再整页退回抄录态）
+    var wrongSlots by remember { mutableStateOf(emptySet<Int>()) }
 
     val typeDefs = remember(store) { store.allTypesForExport() }
     var pickedType by remember { mutableStateOf<String?>(null) }
@@ -136,9 +144,23 @@ fun OnboardingScreen(
             // 离开抄录页 → 抽查态清掉（下次进来从抄录重新开始）
             quizIndices = null
             answers = emptyList()
-            quizWrong = false
+            wrongSlots = emptySet()
         }
         step -= 1
+    }
+
+    /**
+     * 「重看词表」（V2.77）—— 主动放弃本次抽查、回到抄录态。
+     *
+     * **等价 V2.76 之前「答错」的行为**：清答案 + 取消勾选 → 想继续就得重新勾选、重新抽查。
+     * 这是**用户自己的选择**（不是被惩罚）：抽查态下词表仍然是藏起来的，
+     * 看词表的唯一路径就是这条显式动作 —— 安全约束不变。
+     */
+    fun revealWords() {
+        quizIndices = null
+        answers = emptyList()
+        copied = false
+        wrongSlots = emptySet()
     }
 
     /** 走完向导：置完成标记 + 回主界面（「完成」与「跳过剩余」共用 —— 不写两处完成逻辑）。 */
@@ -173,25 +195,20 @@ fun OnboardingScreen(
                     if (!copied) return
                     quizIndices = RecoveryCode.pickQuizIndices(ready.words.size)
                     answers = List(RecoveryCode.QUIZ_COUNT) { "" }
-                    quizWrong = false
+                    wrongSlots = emptySet()
                 } else {
-                    val allRight = quiz.withIndex().all { (i, position) ->
-                        RecoveryCode.matches(
-                            answers.getOrElse(i) { "" },
-                            ready.words[position],
-                        )
-                    }
-                    if (allRight) {
+                    // 判定写在纯函数里（`RecoveryCode.wrongPositions` → 可 JVM 单测）
+                    val wrong = RecoveryCode.wrongPositions(quiz, answers, ready.words)
+                    if (wrong.isEmpty()) {
                         quizIndices = null
                         answers = emptyList()
-                        quizWrong = false
+                        wrongSlots = emptySet()
                         step = STEP_DEFAULT_TYPE
                     } else {
-                        // 有错 → 回抄录步重来（取消勾选 + 提示）
-                        quizIndices = null
-                        answers = emptyList()
-                        copied = false
-                        quizWrong = true
+                        // V2.77：**留在抽查态、保留答案**，只标出错的那几位。
+                        // 此前是整页退回抄录态（清答案 + 取消勾选 + 要重新勾选重新抽查）
+                        // = 改一个错别字要把整条恢复码重抄一遍（Codex 走查 P9）。
+                        wrongSlots = wrong
                     }
                 }
             }
@@ -245,8 +262,11 @@ fun OnboardingScreen(
                             answers = answers,
                             onAnswerChange = { index, value ->
                                 answers = answers.toMutableList().also { it[index] = value }
+                                // 改了某一位 → 该位的错误标记立刻清掉（`不对` 不该赖在新内容上）
+                                wrongSlots = wrongSlots - index
                             },
-                            quizWrong = quizWrong,
+                            wrongSlots = wrongSlots,
+                            onRevealWords = { revealWords() },
                             onRetry = {
                                 recovery = RecoveryState.Loading
                                 attempt += 1
@@ -340,7 +360,8 @@ private fun RecoveryStep(
     quizIndices: List<Int>?,
     answers: List<String>,
     onAnswerChange: (Int, String) -> Unit,
-    quizWrong: Boolean,
+    wrongSlots: Set<Int>,
+    onRevealWords: () -> Unit,
     onRetry: () -> Unit,
 ) {
     val palette = LocalZNotePalette.current
@@ -408,25 +429,18 @@ private fun RecoveryStep(
                     )
                     ZNoteSwitch(checked = copied, onCheckedChange = onCopiedChange)
                 }
-                // ⚠️ **抽查失败的提示放在复选框行之后** —— 此前它在复选框**上方**，
-                //    出现 / 消失都会把「我已抄录并妥善保存」整行推上推下（实测 y≈967→1048，
-                //    返回抄录页时按原位点复选框会点空，连点两次才勾上，V2.74 走查 P2-14）。
-                //    放在下面 → 复选框的位置**永远不变**，不用预留空白高度。
-                //    ⚠️ 这里是可滚动内容列 → 提示多出一行只是让内容变长，不会挤压任何控件。
-                if (quizWrong) {
-                    Spacer(Modifier.height(Space.md))
-                    Text(
-                        text = "抽查有词不对 —— 请重新抄录一遍（已取消勾选）。",
-                        style = ZNoteType.BodySmall,
-                        color = palette.brandDanger,
-                    )
-                }
+                // ⚠️ V2.77：抄录态**不再有「抽查失败」提示** —— 答错留在抽查页就地改
+                //    （`ui/OnboardingScreen.kt` 的 `wrongSlots`），只有用户主动点「重看词表」
+                //    才回到这里。所以 V2.74 那条「提示不能放在复选框上方（会把整行推上推下）」
+                //    的顾虑在这里也一并消失：复选框的位置恒不变。
             } else {
                 // ---- 抽查态（规范 ④）：词表收起，逐个输入 3 个词 ----
                 RecoveryQuiz(
                     quizIndices = quizIndices,
                     answers = answers,
                     onAnswerChange = onAnswerChange,
+                    wrongSlots = wrongSlots,
+                    onRevealWords = onRevealWords,
                 )
             }
         }
@@ -478,12 +492,17 @@ private fun RecoveryWordsGrid(words: List<String>) {
  * 抽查 3 个词（规范 ④）—— **逐个输入**，不是选择题。
  *
  * 每个输入框的标签写明「第 N 个词」（1-based，与词表上的序号一致）。
+ *
+ * V2.77：答错的槽在输入框下用 `errorText` 标「不对」+ 顶部写出错几个词；
+ * 「重看词表」是**次级文字按钮**（回到抄录态 = 放弃本次抽查，不是惩罚）。
  */
 @Composable
 private fun RecoveryQuiz(
     quizIndices: List<Int>,
     answers: List<String>,
     onAnswerChange: (Int, String) -> Unit,
+    wrongSlots: Set<Int>,
+    onRevealWords: () -> Unit,
 ) {
     val palette = LocalZNotePalette.current
     Text(
@@ -493,10 +512,20 @@ private fun RecoveryQuiz(
     )
     Spacer(Modifier.height(Space.xs))
     Text(
-        text = "按序号输入刚才抄下的词 —— 全对才继续。错了会回到抄录页重来。",
+        text = "按序号输入刚才抄下的词 —— 全对才继续。错了就地改，也可以点「重看词表」重抄。",
         style = ZNoteType.BodySmall,
         color = palette.textSecondary,
     )
+    // ⚠️ 提示里点名「下一步」这个按钮 —— 主按钮文案就是「下一步」（不在抽查态改名，
+    //    避免同一颗按钮在两态下不同名）。
+    if (wrongSlots.isNotEmpty()) {
+        Spacer(Modifier.height(Space.xs))
+        Text(
+            text = "有 ${wrongSlots.size} 个词不对 —— 改一下，再点「下一步」核对",
+            style = ZNoteType.BodySmall,
+            color = palette.brandDanger,
+        )
+    }
     quizIndices.forEachIndexed { i, position ->
         Spacer(Modifier.height(Space.md))
         Text(
@@ -511,6 +540,24 @@ private fun RecoveryQuiz(
             modifier = Modifier.fillMaxWidth(),
             placeholder = "输入这个词",
             singleLine = true,
+            errorText = if (i in wrongSlots) "不对" else null,
+        )
+    }
+    // ---- 「重看词表」次级文字按钮（V2.77）----
+    // ⚠️ 词表不在这一态渲染（安全约束：抽查时看不到词）—— 点了才回抄录态
+    Spacer(Modifier.height(Space.lg))
+    Box(
+        modifier = Modifier.fillMaxWidth(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = "重看词表",
+            style = ZNoteType.BodySmall,
+            color = palette.brandCyan,
+            modifier = Modifier
+                .clip(RoundedCornerShape(Radius.control))
+                .clickable { onRevealWords() }
+                .padding(horizontal = Space.md, vertical = Space.xs),
         )
     }
 }
@@ -532,7 +579,9 @@ private fun DefaultTypeStep(
     )
     Spacer(Modifier.height(Space.xs))
     Text(
-        text = "可以跳过 —— 之后随时能改，类型是数据不是代码。",
+        // ⚠️ 面向用户的说法 —— 原句「类型是数据不是代码」是内部黑话（Claude 走查 P2-8：
+        //    用户不知道「数据 / 代码」在这里指什么）。改成**入口在哪能改**。
+        text = "可以跳过 —— 之后随时能在「我的 → 类型管理」里改。",
         style = ZNoteType.Body,
         color = palette.textSecondary,
     )

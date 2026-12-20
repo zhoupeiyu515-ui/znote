@@ -83,6 +83,10 @@ import java.util.Locale
  *    屏名与刊头标题仍是「今日」（S01 = 今日），改的只是页签名：它与顶部四宫格的
  *    「今日捕获」原先重名，两个「今日」在同一屏里指两件事（捕获数 vs 排好的计划）。
  *    「队列」页签名与**默认页签（仍落「队列」）不变**。
+ *
+ * ⚠️ **V2.77：默认页签 smart 化**（唯一例外）—— 首次读完那一趟，**队列为空
+ *    （到期空 且 待整理空）而「计划」非空**时默认落「计划」；其余情况仍落「队列」。
+ *    用户手动切过的选择永不被覆盖（见 `tabChosen`）。
  */
 private enum class TodayTab(val label: String) {
     QUEUE("队列"),
@@ -129,7 +133,7 @@ private data class TodaySnapshot(
  *
  * ```
  * 刊头      Z-NOTE/TODAY 01/04 + 「今日」+ 副行两个可点计数 + 右侧铃铛
- * 四宫格    今日捕获 / 收集箱 / 进行中 / 完成 + 「近 7 日 N 条 · 日均 X.X」
+ * 四宫格    今日捕获 / 待整理 / 进行中 / 完成 + 「近 7 日 N 条 · 日均 X.X」（V2.77：第二格原「收集箱」）
  * 分段控件  [队列] [计划]（V2.76：原「今日」页签改名「计划」）
  * 队列      「到期」分组（due 非终态）+「待整理」分组（inbox · 最多 3 条 + 去整理入口）；都空 → 空态 + 记一条
  * 计划      统计行（N 项 · N 已完成 · 预计 X）+ 计划卡列表（grip / 标题 / 正文 / 胶囊 / 状态点）
@@ -163,6 +167,12 @@ fun HomeScreen(
 
     var tab by remember { mutableStateOf(TodayTab.QUEUE) }
     var loaded by remember { mutableStateOf(false) }
+    /**
+     * 用户**手动切过**页签 → 之后不再替他改默认（V2.77 智能默认页签的护栏）。
+     *
+     * ⚠️ 只认「用户自己选过」—— 自动落「计划」那一次**不算**用户选择。
+     */
+    var tabChosen by remember { mutableStateOf(false) }
     var dueItems by remember { mutableStateOf<List<BlockSummary>>(emptyList()) }
     var tidyItems by remember { mutableStateOf<List<BlockSummary>>(emptyList()) }
     var planRaw by remember { mutableStateOf<List<PlanItem>>(emptyList()) }
@@ -218,7 +228,22 @@ fun HomeScreen(
         terminal = snapshot.terminal
         reopen = snapshot.reopen
         prioLabels = snapshot.prioLabels
+        // ---- V2.77 智能默认页签（owner 授权 · Claude 走查 P0-1 的最后一截）----
+        // 默认仍落「队列」（SPEC-screens.md S01/S03），**唯一例外**：首次读完那一趟，
+        // 队列为空（到期空 且 待整理空）而「计划」非空 → 直接落「计划」。
+        // 理由：那是用户唯一有事可看的一页，落在空队列上等于开屏一个空态。
+        // ⚠️ 只在 `loaded` 从 false→true **那一次**判（重读库里不会突然换页签 ——
+        //    用户正在看的东西不该被一次刷新切走）；`tabChosen` 保证手动选择永不被覆盖。
+        val firstLoad = !loaded
         loaded = true
+        if (firstLoad &&
+            !tabChosen &&
+            snapshot.due.isEmpty() &&
+            snapshot.tidy.isEmpty() &&
+            snapshot.plans.isNotEmpty()
+        ) {
+            tab = TodayTab.DAY
+        }
     }
 
     /**
@@ -372,8 +397,13 @@ fun HomeScreen(
                     //    完成 = 语义绿（`--status-done`，唯一钉死的语义色）
                     // V2.76：文案「今日」→「今日捕获」—— 与页签「计划」（原「今日」）消歧义：
                     //    这一格说的是**今天捕获了几条**，不是「今天要做的事」
+                    // V2.77：第二格「收集箱」→「待整理」—— 这个数字就是 inbox 计数，
+                    //    底栏第 2 格 tab · S29 屏名 · 队列分组名都叫「待整理」→ **同一个东西四个叫法**收成一个。
+                    //    ⚠️ **只改 UI 文案**：`type_def` 里 `inbox` 的 label「收集箱」（数据层）
+                    //    与 `statusLabel("inbox")`（状态值显示名）**不动** —— 改数据层 label 会牵动
+                    //    老库迁移 / 测试 / 导出格式（成本远大于收益）。
                     StatTile(capturedToday.toString(), "今日捕获", palette.brandCyan, Modifier.weight(1f))
-                    StatTile(counts.first.toString(), "收集箱", palette.brandCyan, Modifier.weight(1f))
+                    StatTile(counts.first.toString(), "待整理", palette.brandCyan, Modifier.weight(1f))
                     StatTile(counts.second.toString(), "进行中", palette.brandCyan, Modifier.weight(1f))
                     StatTile(counts.third.toString(), "完成", palette.brandGreen, Modifier.weight(1f))
                 }
@@ -395,7 +425,11 @@ fun HomeScreen(
                 SegmentedControl(
                     items = TodayTab.entries.map { it.label },
                     selectedIndex = tab.ordinal,
-                    onSelect = { tab = TodayTab.entries[it] },
+                    // V2.77：手动切过 → 记下来（智能默认页签只在这一位为 false 时才可能改）
+                    onSelect = {
+                        tab = TodayTab.entries[it]
+                        tabChosen = true
+                    },
                 )
 
                 Spacer(Modifier.height(Space.md))

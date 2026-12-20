@@ -1899,7 +1899,7 @@ let TRASH = [
   {id:"t3",type:"idea",title:"试过但不适用的想法",status:"inbox",tags:[],ts:"8 天前删除",left:"已淡出"},
 ];
 
-const STATE = { view:"recent", query:"", trash:[], toast:null, settings:{wakeLocal:true,wakeCloud:false,aiA:false,aiB:false,reduced:false}, onboarding:0, recoveryOk:false, updateStep:0, canvasZoom:1, planOrder:[], todayTab:"queue", tidySel:[], typeOrder:[], todayOffline:false, dayFilter:null, qFilter:null };
+const STATE = { view:"recent", query:"", trash:[], toast:null, settings:{wakeLocal:true,wakeCloud:false,aiA:false,aiB:false,reduced:false}, onboarding:0, recoveryOk:false, updateStep:0, canvasZoom:1, planOrder:[], todayTab:"queue", tidySel:[], tidyBatch:false, typeOrder:[], todayOffline:false, dayFilter:null, qFilter:null };
 
 /* ---------- 通用组件 ---------- */
 function appbar(title, o){
@@ -2269,7 +2269,7 @@ const NOTES = {
   "S15":"**本地唤醒默认开 / 云端唤醒默认关**（按隐私成本分档）。<br>过期策略：补发**一条汇总**，不逐条轰炸；>7 天折叠；循环任务不补做。",
   "S16":"主题跟随系统（Material You 动态取色，**不做 fallback**）。<br>减弱动效开关必须在此 —— 部分 ROM 不暴露系统动画选项；两者取「任一为关闭即减弱」。",
   "S17":"**A 档**（后台自动 · 恒为单条）与 **B 档**（用户主动 · 当场勾选 ≤10 条 + 逐次确认）**分两档独立开关**。<br>每个开关旁写明**发什么 / 什么时候发 / 怎么关**。",
-  "S18":"**单向**导出（v1 不做导入回填）。**不设门槛**（P7 硬性要求）。",
+  "S18":"**JSON 可导出也可导入回填**（只增不改）；Markdown 仅**单向**导出。**不设门槛**（P7 硬性要求）。",
   "S19":"阶段 C 展开：中继地址与凭据 / 同步状态 / 设备列表与吊销 / 密钥管理。<br>v1 形态 = 占位说明，**不留空白页**。",
   "S20":"**信任根 = Android 签名验证**，独立于中继 —— 中继被完全控制也换不掉 APK。",
   "S21":"只在设置页**手动触发**（守启动路径禁网）。<br>校验双保险：APK sha256 + 签名证书指纹。<br>**降级防护**：本地记录已装过的最高 versionCode，不信服务端。",
@@ -2732,6 +2732,11 @@ SCREENS.tidy = function(){
   const filters = '<div class="tidyfilters">'+
       '<span class="'+(filter==="all"?"on":"")+'" onclick="setTidyFilter(\'all\')">全部 '+list.length+'</span>'+
       '<span class="'+(filter==="over"?"on":"")+'" onclick="setTidyFilter(\'over\')">超过 3 天 · '+over+'</span>'+
+      /* V2.77：筛选行右端**常驻显式「批量」入口** —— 与 App 的 S29 筛选行右端 pill 对齐。
+         ⚠️ 「点卡片本体 = 多选」的交互**保持不变**（两条路都能进多选）：
+         此前只有「点卡片」这一条路，V2.67 起 App 把点卡片改成进详情、多选只留显式入口
+         → 原型缺一个可见入口（`UX-REVIEW-2026-12-20-decisions.md` §五 的未做项）。 */
+      '<span class="bulk'+(STATE.tidyBatch?' on':'')+'" style="margin-left:auto" onclick="tidyBatchToggle()">批量</span>'+
     '</div>';
 
   /* 多选：点卡片本体 = 选中（批量归档的入口），点内部按钮 = 单条动作（不选中） */
@@ -2753,11 +2758,13 @@ SCREENS.tidy = function(){
     : emptyState("inbox", filter==="over"?"没有超过 3 天的条目":"没有待整理的条目","捕获到的东西会先落在这里")+
       '<div class="pad" style="text-align:center;margin-top:-6px"><button class="btn tonal" onclick="openCaptureSheet()">记一条</button></div>';
   const selN = (STATE.tidySel||[]).length;
-  const bulkbar = selN
+  /* 多选栏：**批量模式**（点「批量」进去）下 0 条选中也要显示 —— 否则进了多选看不出自己
+     在多选里（与 App 一致）。0 条时「批量归档」不可点（点了也只有一个空半屏）。 */
+  const bulkbar = (selN || STATE.tidyBatch)
     ? '<div class="pad" style="display:flex;align-items:center;gap:10px;padding-bottom:10px">'+
         '<span style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface)">已选 <b>'+selN+'</b> 条</span>'+
-        '<button class="btn" style="margin-left:auto" onclick="openBulkSheet()">批量归档</button>'+
-        '<button class="btn text" onclick="clearTidySel()">取消</button>'+
+        '<button class="btn" style="margin-left:auto"'+(selN?'':' disabled')+' onclick="openBulkSheet()">批量归档</button>'+
+        '<button class="btn text" onclick="exitTidyBatch()">取消</button>'+
       '</div>'
     : "";
   return mast+'<div class="body">'+filters+bulkbar+body+'</div>';
@@ -2773,6 +2780,14 @@ function tidyToggle(e, id){
   render();
 }
 function clearTidySel(){ STATE.tidySel = []; render(); }
+/** 显式「批量」入口（V2.77）：进 / 出多选模式。出去时连选中一起清掉（不留半选状态）。 */
+function tidyBatchToggle(){
+  STATE.tidyBatch = !STATE.tidyBatch;
+  if(!STATE.tidyBatch) STATE.tidySel = [];
+  render();
+}
+/** 退出多选（多选栏的「取消」）：清选中 + 退出批量模式。 */
+function exitTidyBatch(){ STATE.tidyBatch = false; STATE.tidySel = []; render(); }
 
 /** 批量归档（半屏）—— 补的是产品核心闭环：「捕获 → 整理」目前只能一条一条点。
  *  三条判据全中：单次决策 · 需要看见背后还有哪些条 · 滑掉即取消（未点归档等于没选）。 */
@@ -2801,6 +2816,8 @@ function bulkAct(act){
     else if(act==="drop"){ moveToTrash(id); }
   });
   STATE.tidySel = [];
+  /* 批量动作完成 → 一起退出多选模式（V2.77，与 App 一致） */
+  STATE.tidyBatch = false;
   closeSheet();
   render();
   const label = {todo:"已归档为待办",note:"已归档为笔记",drop:"已丢弃"}[act];
@@ -3563,7 +3580,7 @@ SCREENS["settings/export"] = function(){
       '<div class="divider"></div>'+
       '<div class="pad"><button class="btn full" onclick="snack(\'已生成 znote-export-20261106.md\')">'+svg("download")+'导出 Markdown</button></div>'+
       '<div class="pad" style="margin-top:14px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7">'+
-        '导出是<b>单向</b>的（v1 不做导入回填）。<br>不设门槛 —— 随时可拿走全部数据（P7）。</div>'+
+        'JSON 可导出也可<b>导入回填</b>（只增不改）；Markdown 仅<b>单向</b>导出。<br>不设门槛 —— 随时可拿走全部数据（P7）。</div>'+
     '</div>';
 };
 
@@ -3694,7 +3711,7 @@ SCREENS.onboarding = function(){
       '<div class="txt"><div class="t1" style="font-size:calc(14px * var(--zn-fs-scale))">我已抄录并妥善保存</div></div>'+switchEl(STATE.recoveryOk,"void 0")+'</div></div>',
       next:"下一步", gate:!STATE.recoveryOk},
     {t:"默认类型", c:'<div class="pad" style="font-size:calc(13.5px * var(--zn-fs-scale));line-height:1.8">'+
-      '新捕获的内容先放进哪个类型？<br><b>可以跳过</b> —— 之后随时能改，类型是数据不是代码。</div>'+
+      '新捕获的内容先放进哪个类型？<br><b>可以跳过</b> —— 之后随时能在「我的 → 类型管理」里改。</div>'+
       '<div class="pad" style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap">'+
       TYPES.map(t=>chip(t.label, t.id==="todo")).join("")+'</div>', next:"下一步", skip:"跳过"},
     {t:"中继", c:'<div class="pad" style="font-size:calc(13.5px * var(--zn-fs-scale));line-height:1.8">'+
