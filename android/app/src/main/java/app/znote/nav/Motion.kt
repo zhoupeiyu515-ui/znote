@@ -67,31 +67,35 @@ object Motion {
     // ---------------------------------------------------------- 转场
 
     /**
-     * 列表 → 详情 的**降级**转场：交叉淡入 + 8dp 上移。
+     * 列表 → 详情 的**降级**转场：交叉淡入 + 8dp 上移（`SPEC-ui.md` §3.3 的降级写法）。
      *
      * ⚠️ **为什么是降级**：navigation-compose 2.10.2 **不集成** `SharedTransitionLayout`
      *    → 共享元素需手写 `SharedTransitionLayout { NavHost { … } }` + `Modifier.sharedElement`，
      *    属 `SPEC-ui` 的 **B-4** 批次。§3.3 明确允许降级且**不得因此阻塞阶段 B**。
+     *
+     * ⚠️ V2.80：原来写的是 `it / 4`（**屏高的 25%**，约 600px）—— 与 §3.3 的「8dp」不符，
+     *    而且整屏大幅位移会把屏幕顶部露出来（深色下透出近白的窗口底色 → 切 tab 闪一下）。
+     *    改为由调用方传进来的 8dp 像素值（这里不是 @Composable，拿不到 LocalDensity）。
      */
-    fun crossFadeUp(durationMs: Int = STANDARD): EnterTransition =
+    fun crossFadeUp(liftPx: Int = 0, durationMs: Int = STANDARD): EnterTransition =
         fadeIn(tween(durationMillis = durationMs, easing = Standard)) +
-            slideInVertically(tween(durationMillis = durationMs, easing = Standard)) { it / 4 }
+            slideInVertically(tween(durationMillis = durationMs, easing = Standard)) { liftPx }
 
     /** 与 [crossFadeUp] 对应的退出转场。 */
-    fun crossFadeOut(durationMs: Int = STANDARD): ExitTransition =
+    fun crossFadeOut(liftPx: Int = 0, durationMs: Int = STANDARD): ExitTransition =
         fadeOut(tween(durationMillis = durationMs, easing = Standard)) +
-            slideOutVertically(tween(durationMillis = durationMs, easing = Standard)) { it / 4 }
+            slideOutVertically(tween(durationMillis = durationMs, easing = Standard)) { liftPx }
 
     /**
-     * **返回（pop）时上一页的进入转场** —— 淡入 + 从上方 1/4 屏落到原位。
+     * **返回（pop）时上一页的进入转场** —— 淡入 + 从上方 8dp 落到原位。
      *
      * ⚠️ V2.67：此前所有路由的 `popEnterTransition` 也用 [crossFadeUp]（从下方上浮）→
      *    返回时「方向」和前进一模一样，看着像又往前走了一层。返回改为自上而下，
      *    与 push 的「自下而上」方向相反。时长 / 缓动与 [crossFadeUp] 同源。
      */
-    fun crossFadeFromTop(durationMs: Int = STANDARD): EnterTransition =
+    fun crossFadeFromTop(liftPx: Int = 0, durationMs: Int = STANDARD): EnterTransition =
         fadeIn(tween(durationMillis = durationMs, easing = Standard)) +
-            slideInVertically(tween(durationMillis = durationMs, easing = Standard)) { -it / 4 }
+            slideInVertically(tween(durationMillis = durationMs, easing = Standard)) { -liftPx }
 
     /**
      * 视图切换 —— 淡入淡出 + 8dp 上移，**[VIEW_SWITCH]ms**（`SPEC-ui.md` §3.3）。

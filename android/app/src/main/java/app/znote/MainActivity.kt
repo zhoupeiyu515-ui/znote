@@ -55,6 +55,7 @@ import app.znote.nav.Routes
 import app.znote.nav.ZNoteNavHost
 import app.znote.theme.Dock
 import app.znote.theme.DockTab
+import app.znote.theme.GlassBackdrop
 import app.znote.theme.Space
 import app.znote.theme.ThemeMode
 import app.znote.theme.ThemeStore
@@ -287,6 +288,12 @@ private fun MainContent(
     val currentRoute = currentEntry?.destination?.route
     val tabIndex = Routes.TABS.indexOf(currentRoute)
 
+    // 【V2.80 · 转场不再闪】舞台背景必须挂在**动画之外**：
+    //   原来每一屏自己画 GlassBackdrop，转场时它跟着屏幕一起淡入淡出 —— 两屏 alpha 都 < 1 的
+    //   中间帧会透出 NavHost 背后的**窗口底色**（`Theme.ZNote` 继承 Material.Light → 近白 #FAFAFA），
+    //   深色模式下切 tab 就成了「顶部闪一下灰白」。这里在 NavHost 底下垫一层同样的舞台（静止不动），
+    //   转场期间露出来的就是它 → 背景恒定，只有内容在换。
+    GlassBackdrop(modifier = Modifier.fillMaxSize()) {
     Box(modifier = Modifier.fillMaxSize()) {
         ZNoteNavHost(
             navController = navController,
@@ -383,6 +390,7 @@ private fun MainContent(
                 },
             )
         }
+    }
     }
 
     // ⚠️⚠️ **这段必须写在 `ZNoteNavHost(...)` 之后** —— 同层组合顺序 = 注册顺序。

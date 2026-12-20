@@ -199,6 +199,8 @@
 
 | **V2.79** | **2026-12-21** | **底栏图标线宽收细：1.7/2.0 → 1.4/1.4；FAB 加号 2.2 → 2.0**（本次有代码改动，Android 层 + token + 原型）。**触发**：用户反馈「底部栏图标太粗、有点违和」。根因：24 视口单位 1.7 × 28dp/24 = **1.98dp**（选中 2.0 → 2.33dp），而 11sp 标签笔画只 ~1.1dp —— 图标比文字重近一倍；选中加粗还会糊细节。改 1.4（≈1.63dp），选中**不再加粗**（只靠青 + 圆点）。`design-tokens.json` 的 `dockMetrics.tabIconStroke` / `tabIconStrokeActive` / `fabIconStroke` 同步，重跑 `gen_html_css.py`。**验证**：tokens 24/24 · docs 1290 · 单测全绿 · 走查 9/9 · 截图对比 今日 / 全部 / 我的 选中态。 |
 
+| **V2.80** | **2026-12-21** | **修「深色模式切 tab 顶部闪一下」**（本次有代码改动，Android 层）。**定位**：`screenrecord` + 动画 10x 慢放逐帧量顶部亮度 —— 改前 28 → **128**（近白）→ 28；改后恒 26–27。**根因**：① 每屏自己的 `GlassBackdrop` 跟着页面一起淡入淡出，两屏 alpha < 1 的中间帧透出 NavHost 背后的**窗口底色**（`Theme.ZNote` 继承 Material.Light → 近白 #FAFAFA）；② `Motion.crossFadeUp` 位移写的是 `it / 4`（屏高 25% ≈ 600px），与 SPEC-ui §3.3「交叉淡入 + **8dp** 位移」不符，整屏大幅上移把顶部露出来。**修**：① `MainContent` 根加一层静止 `GlassBackdrop` 垫在 NavHost 底下（不参与动画）；② `crossFadeUp / crossFadeOut / crossFadeFromTop` 改传 8dp 像素（`ZNoteNavHost` 用 LocalDensity 换算）。**验证**：单测全绿 · 走查 9/9（134.4s）· 深色 10x 录屏亮度曲线。 |
+
 **📌 计数快照（2026-12-20 实测）—— 本节是这些数字的唯一落点，其他文档一律引用不重写**
 
 | 项 | 值 | 怎么测的 |
