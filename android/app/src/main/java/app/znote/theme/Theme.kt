@@ -1,5 +1,8 @@
 package app.znote.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
@@ -8,9 +11,11 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
-import android.content.Context
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
 /**
  * 当前主题的色板 —— 组件层读它，不直接读 `ZNoteColor`。
@@ -87,12 +92,43 @@ fun ZNoteTheme(
         ThemeMode.LIGHT -> false
     }
     val palette = if (dark) DarkPalette else LightPalette
+    // 【V2.82】系统栏图标深浅跟随 App 主题 —— 平台主题写死 Material.Light（没有 values-night），
+    //   Android 15+ 强制 edge-to-edge 后状态栏透明、图标仍是「浅色主题的白图标」
+    //   → 浅色模式下白字浮在近白舞台（#FBF9F5）上 = 看着像被白色盖住了。这里按 dark 切。
+    SystemBarsAppearance(dark = dark)
     CompositionLocalProvider(LocalZNotePalette provides palette) {
         MaterialTheme(
             colorScheme = palette.toM3Scheme(dark = dark),
             typography = palette.toM3Typography(),
             content = content,
         )
+    }
+}
+
+/** 从 ComposeView 的 context（可能是 ContextWrapper 链）里找 Activity。 */
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/**
+ * 系统栏（状态栏 / 导航栏）图标的明暗 —— 跟 App 的 `dark` 同步。
+ *
+ * ⚠️ 命名反直觉：`isAppearanceLightStatusBars = true` 表示「**浅色底** → 深色图标」。
+ * 放在 [SideEffect] 里：每次重组（切换主题）重设一次；预览（isInEditMode）跳过。
+ */
+@Composable
+private fun SystemBarsAppearance(dark: Boolean) {
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        SideEffect {
+            val window = view.context.findActivity()?.window ?: return@SideEffect
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
+        }
     }
 }
 
