@@ -164,10 +164,11 @@ fun ZNoteDock(
                         tab = tab,
                         tint = tint,
                         // ⚠️ 这里是**24 视口单位**的线宽（不是最终 dp）：
-                        //    DockIcon 会把 24 单位整体缩放到画布尺寸，所以 1.7/2.0 在
-                        //    28dp 画布上约 1.98/2.33dp —— 与 `dockMetrics.tabIconStroke*` 同值。
-                        // V2.66：选中 2.2 → 2.0（加粗后「今日」细节糊成一团；选中态主要靠青 + 圆点）
-                        strokeWidth = if (active) 2.0.dp else 1.7.dp,
+                        //    DockIcon 会把 24 单位整体缩放到画布尺寸，所以 1.4 在
+                        //    28dp 画布上约 1.63dp —— 与 `dockMetrics.tabIconStroke*` 同值。
+                        // V2.79：1.7/2.0 → 1.4/1.4。1.98dp 的线对 11sp 标签太粗（视觉上「图标比文字重一倍」），
+                        //    且选中加粗到 2.33dp 会糊细节；选中态只靠青 + 圆点，不再改线宽。
+                        strokeWidth = 1.4.dp,
                         size = Dock.tabIconSize,
                     )
                     Spacer(Modifier.height(4.dp))
@@ -237,7 +238,8 @@ fun ZNoteDock(
                 tint = p.dockFabInk,
                 // 定案 `.dockfab svg{fill:none;stroke-width:2.2}` —— **描边，不是实心填充**。
                 // 24dp 实心剪贴板在真机上会糊成一团（用户反馈「看不清是什么」）。
-                strokeWidth = 2.2.dp,
+                // V2.79：2.2 → 2.0（跟 tab 图标一起收细，2.38dp 的加号在大圆里偏莽）。
+                strokeWidth = 2.0.dp,
                 size = Dock.fabIconSize,
             )
         }

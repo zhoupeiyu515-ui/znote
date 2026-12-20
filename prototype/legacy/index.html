@@ -132,10 +132,10 @@
   --zn-dock-pill-radius:24px;
   --zn-dock-notch-half-width:32px;
   --zn-dock-notch-depth:32px;
-  --zn-dock-tab-icon-stroke:1.7;
-  --zn-dock-tab-icon-stroke-active:2.0;
+  --zn-dock-tab-icon-stroke:1.4;
+  --zn-dock-tab-icon-stroke-active:1.4;
   --zn-dock-tab-label-spacing:0.10em;
-  --zn-dock-fab-icon-stroke:2.2;
+  --zn-dock-fab-icon-stroke:2.0;
 
   /* ---- 设备框（legacy 私有，不属于产品 token）---- */
   --dev-w:412px; --dev-h:880px; --dev-scale:.82;
@@ -2322,7 +2322,7 @@ const ZN_DOCK_HTML = `<div class="zndock">
     <a href="#/tidy"><svg viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>待整理</a>
     <div class="zndock__gap"></div>
     <a href="#/view"><svg viewBox="0 0 24 24"><path d="M4 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M15 3h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1z"/><path d="M15 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"/><path d="M4 14h5a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1z"/></svg>全部</a>
-    <a href="#/settings"><svg viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>我的</a>
+    <a href="#/settings"><svg viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/></svg>我的</a>
   </div>
   <div class="zndock__fab" onclick="(window.__znFabClick ? window.__znFabClick() : (location.hash='#/capture'))">
     <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>

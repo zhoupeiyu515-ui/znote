@@ -446,10 +446,10 @@
   },
   "dockMetrics": {
     "$note": "Dock 的**非 dp 量** —— 单位各不相同（em / 无单位线宽），故不进 `dimensionsDp`（那一段全是 dp，门禁按 `.dp` 后缀解析）。这里用带单位的字符串表达，生成器按单位分派到 CSS / Kotlin。",
-    "tabIconStroke": "1.7",
-    "tabIconStrokeActive": "2.0",
+    "tabIconStroke": "1.4",
+    "tabIconStrokeActive": "1.4",
     "tabLabelSpacing": "0.10em",
-    "fabIconStroke": "2.2"
+    "fabIconStroke": "2.0"
   },
   "stateTokens": {
     "$note": "**交互状态 token** —— 每个组件的「默认 / 悬停 / 按下 / 焦点 / 禁用」必须写死数值，不能只说「换个颜色」。用途：① 让 HTML 设计稿与 Android 实现用同一套状态值；② 门禁可断言「状态样式必须引用这些变量，不得裸写色值」。",
