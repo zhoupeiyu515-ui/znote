@@ -37,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,10 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import app.znote.data.allTypesForExport
+import app.znote.data.search
+import app.znote.data.listRecent
+import app.znote.data.dueDatesOf
 
 /**
  * **时间线视图 ID** —— UI 层视图，**不在** Rust 的 `PRESET_VIEWS` 里。
@@ -84,6 +89,18 @@ const val TIMELINE_VIEW = "timeline"
 
 /** 搜索结果上限（与 `NoteStore.search` 的默认 limit 同值）—— 命中数达到它时顶栏写明「仅前 N 条」。 */
 private const val SEARCH_LIMIT = 50
+
+/**
+ * 时间线 / 按类型的读取上限（`NoteStore.listRecent` 的显式 limit）——
+ * 达到时副标题写明「仅显示最近 N 条」（此前超出部分静默消失，用户以为内容丢了）。
+ */
+private const val RECENT_LIST_LIMIT = 200
+
+/** 预置视图「最近」的读取上限（`listRecent` 默认 limit）—— 达到时同样在副标题写明。 */
+internal const val RECENT_VIEW_LIMIT = 50
+
+/** 预置视图「最近」的 id（`core-model::filter::PRESET_VIEWS` 里的常量，非 filter 视图）。 */
+private const val RECENT_VIEW_ID = "recent"
 
 /**
  * **「按类型」tab 的视图 ID** —— 原型 `#/view/type` 的落点。
@@ -163,7 +180,8 @@ fun AllScreen(
         }
     }
     // ---- 搜索模式（S02 寄生在 S04 内 · D61）----
-    var query by remember { mutableStateOf(initialQuery.orEmpty()) }
+    // ⚠️ 2026-12-22 · B4：搜索词 `rememberSaveable` —— 旋转后搜索词与结果页不丢
+    var query by rememberSaveable { mutableStateOf(initialQuery.orEmpty()) }
     var hits by remember { mutableStateOf<List<BlockSummary>>(emptyList()) }
     /** 命中集的截止日 —— 与 [hits] 同一批 IO 读回（卡片到期徽标用，见 [dues]）。 */
     var hitDues by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -173,6 +191,9 @@ fun AllScreen(
 
     val isTimeline = currentViewId == TIMELINE_VIEW
     val isByType = currentViewId == BY_TYPE_VIEW
+    // 达到上限时副标题写「仅显示最近 N 条」（与搜索的「仅前 50 条」同一口径）
+    val listTruncated = blocks.size >= RECENT_LIST_LIMIT
+    val recentViewTruncated = currentViewId == RECENT_VIEW_ID && blocks.size >= RECENT_VIEW_LIMIT
     // ⚠️ **搜索模式 = 有搜索词**（与原型 `qFilterChips(q)` 的「只在有搜索词时出现」一致）。
     val searching = query.isNotBlank()
 
@@ -215,7 +236,11 @@ fun AllScreen(
         //    等 IO 回来内容再硬切出来，转场等于白播。现在保留旧列表直到新数据到位。
         if (!everLoaded) loaded = false
         blocks = withContext(Dispatchers.IO) {
-            if (isTimeline || isByType) store.listRecent(200) else runView(store, currentViewId)
+            if (isTimeline || isByType) {
+                store.listRecent(RECENT_LIST_LIMIT)
+            } else {
+                runView(store, currentViewId)
+            }
         }
         // ⚠️ 截止日与列表**同一批 IO**（一次 `IN` 查询）—— 卡片上的到期徽标（V2.74 P1-4）
         dues = withContext(Dispatchers.IO) { store.dueDatesOf(blocks.map { it.id }) }
@@ -286,18 +311,23 @@ fun AllScreen(
                     !loaded -> "读取中…"
                     isTimeline -> if (selectedDay == null) {
                         // 原型 `.mast .s`：N 条 · 最近更新 X
-                        "${blocks.size} 条 · 最近更新 ${
-                            blocks.maxByOrNull { it.updatedAt }?.let { relativeTime(it.updatedAt) } ?: "—"
-                        }"
+                        "${blocks.size} 条" +
+                            (if (listTruncated) " · 仅显示最近 $RECENT_LIST_LIMIT 条" else "") +
+                            " · 最近更新 ${
+                                blocks.maxByOrNull { it.updatedAt }?.let { relativeTime(it.updatedAt) } ?: "—"
+                            }"
                     } else {
                         "${selectedDay!!.monthValue} 月 ${selectedDay!!.dayOfMonth} 日 · ${
                             groups.sumOf { it.items.size }
                         } 条"
                     }
-                    isByType -> "${blocks.size} 条 · 最近更新 ${
-                        blocks.maxByOrNull { it.updatedAt }?.let { relativeTime(it.updatedAt) } ?: "—"
-                    }"
-                    else -> "「${PresetViews.labelOf(currentViewId)}」· ${blocks.size} 条"
+                    isByType -> "${blocks.size} 条" +
+                        (if (listTruncated) " · 仅显示最近 $RECENT_LIST_LIMIT 条" else "") +
+                        " · 最近更新 ${
+                            blocks.maxByOrNull { it.updatedAt }?.let { relativeTime(it.updatedAt) } ?: "—"
+                        }"
+                    else -> "「${PresetViews.labelOf(currentViewId)}」· ${blocks.size} 条" +
+                        (if (recentViewTruncated) " · 仅显示最近 $RECENT_VIEW_LIMIT 条" else "")
                 },
             )
 
@@ -468,7 +498,7 @@ fun AllScreen(
                         types = types,
                         dues = dues,
                         onOpen = onOpen,
-                        onCanvas = { typeId -> snackbar.show("画布尚未落地（S06 · $typeId）") },
+                        onCanvas = { _ -> snackbar.show("画布功能即将推出") },
                     )
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
                         items(blocks, key = { it.id }) { item ->
@@ -484,355 +514,4 @@ fun AllScreen(
             }
         }
     }
-}
-
-/**
- * 搜索模式的**二次筛选 chip 行** —— 类型 / 状态 / 时间三个维度。
- *
- * ⚠️ **维度清单从 `type_def` 来**（D31「类型即数据」）——
- *    类型 chip 用各类型的 `label`，状态 chip 用 `status` 属性的 `ValueOption.label`
- *    → **不硬编码类型 id 与状态字面量**。
- *
- * ⚠️ **每个 chip 可独立开关**（再点一次取消）→ 各维度可叠加。
- */
-@Composable
-private fun SearchFilterChips(
-    filter: SearchMode.Filter,
-    types: List<app.znote.model.TypeDef>,
-    onToggleType: (String) -> Unit,
-    onToggleStatus: (String) -> Unit,
-    onToggleNewest: () -> Unit,
-) {
-    // ⚠️ **状态 chip 的取值来自各类型的 `status` 属性**（`terminal` 决定分组）。
-    //    全部类型的状态字面量取**并集**（同一个字面量在不同类型里可能标签不同 → 取首个）。
-    val statusOptions = remember(types) {
-        types.flatMap { def ->
-            def.prop("status")?.values.orEmpty().map { opt -> opt.value to opt.label }
-        }.distinctBy { it.first }
-    }
-
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-        item(key = "chip-time") {
-            ZNoteChip(
-                // V2.70：原名「按时间」看不出是排序还是筛选（实测用户困惑）→ 改成能读懂的状态名
-                text = "最新在前",
-                selected = filter.newestFirst,
-                onClick = onToggleNewest,
-            )
-        }
-        items(statusOptions, key = { "chip-status-${it.first}" }) { (value, label) ->
-            ZNoteChip(
-                text = label,
-                selected = filter.status == value,
-                onClick = { onToggleStatus(value) },
-            )
-        }
-        items(types, key = { "chip-type-${it.typeId}" }) { def ->
-            ZNoteChip(
-                text = def.label,
-                selected = filter.typeId == def.typeId,
-                onClick = { onToggleType(def.typeId) },
-            )
-        }
-    }
-}
-
-/**
- * 本屏的一条**列表卡片** —— 四处渲染点共用（时间线 / 按类型 / 预置视图 / 搜索结果）。
- *
- * ⚠️ **抽出来的理由**：卡片的「到期徽标」（V2.74 走查 P1-4）必须**四个列表一个口径** ——
- *    同一个「全部」屏里，时间线有徽标而预置视图没有，比缺功能更糟。
- *
- * @param meta 副行文案（时间线用 `HH:mm`，其余用相对时间）
- * @param due 该条的 `due` 属性值（ISO8601 UTC）—— `null` / 解析失败则不画徽标
- */
-@Composable
-private fun ItemCard(
-    item: BlockSummary,
-    meta: String,
-    due: String?,
-    onOpen: (String) -> Unit,
-) {
-    val dueLabel = PlanText.dueBadge(due)
-    GlassStrip(
-        title = item.body.ifBlank { "（无内容）" },
-        meta = meta,
-        onClick = { onOpen(item.id) },
-        trailing = {
-            // ⚠️ 徽标在**状态点之前**（与「今日」页签的胶囊行同侧：先客观信息、后状态）
-            if (dueLabel != null) {
-                PropChip(text = dueLabel)
-                Spacer(Modifier.width(Space.sm))
-            }
-            item.status?.let { status ->
-                StatusDot(label = statusLabel(status), color = statusColorOf(status))
-            }
-        },
-    )
-}
-
-/** 时间线排布 —— 日期条 + 按天分组。 */
-@Composable
-private fun TimelineBody(
-    railDays: List<LocalDate>,
-    dayCounts: Map<LocalDate, Int>,
-    selectedDay: LocalDate?,
-    onSelectDay: (LocalDate) -> Unit,
-    groups: List<DayGroup>,
-    dues: Map<String, String>,
-    onOpen: (String) -> Unit,
-) {
-    // ⚠️ **必须包一层 Column** —— `TimelineBody` 是 `AnimatedContent`（= Box）的直接内容：
-    //    DateRail + Spacer + LazyColumn 是三个兄弟节点 → 在 Box 里会**叠在一起**
-    //    （日期条与第一组段标压在同一个位置）。Column + weight 才是正确的纵向排布。
-    Column(modifier = Modifier.fillMaxSize()) {
-        DateRail(
-            days = railDays,
-            counts = dayCounts,
-            selected = selectedDay,
-            onSelect = onSelectDay,
-        )
-
-        Spacer(Modifier.height(Space.sm))
-
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(Space.sm),
-        ) {
-            groups.forEach { group ->
-                item(key = "day-${group.date}") {
-                    SectionLabel(
-                        text = "${group.date.monthValue} 月 ${group.date.dayOfMonth} 日 · ${
-                            weekdayName(group.date)
-                        }",
-                        trailing = "${group.items.size} 条",
-                        modifier = Modifier.padding(top = Space.sm, bottom = Space.xs),
-                    )
-                }
-                items(group.items, key = { it.id }) { item ->
-                    ItemCard(
-                        item = item,
-                        meta = timeLabel(item.updatedAt),
-                        due = dues[item.id],
-                        onOpen = onOpen,
-                    )
-                }
-            }
-        }
-    }
-}
-
-/**
- * 「按类型」tab —— 原型 `SCREENS.view` 的 `tab === "type"`：
- * 按 `type_def` 的类型分组，每组段头带条数 + 右侧「画布 →」入口（S06 · 尚未落地 → Snackbar 明说）。
- */
-@Composable
-private fun ByTypeBody(
-    blocks: List<BlockSummary>,
-    types: List<app.znote.model.TypeDef>,
-    dues: Map<String, String>,
-    onOpen: (String) -> Unit,
-    onCanvas: (String) -> Unit,
-) {
-    val palette = LocalZNotePalette.current
-    val grouped = remember(blocks, types) {
-        types.map { t -> t to blocks.filter { it.typeId == t.typeId } }
-            .filter { it.second.isNotEmpty() }
-    }
-    LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-        grouped.forEach { (type, rows) ->
-            item(key = "type-head-${type.typeId}") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = Space.sm, bottom = Space.xs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    SectionLabel(
-                        text = type.label,
-                        trailing = "${rows.size} 条",
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = "画布 →",
-                        style = ZNoteType.BodySmall,
-                        color = palette.brandCyan,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(Radius.control))
-                            .clickable { onCanvas(type.typeId) }
-                            .padding(horizontal = Space.xs, vertical = Space.xs),
-                    )
-                }
-            }
-            items(rows, key = { it.id }) { item ->
-                ItemCard(
-                    item = item,
-                    meta = timeLabel(item.updatedAt),
-                    due = dues[item.id],
-                    onOpen = onOpen,
-                )
-            }
-        }
-    }
-}
-
-/**
- * 横向日期条 —— 星期 + 日号 + 有内容时的小点。
- */
-@Composable
-private fun DateRail(
-    days: List<LocalDate>,
-    counts: Map<LocalDate, Int>,
-    selected: LocalDate?,
-    onSelect: (LocalDate) -> Unit,
-) {
-    val palette = LocalZNotePalette.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(Space.xs),
-    ) {
-        for (day in days) {
-            val on = day == selected
-            val hasContent = (counts[day] ?: 0) > 0
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(Radius.card))
-                    .clickable { onSelect(day) }
-                    .padding(vertical = Space.sm),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    text = weekdayName(day),
-                    style = ZNoteType.Label,
-                    color = if (on) palette.brandCyan else palette.textTertiary,
-                )
-                Text(
-                    // 唯一的派生字号：日期条需要 26sp 以下的小号等宽数字，
-                    // 字阶只有 5 级（Display/Title/Body/Label/Numeral），没有中间档。
-                    text = day.dayOfMonth.toString(),
-                    style = ZNoteType.Numeral.copy(fontSize = 17.sp, lineHeight = 20.sp),
-                    color = if (on) palette.brandCyan else palette.textSecondary,
-                )
-                Box(
-                    modifier = Modifier
-                        .padding(top = 3.dp)
-                        .size(3.dp)
-                        .clip(CircleShape)
-                        .background(
-                            when {
-                                on -> palette.brandCyan
-                                hasContent -> palette.textTertiary
-                                else -> Color.Transparent
-                            },
-                        ),
-                )
-            }
-        }
-    }
-}
-
-/**
- * 居中空态 —— **收编到 `theme/EmptyState`**（T-P1-22）。
- *
- * ⚠️ **必须给出下一步动作**（硬性要求 #5：不得是死路）。
- */
-@Composable
-private fun CenteredHint(title: String, hint: String? = null) {
-    ZNoteEmptyState(
-        title = title,
-        description = hint,
-        icon = ZNoteIcon.INBOX,
-        modifier = Modifier.padding(top = Space.lg),
-    )
-}
-
-/**
- * 视图切换转场的**目标状态键**（T-P1-04）。
- *
- * ⚠️ **为什么要两个字段而不是只用视图 id**：
- * 「搜索态」与「视图」是**两件正交的事** —— 视图切换 = 换维度（8dp 上移），
- * 搜索是**就地过滤**（`SPEC-ui.md` §3.4「搜索/筛选结果变化」= **淡入淡出，无位移**）。
- * 只用视图 id 的话，从「视图 A 无搜索词」切到「视图 A 有搜索词」**不会**触发任何转场
- * （视图没变）→ 搜索结果会硬切出来。合成一个键 → 两种变化都能被 `AnimatedContent` 察觉。
- *
- * ⚠️ **它是纯数据**（可 JVM 单测）—— 转场的判定规则抽在这里，不写在 Composable 里。
- */
-internal data class ViewContentKey(
-    /** 当前视图 id（`timeline` 或 Rust 预置视图 id）。 */
-    val viewId: String,
-    /** 是否处于搜索态（有搜索词）。 */
-    val isSearching: Boolean,
-)
-
-/**
- * 转场的**种类** —— 纯判定（可 JVM 单测）。
- *
- * ⚠️ **为什么要抽出来**：转场的选择规则是「用户看得见的行为」——
- * 「切视图要上移」vs「搜索只淡入」搞反了就是错的交互，
- * 但 `AnimatedContent` 的 `transitionSpec` 在 **JVM 上没法断言** → 判定抽成纯函数。
- */
-internal enum class ViewTransitionKind {
-    /** 视图切换 —— 淡入淡出 + **8dp 上移**（`SPEC-ui.md` §3.3）。 */
-    VIEW_SWITCH,
-
-    /** 搜索态变化 —— **纯淡入淡出，无位移**（`SPEC-ui.md` §3.4「搜索/筛选结果变化」）。 */
-    SEARCH_FADE,
-}
-
-/**
- * 判定一次内容变化该用哪种转场。
- *
- * @param target 变化后的状态键。
- * @return 转场种类。
- */
-internal fun viewTransitionKind(target: ViewContentKey): ViewTransitionKind =
-    if (target.isSearching) {
-        ViewTransitionKind.SEARCH_FADE
-    } else {
-        ViewTransitionKind.VIEW_SWITCH
-    }
-
-/** 一天的一组条目。 */
-private data class DayGroup(val date: LocalDate, val items: List<BlockSummary>)
-
-private fun localDate(ts: Long): LocalDate =
-    Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault()).toLocalDate()
-
-/** 按**本地时区**的日期分组（与首屏「今日」口径一致 —— 不能用 UTC 切天）。 */
-private fun groupByDay(blocks: List<BlockSummary>): List<DayGroup> =
-    blocks
-        .groupBy { localDate(it.updatedAt) }
-        .entries
-        .sortedByDescending { it.key }
-        .map { DayGroup(it.key, it.value) }
-
-private fun weekdayName(date: LocalDate): String =
-    when (date.dayOfWeek.value) {
-        1 -> "一"
-        2 -> "二"
-        3 -> "三"
-        4 -> "四"
-        5 -> "五"
-        6 -> "六"
-        else -> "日"
-    }
-
-private fun timeLabel(ts: Long): String {
-    val t = Instant.ofEpochMilli(ts).atZone(ZoneId.systemDefault()).toLocalTime()
-    return "%02d:%02d".format(t.hour, t.minute)
-}
-
-/**
- * 跑一个预置视图 —— **筛选规则在 Rust**。
- *
- * @param viewId 预置视图 ID（见 `SPEC-core-model.md` §11.2.2 的清单）
- */
-private suspend fun runView(store: NoteStore, viewId: String): List<BlockSummary> {
-    // ⚠️ **「最近」不是 filter** —— 它是「按更新时间倒序取 N 条」的时间窗视图
-    //    （Rust 侧的清单里 `expr == null`）。
-    val expr = PresetViews.exprOf(viewId) ?: return store.listRecent()
-    // ⚠️ 求值走**统一入口**（`ui/Views`）—— 与刊头计数同一个入口、同一批表达式
-    //    → 两处的数字按构造相等（见 `ui/Views` 的类注释）。
-    return Views.summaries(store, viewId, LocalDate.now().toString())
 }

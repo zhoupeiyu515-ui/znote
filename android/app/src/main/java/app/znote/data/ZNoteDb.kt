@@ -23,7 +23,16 @@ import android.util.Log
  * 这**临时违反**了 `CLAUDE.md` §2.3「android/ 禁止直接操作 SQLite」——
  * 该约束是**阶段 C 之后**的架构要求，阶段 A 的取舍已记录在 `PRODUCT-plan.md` §6.4。
  */
-class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VERSION) {
+class ZNoteDb(
+    context: Context,
+    /**
+     * 库名 —— 默认 [DB_NAME]。
+     *
+     * ⚠️ instrumented 测试注入**独立临时库名**：测试跑在真实设备/模拟器的 App 进程里，
+     *    用默认名会碰到真实数据目录里的 `znote.db`。
+     */
+    dbName: String = DB_NAME,
+) : SQLiteOpenHelper(context, dbName, null, DB_VERSION) {
 
     /**
      * **trigram 全文索引是否可用**。
@@ -45,6 +54,9 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
      *
      * 不可用时降级为普通 `LIKE` 包含匹配（`NoteStore.search`）——
      * 检索能力保留，只是没有 FTS 索引加速。对个人自用工具的数据量完全够用。
+     *
+     * ⚠️ **每次打开数据库都重新探测**（`onOpen` → [ensureTrigram]）——
+     *    `onCreate` 只在建库那一次跑；只在那里赋值会让第二次启动起恒为 false（2026-12-22 修）。
      */
     var trigramAvailable: Boolean = false
         private set
@@ -114,12 +126,7 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         db.execSQL(CREATE_SEARCH)
         createIndexes(db)
         // ⚠️ FTS 放最后建，且失败不外抛 —— 见 [trigramAvailable] 的说明。
-        trigramAvailable = try {
-            db.execSQL(CREATE_FTS)
-            true
-        } catch (e: SQLiteException) {
-            false
-        }
+        trigramAvailable = ensureTrigram(db)
     }
 
     override fun onOpen(db: SQLiteDatabase) {
@@ -131,6 +138,39 @@ class ZNoteDb(context: Context) : SQLiteOpenHelper(context, DB_NAME, null, DB_VE
         db.execSQL(CREATE_SEARCH)
         // ⚠️ 索引版本表同理由：**只加新表、不改已有表结构** → 走 onOpen 而非 onUpgrade。
         db.execSQL(CREATE_SEARCH_META)
+        // ⚠️ **[trigramAvailable] 必须每次打开都重新探测** —— `onCreate` 只在**建库那一次**
+        //    被 `SQLiteOpenHelper` 调用（库文件已存在就只走 onOpen）→ 原来只在 onCreate 赋值，
+        //    第二次启动起恒为 false → 走了 LIKE 降级、`reindex` 不再写 FTS、`ensureSearchIndex`
+        //    也不再清 FTS（2026-12-22 审计 D1）。
+        trigramAvailable = ensureTrigram(db)
+    }
+
+    /**
+     * 探测本库的 trigram 全文索引是否可用 —— **每次打开数据库都调**（onCreate / onOpen）。
+     *
+     * 判据：`block_fts` 这个虚表在不在。在 → 本机支持 trigram（它建得出来）；
+     * 不在 → 试着建一次（`IF NOT EXISTS`，失败即 `SQLiteException` → 不可用，降级 LIKE）。
+     *
+     * ⚠️ 不能只看「`CREATE` 是否成功」而不查 `sqlite_master` —— `CREATE ...
+     *    IF NOT EXISTS` 在表已存在时也算成功，但那种情况下我们也必须返回 true。
+     * ⚠️ 失败**不外抛** —— `onCreate` 在建库事务里，异常逃出去会导致整库回滚 + 进程崩溃。
+     */
+    private fun ensureTrigram(db: SQLiteDatabase): Boolean {
+        val exists = try {
+            db.rawQuery(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?",
+                arrayOf(TABLE_FTS),
+            ).use { c -> c.moveToFirst() }
+        } catch (e: SQLiteException) {
+            false
+        }
+        if (exists) return true
+        return try {
+            db.execSQL(CREATE_FTS)
+            true
+        } catch (e: SQLiteException) {
+            false
+        }
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {

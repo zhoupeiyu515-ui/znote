@@ -1,5 +1,6 @@
 package app.znote.ui
 
+import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -12,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -28,7 +30,11 @@ import app.znote.theme.ZNoteButton
 import app.znote.theme.ZNoteSheet
 import app.znote.theme.ZNoteTextField
 import app.znote.theme.ZNoteType
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import app.znote.data.captureSafely
 
 /**
  * 「记一条」半屏 —— **FAB 的出口**（原型 `openCaptureSheet()`，legacy `:2084`）。
@@ -59,6 +65,10 @@ fun QuickCaptureSheet(
 ) {
     var text by remember { mutableStateOf("") }
     var tooLong by remember { mutableStateOf<String?>(null) }
+    // ⚠️ 写库（capture + reindex）走 Dispatchers.IO —— 不在主线程直写 SQLite；
+    //    `saving` 防连点导致同一条被存两次（异步后两次点击会并发进入写入）。
+    var saving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val palette = LocalZNotePalette.current
 
@@ -114,22 +124,32 @@ fun QuickCaptureSheet(
                 )
                 ZNoteButton(
                     text = "保存",
+                    // ⚠️ 空输入 = **保存按钮禁用**（`SPEC-editor.md` §3.6 E3 / `SPEC-screens.md` S07 状态①）；
+                    //    此前按钮仍可点、点击后静默 return → 新手以为按钮坏了。
+                    enabled = text.isNotBlank() && !saving,
                     onClick = {
                         val body = text.trim()
-                        // 空输入无反应（E3）
-                        if (body.isEmpty()) return@ZNoteButton
-                        when (
-                            val r = store.capture(
-                                body,
-                                source = SOURCE_SHEET,
-                                // S22 首次设置里选的默认类型（没选 / 已被删 → 回落 `todo`）
-                                typeId = defaultCaptureTypeId(context, store),
-                            )
-                        ) {
-                            is CaptureResult.Saved -> onSaved(r.blockId)
-                            is CaptureResult.TooLong -> tooLong = context.getString(
-                                R.string.capture_too_long, r.chars, r.limitBytes,
-                            )
+                        // 防御：按钮禁用后不会走到这里；保留以防 enabled 条件被改坏后把空串落库
+                        if (body.isEmpty() || saving) return@ZNoteButton
+                        saving = true
+                        scope.launch {
+                            // ⚠️ 写库异常（磁盘满 / 库损坏）不能把打好的字弄丢，也不能崩进程
+                            //    （2026-12-22 · 审计 A5/C1）：失败时保留面板与文字、saving 复位可重试 + 明确提示。
+                            // S22 首次设置里选的默认类型（没选 / 已被删 → 回落 `todo`）
+                            val outcome = captureSafely(store, body, SOURCE_SHEET) {
+                                defaultCaptureTypeId(context, store)
+                            }
+                            saving = false
+                            outcome.onSuccess { r ->
+                                when (r) {
+                                    is CaptureResult.Saved -> onSaved(r.blockId)
+                                    is CaptureResult.TooLong -> tooLong = context.getString(
+                                        R.string.capture_too_long, r.chars, r.limitBytes,
+                                    )
+                                }
+                            }.onFailure {
+                                Toast.makeText(context, R.string.capture_failed, Toast.LENGTH_LONG).show()
+                            }
                         }
                     },
                 )

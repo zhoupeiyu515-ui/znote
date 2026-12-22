@@ -1,15 +1,16 @@
 package app.znote
 
-import android.Manifest
+import android.content.Context
 import android.os.Bundle
 import android.widget.Toast
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -20,11 +21,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
@@ -38,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
@@ -48,7 +46,6 @@ import app.znote.diag.BootTrace
 import app.znote.diag.CrashReporter
 import app.znote.data.NoteStore
 import app.znote.data.OnboardingStore
-import app.znote.data.SeedStore
 import app.znote.nav.Motion
 import app.znote.nav.Routes
 import app.znote.nav.ZNoteNavHost
@@ -65,6 +62,8 @@ import app.znote.ui.AnimatedSheetHost
 import app.znote.ui.ErrorScreen
 import app.znote.ui.QuickCaptureSheet
 import app.znote.ui.SnackbarController
+import app.znote.data.count
+import app.znote.data.deleteBlock
 
 /** 底栏的四个一级入口 —— 顺序必须与 `Routes.TABS` 一致。 */
 private val DOCK_TABS = listOf(DockTab.Today, DockTab.Inbox, DockTab.All, DockTab.Me)
@@ -110,49 +109,27 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var themeMode by remember { mutableStateOf(themeStore.mode) }
+            // 首次启动 = 走 S22 向导 —— 此刻人还在「欢迎」页，启动路径不得再叠系统弹窗 /
+            // 权限请求（捕获入口的开启统一由「我的 → 捕获入口」S14 主动发起）。
+            val onboardingPending = remember {
+                store != null && isOnboardingPending(this@MainActivity, store)
+            }
             ZNoteTheme(themeMode = themeMode) {
-                // 捕获入口 ②：请求把「记一条」固定到桌面（**只在首次启动时弹一次系统确认框**）。
-                // 放在 LaunchedEffect 里而不是 onCreate —— 确认框是系统 Activity，
-                // 要等本 Activity 完成 resume 后再拉起才不会丢焦点。
+                // 捕获入口 ②：只**静默注册**动态快捷方式（长按图标可见「记一条」）。
+                // 不在这里弹「固定到桌面」确认框 —— 那是 S14 的「固定到桌面」按钮做的事。
                 LaunchedEffect(Unit) {
-                    CaptureShortcut.requestPinOnce(this@MainActivity)
+                    CaptureShortcut.ensureDynamicShortcuts(this@MainActivity)
                 }
 
-                // 捕获入口 ⑤：通知胶囊。
-                // ⚠️ 只有**需要权限时**才打断用户 —— API 33 以下通知权限是安装时授予的，
-                //    `hasPermission` 直接为真 → 走 start 分支，不弹任何对话框。
-                var showCapsulePrompt by remember { mutableStateOf(false) }
-                val capsulePermissionLauncher = rememberLauncherForActivityResult(
-                    ActivityResultContracts.RequestPermission(),
-                ) { granted ->
-                    if (granted) CapsuleNotifier.start(this@MainActivity)
-                }
+                // 捕获入口 ⑤：只启动**用户此前主动开启过**的胶囊（S14 开启）。
+                // 首次启动 / 向导期间不启动、不弹通知权限。
                 LaunchedEffect(Unit) {
-                    when {
-                        !CapsuleNotifier.isEnabled(this@MainActivity) -> Unit
-                        CapsuleNotifier.hasPermission(this@MainActivity) ->
-                            CapsuleNotifier.start(this@MainActivity)
-                        else -> showCapsulePrompt = true
+                    if (!onboardingPending &&
+                        CapsuleNotifier.isEnabled(this@MainActivity) &&
+                        CapsuleNotifier.hasPermission(this@MainActivity)
+                    ) {
+                        CapsuleNotifier.start(this@MainActivity)
                     }
-                }
-                if (showCapsulePrompt) {
-                    AlertDialog(
-                        onDismissRequest = { showCapsulePrompt = false },
-                        title = { Text(stringResource(R.string.capsule_prompt_title)) },
-                        text = { Text(stringResource(R.string.capsule_prompt_text)) },
-                        confirmButton = {
-                            TextButton(onClick = {
-                                showCapsulePrompt = false
-                                capsulePermissionLauncher
-                                    .launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }) { Text(stringResource(R.string.capsule_prompt_confirm)) }
-                        },
-                        dismissButton = {
-                            TextButton(onClick = { showCapsulePrompt = false }) {
-                                Text(stringResource(R.string.capsule_prompt_dismiss))
-                            }
-                        },
-                    )
                 }
 
                 MainContent(
@@ -188,6 +165,26 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
+ * 是否应进首次设置向导（S22）—— 两个条件**全部成立**才是首次启动：
+ *
+ *   ① `!OnboardingStore.completed` —— 这台设备上没走完过向导；
+ *   ② `store.count() == 0`        —— 库里一条数据都没有（有数据就不该把人拦在向导里）。
+ *
+ * ⚠️ **`SeedStore.hasSeed()` 不再参与判定**（2026-12-22 · 审计 A3）——
+ *    seed 在进入向导第 ② 步（恢复码页）时就已经落盘（`OnboardingSteps.loadOrGenerateSeed`）。
+ *    原来把「有 seed」当成「走完过向导」的证据 → 用户在第 ② 步划掉 App（还没抄码、
+ *    也没置 completed）后，下次启动直接跳过向导进主页 → 恢复码从此再也看不到。
+ *    现在只认 `completed`；第 ② 步重新进入时 `loadOrGenerateSeed` 会**复用**已存的 seed。
+ *
+ * ⚠️ `MainActivity` 的启动提示（Capsule / 快捷方式是否自动启动）与 `MainContent` 的
+ *    起点判定**共用这一份** —— 两处各写一份条件会漂移，表现为「向导期间弹了胶囊」或反过来。
+ */
+internal fun isOnboardingPending(context: Context, store: NoteStore): Boolean {
+    val onboarding = OnboardingStore(context)
+    return !onboarding.completed && store.count() == 0
+}
+
+/**
  * 正常路径 —— **单一 Activity + NavHost**（`SPEC-screens.md` §3.2 硬性要求 #1）。
  *
  * ⚠️ **错误页在 NavHost 之外**（`SPEC-screens.md` §3.1.1 ①）：
@@ -218,26 +215,38 @@ private fun MainContent(
     onThemeModeChange: (ThemeMode) -> Unit,
 ) {
     var crashDismissed by remember { mutableStateOf(false) }
+    // 2026-12-22 · B2：崩溃报告不再整屏挡主页 —— 默认照常进主页，
+    // 详情从「我的 → 上次启动时崩溃了」点进来（点一次才显示下面这块整屏错误页）。
+    var crashDetailOpen by remember { mutableStateOf(false) }
     val context = LocalContext.current
 
-    if (store == null || (lastCrash != null && !crashDismissed)) {
+    // 打不开数据库 = 没有任何可用的内容 → 仍然整屏错误页（唯一保留的阻塞态）。
+    if (store == null) {
         ErrorScreen(
-            title = if (store == null) "无法打开本地数据库" else "上次启动时崩溃了",
-            detail = if (store == null) initError else lastCrash,
+            title = "无法打开本地数据库",
+            detail = initError,
             extraInfo = bootStage + (trigramInfo?.let { "\n$it" } ?: ""),
-            action = if (store != null) {
-                {
-                    Button(
-                        onClick = {
-                            CrashReporter.clearLastCrash(context)
-                            crashDismissed = true
-                        },
-                    ) {
-                        Text("忽略并继续")
-                    }
+            action = null,
+        )
+        return
+    }
+
+    // 用户主动点了「我的 → 上次启动时崩溃了」→ 才显示诊断页（忽略并继续 = 清除记录 + 回主页）。
+    if (crashDetailOpen && lastCrash != null && !crashDismissed) {
+        ErrorScreen(
+            title = "上次启动时崩溃了",
+            detail = lastCrash,
+            extraInfo = bootStage + (trigramInfo?.let { "\n$it" } ?: ""),
+            action = {
+                Button(
+                    onClick = {
+                        CrashReporter.clearLastCrash(context)
+                        crashDismissed = true
+                        crashDetailOpen = false
+                    },
+                ) {
+                    Text("忽略并继续")
                 }
-            } else {
-                null
             },
         )
         return
@@ -248,23 +257,18 @@ private fun MainContent(
 
     // ---- S22 首次设置向导：起点判定（**只判一次**，`remember` 无 key）----
     //
-    // 三个条件**全部成立**才是首次启动：
+    // 两个条件**全部成立**才是首次启动（判定本体在 `isOnboardingPending`）：
     //   ① `!OnboardingStore.completed` —— 这台设备上没走完过向导；
-    //   ② `!SeedStore.hasSeed()`      —— 本机还没生成过恢复码（有 seed 说明走过）；
-    //   ③ `store.count() == 0`        —— 库里一条数据都没有（有数据就不该把人拦在向导里）。
+    //   ② `store.count() == 0`        —— 库里一条数据都没有（有数据就不该把人拦在向导里）。
+    //   ⚠️ `SeedStore.hasSeed()` 不参与（2026-12-22 · A3）：第 ② 步一落盘 seed 就有了，
+    //      拿它当「走完过」的证据会让中途退出的用户永久跳过向导。
     //
     // ⚠️ **必须 `remember`（无 key）**：起点只在 NavHost 首次构图时被读一次。
     //    如果每次都重算（比如 key 用 refreshToken），`completed` 一变成 true 起点就变
     //    → `NavHost` 的 `remember(route, startDestination, builder)` 命中
     //    → `setGraph` → **整个返回栈被清空**（这正是 `ZNoteNavHost` 文件头警告的那个坑）。
     val startDestination = remember {
-        val onboarding = OnboardingStore(context)
-        val seedStore = SeedStore(context)
-        if (!onboarding.completed && !seedStore.hasSeed() && store.count() == 0) {
-            Routes.ONBOARDING
-        } else {
-            Routes.HOME
-        }
+        if (isOnboardingPending(context, store)) Routes.ONBOARDING else Routes.HOME
     }
 
     // ⚠️ **Material3 1.4.0 没有 `rememberSnackbarHostState()`** → 用 `remember { SnackbarHostState() }`
@@ -307,6 +311,8 @@ private fun MainContent(
             // ⚠️ **跨屏刷新** —— 详情页删除后的 Snackbar「撤销」发生在回到列表之后，
             //    列表的 `LaunchedEffect(refreshToken)` 不会自己重跑 → 必须由这里递增 token。
             onRefresh = { refreshToken.intValue++ },
+            // 2026-12-22 · B2：「我的 → 上次启动时崩溃了」点开诊断页
+            onOpenCrash = { crashDetailOpen = true },
             startDestination = startDestination,
         )
 
@@ -353,6 +359,15 @@ private fun MainContent(
                                 launchSingleTop = true
                             }
                         }
+                    } else {
+                        // 2026-12-22 · B5：已在「全部」tab 上再点一次 → 回到默认视图（时间线）。
+                        // 从今日刊头「N 项到期」跳到 `all?view=today` 时底栏高亮的是「全部」，
+                        // 原来此刻再点「全部」完全没反应（pattern == currentRoute → 直接跳过）。
+                        // 判定抽在 Routes.sameTabReclickTarget（纯函数 · RoutesTest 可测）。
+                        val viewId = currentEntry?.arguments?.getString("viewId")
+                        Routes.sameTabReclickTarget(pattern, viewId)?.let { target ->
+                            navController.navigate(target) { launchSingleTop = true }
+                        }
                     }
                 },
                 onCapture = { showCaptureSheet = true },
@@ -393,8 +408,12 @@ private fun MainContent(
                     showCaptureSheet = false
                     refreshToken.intValue++
                     snackbar.show("已存入待整理", actionLabel = "撤销") {
-                        store.deleteBlock(blockId)
-                        refreshToken.intValue++
+                        // 写库走 Dispatchers.IO（不在主线程直写 SQLite）；本 scope 是 Activity 级，
+                        // 离开当前屏后仍有效（与各屏的 rememberCoroutineScope 不同）。
+                        scope.launch {
+                            withContext(Dispatchers.IO) { store.deleteBlock(blockId) }
+                            refreshToken.intValue++
+                        }
                     }
                 },
             )

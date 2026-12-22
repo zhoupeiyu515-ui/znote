@@ -179,8 +179,8 @@ fun PrivacyScreen(
             //    不写这句 = 用户以为一开就会外发（或以为已经在保护他）。
             Note(
                 text = buildAnnotatedString {
-                    append("开关现在只记住你的选择 —— ")
-                    append("实际出设备行为随阶段 D 生效")
+                    append("开关现在只记住你的偏好 —— ")
+                    append("联网功能开放后才会真正生效")
                     append("。")
                 },
                 color = palette.textTertiary,
@@ -198,7 +198,7 @@ fun PrivacyScreen(
             //    不落明文缓存 / 打开需设备认证）→ **本屏只写说明，不放死按钮**。
             GlassStrip(
                 title = "敏感数据模式（按类型标记）",
-                meta = "尚未落地 —— 落地后：不进 FTS 索引 / 不落明文缓存 / 打开需设备认证",
+                meta = "即将推出",
             )
 
             Spacer(Modifier.height(Space.xl))

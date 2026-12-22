@@ -26,6 +26,8 @@ import app.znote.theme.ZNoteEmptyState
 import app.znote.theme.ZNoteIcon
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import app.znote.data.search
+import app.znote.data.listRecent
 
 /**
  * **`Ref` 输入器 · 条目选择器** —— **T-P0-06**（`SPEC-editor.md` §3.3）。

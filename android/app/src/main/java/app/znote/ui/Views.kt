@@ -4,6 +4,9 @@ import app.znote.core.ExportBridge
 import app.znote.data.NoteStore
 import app.znote.model.DueBuckets
 import app.znote.nav.PresetViews
+import app.znote.data.allTypesForExport
+import app.znote.data.filterSubjects
+import app.znote.data.summariesOf
 
 /**
  * **视图求值** —— 预置视图的**唯一**执行入口（Rust filter 引擎）。

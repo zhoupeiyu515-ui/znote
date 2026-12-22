@@ -1,0 +1,327 @@
+package app.znote.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import app.znote.data.BlockSummary
+import app.znote.data.NoteStore
+import app.znote.data.PlanOrderStore
+import app.znote.model.DueBuckets
+import app.znote.model.PlanItem
+import app.znote.nav.Motion
+import app.znote.model.PlanText
+import app.znote.model.Value
+import app.znote.theme.Dock
+import app.znote.theme.GlassBackdrop
+import app.znote.theme.GlassStrip
+import app.znote.theme.IconSize
+import app.znote.theme.LocalZNotePalette
+import app.znote.theme.Masthead
+import app.znote.theme.PlanCard
+import app.znote.theme.PlanStatRow
+import app.znote.theme.Radius
+import app.znote.theme.SectionLabel
+import app.znote.theme.SegmentedControl
+import app.znote.theme.Space
+import app.znote.theme.StatTile
+import app.znote.theme.StatusDot
+import app.znote.theme.ThemeMode
+import app.znote.theme.ZNoteButton
+import app.znote.theme.ZNoteDialog
+import app.znote.theme.ZNoteDialogTextAction
+import app.znote.theme.ZNoteEmptyState
+import app.znote.theme.ZNoteIcon
+import app.znote.theme.ZNoteIconView
+import app.znote.theme.ZNoteSheet
+import app.znote.theme.ZNoteType
+import app.znote.theme.statusColorOf
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.util.Locale
+
+/**
+ * 队列页签的三段内容 —— 原型 `todayQueueTab`（`index.html:2587-2611`）。
+ *
+ * 分组规则：**到期** = due 非空且状态非终态（[NoteStore.listDueOpen] 已实现）；
+ * **待整理** = status == inbox（[NoteStore.listInbox]）。两组都空 → 空态 + 「记一条」。
+ *
+ * ⚠️ 分组标题的计数用**实际列表长度** —— 与展开后的条目数严格一致，
+ *    避免「标题 5 条、展开 3 条」（超过 limit 时才会出现，但数字对不上就是缺陷）。
+ *
+ * ⚠️ **V2.76：待整理组是「执行提醒」不是整理台**（`SPEC-screens.md` S01 规则⑥）——
+ *    最多显示 [TIDY_PREVIEW_LIMIT] 条 + 「还有 N 条 · 去整理」；分组头常驻「去整理 →」
+ *    入口（→ S29）。此前该组直接 `items(tidyOnly)` 显示全量且无入口 → 规格偏差已收尾。
+ *    点条目仍**只进详情**（整理动作只在 S29，不在本组重复承载）。
+ */
+internal fun LazyListScope.queueItems(
+    due: List<BlockSummary>,
+    tidy: List<BlockSummary>,
+    loaded: Boolean,
+    onOpen: (String) -> Unit,
+    onOpenInbox: () -> Unit,
+    onCapture: () -> Unit,
+) {
+    // ⚠️ 读取中不要渲染空态（否则加载完成的瞬间会闪一下「今天没有要做的事」）
+    if (!loaded) return
+    // V2.68：同一条既有 due 又是 inbox 时，会同时在「到期」和「待整理」两组各出现一次
+    //        （实测：给收集箱条目设了截止后队列里同一条出现两次）→ 待整理组去掉已在到期组的条目
+    val tidyOnly = tidy.filter { t -> due.none { it.id == t.id } }
+    if (due.isEmpty() && tidyOnly.isEmpty()) {
+        item(key = "queue-empty") {
+            ZNoteEmptyState(
+                // 【视觉减法实验】空态只留一句 —— description 已去掉
+                title = "今天没有要做的事",
+                icon = ZNoteIcon.INBOX,
+                modifier = Modifier.padding(top = Space.xl),
+                action = {
+                    ZNoteButton(text = "记一条", primary = false, onClick = onCapture)
+                },
+            )
+        }
+        return
+    }
+    if (due.isNotEmpty()) {
+        item(key = "due-label") {
+            SectionLabel(
+                // 达到读取上限时如实写明（此前超出部分静默消失）
+                text = if (due.size >= DUE_LIMIT) "到期（仅前 $DUE_LIMIT 条）" else "到期",
+                trailing = due.size.toString(),
+            )
+        }
+        items(due, key = { "due-${it.id}" }) { summary -> BlockCard(summary, onOpen) }
+    }
+    if (tidyOnly.isNotEmpty()) {
+        item(key = "tidy-label") {
+            val palette = LocalZNotePalette.current
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = Space.md),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                // ⚠️ 计数写的是**全量**条数（不是预览条数）—— 它就是「还有多少要整理」
+                SectionLabel(
+                    text = "待整理",
+                    trailing = tidyOnly.size.toString(),
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = "去整理 →",
+                    style = ZNoteType.BodySmall,
+                    color = palette.brandCyan,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(Radius.control))
+                        .clickable(onClick = onOpenInbox)
+                        .padding(horizontal = Space.xs, vertical = Space.xs),
+                )
+            }
+        }
+        // 待整理组不画状态点（状态恒为「收集箱」，与分组名同义 —— V2.68 去冗余）
+        items(tidyOnly.take(TIDY_PREVIEW_LIMIT), key = { "tidy-${it.id}" }) { summary ->
+            BlockCard(summary, onOpen, showStatus = false)
+        }
+        if (tidyOnly.size > TIDY_PREVIEW_LIMIT) {
+            item(key = "tidy-more") {
+                val palette = LocalZNotePalette.current
+                Text(
+                    text = "还有 ${tidyOnly.size - TIDY_PREVIEW_LIMIT} 条 · 去整理",
+                    style = ZNoteType.BodySmall,
+                    color = palette.brandCyan,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(Radius.control))
+                        .clickable(onClick = onOpenInbox)
+                        .padding(vertical = Space.xs),
+                )
+            }
+        }
+    }
+}
+
+/** 队列「待整理」分组最多显示几条（`SPEC-screens.md` S01 规则⑥）。 */
+internal const val TIDY_PREVIEW_LIMIT = 3
+
+/** 队列「到期」分组的读取上限（与 `NoteStore.listDueOpen` 的默认 limit 同值）。 */
+internal const val DUE_LIMIT = 100
+
+/**
+ * 计划卡的元信息胶囊 —— 优先级 · 预估 · 截止日（原型 `:2529-2533`）。
+ *
+ * ⚠️ 优先级显示**中文 label**（`高/中/低`），不是存储字面量（`high`）；
+ *    label 从 `type_def` 的 `ValueOption.label` 取（[prioLabels]），不在 UI 里写死映射。
+ * ⚠️ 截止日 `MM/DD`（原型 `b.due.slice(5).replace("-","/")`）；库里的 `due` 是
+ *    ISO8601 **UTC 时刻**，必须先按本地时区还原成日期，直接切字符串会切到 `T` 后面。
+ *    ⚠️ **格式化规则在 `PlanText.dueBadge`** —— S04「全部」的卡片徽标也走它
+ *    （同一份数据在两个列表里必须显示同一个日期，V2.74 走查 P1-4）。
+ */
+internal fun planChips(plan: PlanItem, prioLabels: Map<String, String>): List<String> = buildList {
+    plan.prio?.let { add(prioLabels[it] ?: it) }
+    // ⚠️ 只显示**有意义的**预估：`est = 0` 按「没设」处理（`formatEst` 会输出「—」，
+    //    在胶囊里是噪音，原型之所以总显示是因为它的示例数据里都有值）
+    plan.estMin?.takeIf { it > 0 }?.let { add(PlanText.formatEst(it)) }
+    PlanText.dueBadge(plan.due)?.let { add(it) }
+}
+
+/**
+ * 刊头副行里的一个可点计数（原型 `.mast .s a`）。
+ *
+ * ⚠️ 原型用**虚线下划线**表示可点；Compose 的 `TextDecoration` 只有实线
+ *    → 用实线下划线表达同一个语义（差异已记入交付说明）。
+ */
+@Composable
+internal fun CountLink(text: String, onClick: () -> Unit) {
+    // V2.82：去掉整行下划线 —— 两个计数各带一条下划线，读起来像一条被下划线
+    //        连起来的链接带（同时像 Markdown 语法）。可点语义仍在（触控 + TalkBack）。
+    Text(
+        text = text,
+        style = ZNoteType.Body,
+        color = LocalZNotePalette.current.textSecondary,
+        modifier = Modifier.clickable(onClick = onClick),
+    )
+}
+
+/**
+ * 队列页的条目卡片 —— 玻璃条（D35）。
+ *
+ * ⚠️ 标题取 `title` 属性（T-P0-25 的回落已在查询侧完成），**不是** `body` 首行；
+ *    两者都空才显示占位。
+ */
+@Composable
+internal fun BlockCard(item: BlockSummary, onOpen: (String) -> Unit, showStatus: Boolean = true) {
+    GlassStrip(
+        title = item.title.ifBlank { item.body.ifBlank { "（无内容）" } },
+        meta = relativeTime(item.updatedAt),
+        onClick = { onOpen(item.id) },
+        trailing = {
+            if (showStatus && item.status != null) {
+                StatusDot(
+                    label = statusLabel(item.status),
+                    color = statusColorOf(item.status),
+                )
+            }
+        },
+    )
+}
+
+/**
+ * 外观选择 —— **深浅两套都可选**（D35.5：浅色不是反色，是另一套材质）。
+ *
+ * 三档：跟随系统 / 强制深色 / 强制浅色。
+ *
+ * ⚠️ 入口已按 D63 从首屏 ⋮ 菜单移到 S13「我的」（[MeScreen] 调用本组件）——
+ *    仍留在本文件是历史位置，移动属独立重构，不在 S01 重写范围内。
+ */
+@Composable
+internal fun AppearanceDialog(
+    current: ThemeMode,
+    onSelect: (ThemeMode) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val palette = LocalZNotePalette.current
+    ZNoteDialog(
+        title = "外观与动效",
+        onDismiss = onDismiss,
+        actions = {
+            ZNoteDialogTextAction(text = "关闭", onClick = onDismiss)
+        },
+        content = {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Text(
+                    text = "深色是玻璃材质的主场；浅色版是另一套材质，不是反色。",
+                    style = ZNoteType.Body,
+                    color = palette.textSecondary,
+                    modifier = Modifier.padding(bottom = Space.md),
+                )
+                for (mode in ThemeMode.entries) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                onSelect(mode)
+                                onDismiss()
+                            }
+                            .padding(vertical = Space.sm),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = mode.label,
+                            style = ZNoteType.Body,
+                            color = if (mode == current) palette.brandCyan else palette.textPrimary,
+                        )
+                        if (mode == current) {
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                text = "当前",
+                                style = ZNoteType.Caption,
+                                color = palette.brandCyan,
+                            )
+                        }
+                    }
+                }
+            }
+        },
+    )
+}
+
+// ---------------------------------------------------------------- 辅助
+
+internal fun statusLabel(status: String): String = when (status) {
+    "inbox" -> "收集箱"
+    "open" -> "进行中"
+    "done" -> "完成"
+    else -> status
+}
+
+/** 相对时间 —— "刚刚 / 3 分钟前 / 昨天 / 2026-11-05"。 */
+internal fun relativeTime(ts: Long, now: Long = System.currentTimeMillis()): String {
+    val diff = now - ts
+    val minute = 60_000L
+    val hour = 60 * minute
+    val day = 24 * hour
+    return when {
+        diff < minute -> "刚刚"
+        diff < hour -> "${diff / minute} 分钟前"
+        diff < day -> "${diff / hour} 小时前"
+        diff < 2 * day -> "昨天"
+        diff < 7 * day -> "${diff / day} 天前"
+        else -> java.time.Instant.ofEpochMilli(ts)
+            .atZone(java.time.ZoneId.systemDefault())
+            .toLocalDate()
+            .toString()
+    }
+}

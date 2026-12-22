@@ -103,4 +103,19 @@ class RoutesTest {
         // ⚠️ 设置子页 → 不在 `TABS` → 底栏不显示（二级全屏页，返回逐级回退）
         assertFalse("设置子页不能出现在底栏", Routes.TABS.contains(Routes.SETTINGS_PRIVACY))
     }
+
+    // ---- B5（2026-12-22）：已在「全部」tab 上再点一次「全部」→ 回默认时间线 ----
+
+    @Test
+    fun `已在全部tab再点全部_非默认视图回时间线_默认视图不动作`() {
+        // 从今日刊头「N 项到期」进来 → all?view=today → 再点底栏「全部」→ 回默认时间线
+        assertEquals("all?view=timeline", Routes.sameTabReclickTarget(Routes.ALL, "today"))
+        // 本来就在默认视图 / 没有视图参数 → 不导航
+        assertEquals(null, Routes.sameTabReclickTarget(Routes.ALL, Routes.DEFAULT_ALL_VIEW))
+        assertEquals(null, Routes.sameTabReclickTarget(Routes.ALL, null))
+        assertEquals(null, Routes.sameTabReclickTarget(Routes.ALL, ""))
+        // 别的 tab 不归它管
+        assertEquals(null, Routes.sameTabReclickTarget(Routes.HOME, "today"))
+        assertEquals(null, Routes.sameTabReclickTarget(Routes.ME, "today"))
+    }
 }

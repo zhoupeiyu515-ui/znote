@@ -27,10 +27,13 @@
       代价：用户要在系统设置里给本 App 授权一次「安装未知来源应用」——
       **用 `canRequestPackageInstalls()` 检测，没授权就跳设置页引导**（授权一次永久有效）。
 
-      定时提醒所需的 `SCHEDULE_EXACT_ALARM` 仍未加入 —— 提醒属阶段 B 的另一项，
-      且 `CLAUDE.md` §7.2 禁止把「手机后台准时执行」写进任何用户可见承诺。
+      S15 到期提醒（V2.89）用 `AlarmManager.setInexactRepeating`（每天 9:00 汇总一条），
+      **不申请** `SCHEDULE_EXACT_ALARM` —— 不承诺准点，`CLAUDE.md` §7.2 禁止把
+      「手机后台准时执行」写进任何用户可见承诺。
     -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- S15 到期提醒：重启后重新排每日提醒（普通权限，不弹窗） -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
@@ -73,12 +76,20 @@
           静态注册是必须的：系统发的广播若只在运行期动态注册，收不到 → 回调丢失。
 
           `exported="false"` —— 只接受本应用与系统的定向广播。
+
+          ⚠️ **必须带 `<data android:scheme="package" />`**（2026-12-22 修）：系统发的
+          `ACTION_PACKAGE_ADDED` 带 `package:<包名>` 的 data，而 intent-filter 的
+          `data` 匹配规则是「filter 没写 scheme → 只匹配没有 data 的 intent」
+          → 只有 `<action>` 时这条 receiver **永远收不到广播**（versionCode 不记录 /
+          APK 不清理）。`UpdateInstallReceiver` 里的 `data?.schemeSpecificPart` 判包名
+          也依赖这个 data。
         -->
         <receiver
             android:name=".update.UpdateInstallReceiver"
             android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.PACKAGE_ADDED" />
+                <data android:scheme="package" />
             </intent-filter>
         </receiver>
 
@@ -100,6 +111,24 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!--
+          S15 到期提醒：AlarmManager 的每日 9:00 广播 + 重启/改时区/改时间/更新后重排。
+          ⚠️ 只在**当天有到期未完成条目**时发一条汇总通知（不逐条轰炸）。
+          ⚠️ `TIMEZONE_CHANGED` / `TIME_SET` 是 2026-12-22（B1）补的：提醒按本地时刻算，
+             只监听 BOOT_COMPLETED 的话，改时区/改时间后闹钟会一直漂在旧的本地时刻。
+          `MY_PACKAGE_REPLACED`：App 更新后重排（系统可能清掉包相关的 alarm 状态，兜底）。
+        -->
+        <receiver
+            android:name=".data.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <!--
           捕获入口 ①：Share target（ACTION_SEND · text/plain）

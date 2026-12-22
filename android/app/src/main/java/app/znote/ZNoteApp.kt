@@ -2,10 +2,13 @@ package app.znote
 
 import android.app.Application
 import app.znote.data.NoteStore
+import app.znote.data.ReminderScheduler
+import app.znote.data.ensureSearchIndex
 import app.znote.data.ZNoteDb
 import app.znote.data.sqliteEngineVersion
 import app.znote.diag.BootTrace
 import app.znote.diag.CrashReporter
+import app.znote.update.UpdateStore
 
 /**
  * 阶段 A 应用入口。
@@ -34,7 +37,14 @@ class ZNoteApp : Application() {
         super.onCreate()
         // ⚠️ 必须是第一件业务逻辑 —— 之后的任何异常都要能被记录下来
         CrashReporter.install(this)
+        // 应用内更新：升级后的首次启动补记「最高 versionCode」+「安装成功」——
+        // 不依赖 `PACKAGE_ADDED` 广播（更新安装会把 App 置为 stopped，广播未必送达）。
+        runCatching { UpdateStore(this).noteInstalledVersion(BuildConfig.VERSION_CODE) }
         BootTrace.mark(this, STAGE_APP_START)
+        // S15 到期提醒：每次启动确保每日 9:00 的本地提醒还排着
+        // （`setInexactRepeating` 在重启/强停后会丢 → BOOT_COMPLETED 的 Receiver 重排，这里兜底）。
+        // 只是设置一个本地 AlarmManager，不联网、不读库 —— 包 runCatching 以免拖垮启动。
+        runCatching { ReminderScheduler.ensureScheduled(this) }
         try {
             BootTrace.mark(this, STAGE_DB_CREATING)
             db = ZNoteDb(this)

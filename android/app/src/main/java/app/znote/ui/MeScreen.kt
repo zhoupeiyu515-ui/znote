@@ -27,9 +27,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.znote.BuildConfig
 import app.znote.capture.CaptureEntries
+import app.znote.diag.CrashReporter
 import app.znote.data.DEFAULT_TRASH_VISIBLE_DAYS
 import app.znote.data.NoteStore
 import app.znote.data.PrivacyStore
+import app.znote.data.ReminderPrefs
 import app.znote.theme.Dock
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
@@ -43,6 +45,8 @@ import app.znote.theme.ThemeMode
 import app.znote.theme.ZNoteType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import app.znote.data.allTypesForExport
+import app.znote.data.trash
 
 /**
  * 我的（S13）—— 底栏一级页，设置与数据的**唯一收口**。
@@ -51,13 +55,13 @@ import kotlinx.coroutines.withContext
  *
  * ```
  * 刊头      「我的」（副标已删 — 产品定位搬进身份卡；V2.62 起眉标/编号已去）
- * 身份卡    本地优先 · 单人 · 无账号 / 端到端加密
+ * 身份卡    本地优先 · 单人 · 无账号 / 数据只在本机 · 加密与同步尚未开放
  * 段标      捕获 → 捕获入口
  * 段标      数据 → 类型管理 / 回收站 / 导出 / 存储管理
  * 段标      系统 → 外观与动效 / 唤醒与提醒 / 隐私与明文窗口 / 同步与加密 / 关于与更新
  * ```
  *
- * ⚠️ **还没落地的 3 行**（存储管理 / 唤醒与提醒 / 同步与加密）
+ * ⚠️ **还没落地的 2 行**（存储管理 / 同步与加密）—— 唤醒与提醒已于 V2.89 落地（S15 最小版）
  *    V2.68：从「可点 → Snackbar『尚未落地（Sxx）』」改为**不可点的占位行**
  *    （meta 写「即将推出」、无 chevron）—— 多角色体验里新手点了 4 个都弹一句
  *    `尚未落地（S26）` 的技术提示，像坏了的按钮。
@@ -79,6 +83,12 @@ fun MeScreen(
     onOpenTypes: () -> Unit,
     /** S17 隐私与明文窗口（两档明文开关 · D32）。 */
     onOpenPrivacy: () -> Unit,
+    /** S15 唤醒与提醒（本地到期提醒 · s15 最小版）。 */
+    onOpenReminder: () -> Unit,
+    /**
+     * 2026-12-22 · B2：打开「上次启动时崩溃了」诊断页（[CrashReporter.lastCrash] 非空时才显示那一行）。
+     */
+    onOpenCrash: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var showAppearance by remember { mutableStateOf(false) }
@@ -94,9 +104,17 @@ fun MeScreen(
     var privacySummary by remember {
         mutableStateOf(PrivacyStore.summary(privacyStore.aiA, privacyStore.aiB))
     }
+    // S15 到期提醒开关摘要 —— 同样在返回本屏时刷新
+    var reminderOn by remember { mutableStateOf(ReminderPrefs.isEnabled(context)) }
+    var reminderHour by remember { mutableStateOf(ReminderPrefs.hour(context)) }
+    // 2026-12-22 · B2：上次启动是否崩溃过 —— 崩溃报告不再整屏挡主页，入口挪到本屏（返回时刷新）
+    var crashReport by remember { mutableStateOf(CrashReporter.lastCrash(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         captureReady = CaptureEntries.readyCount(CaptureEntries.detect(context))
         privacySummary = PrivacyStore.summary(privacyStore.aiA, privacyStore.aiB)
+        reminderOn = ReminderPrefs.isEnabled(context)
+        reminderHour = ReminderPrefs.hour(context)
+        crashReport = CrashReporter.lastCrash(context)
     }
 
     // ⚠️ **类型数 / 回收站数都是真实读出来的**（数据会变，不能写死）。
@@ -146,7 +164,9 @@ fun MeScreen(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        text = "端到端加密",
+                        // ⚠️ 2026-12-22 · B3：原来写「端到端加密」——与实现不符（本地库是明文 SQLite、
+                        //    同步还没接）。文案必须与用户拿到的真实状态一致，不做未兑现的安全承诺。
+                        text = "数据只在本机 · 加密与同步尚未开放",
                         style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                         color = palette.textSecondary,
                     )
@@ -198,6 +218,16 @@ fun MeScreen(
 
             // ---- 系统 ----
             SectionLabel("系统", modifier = Modifier.padding(top = Space.xl, bottom = Space.sm))
+            // 2026-12-22 · B2：上次启动时崩溃过 → 只在有记录时显示这一行（点开看堆栈 / 忽略并继续）
+            if (crashReport != null) {
+                GlassStrip(
+                    title = "上次启动时崩溃了",
+                    meta = "点按查看诊断信息",
+                    chevron = true,
+                    onClick = onOpenCrash,
+                )
+                Spacer(Modifier.height(Space.sm))
+            }
             GlassStrip(
                 title = "外观与动效",
                 meta = themeMode.label,
@@ -205,10 +235,17 @@ fun MeScreen(
                 onClick = { showAppearance = true },
             )
             Spacer(Modifier.height(Space.sm))
+            // V2.89：S15 落地 → 从「即将推出」占位行改为可点行（本地到期提醒）
             GlassStrip(
                 title = "唤醒与提醒",
-                meta = "即将推出",
-                modifier = Modifier.alpha(PLACEHOLDER_ROW_ALPHA),
+                meta = if (reminderOn) {
+                    // 2026-12-22 · C2：摘要带上可调的提醒时刻（与 S15 屏一致）
+                    "到期提醒 · 每天 ${reminderHour.toString().padStart(2, '0')}:00 汇总"
+                } else {
+                    "到期提醒已关闭"
+                },
+                chevron = true,
+                onClick = onOpenReminder,
             )
             Spacer(Modifier.height(Space.sm))
             // V2.73：S17 落地 → 从「即将推出」占位行改为可点行；meta = 两档开关摘要

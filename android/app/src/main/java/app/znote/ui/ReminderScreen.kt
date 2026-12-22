@@ -1,0 +1,262 @@
+package app.znote.ui
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import app.znote.data.ReminderPrefs
+import app.znote.data.ReminderScheduler
+import app.znote.theme.GlassBackdrop
+import app.znote.theme.GlassSurface
+import app.znote.theme.LocalZNotePalette
+import app.znote.theme.Radius
+import app.znote.theme.SectionLabel
+import app.znote.theme.Space
+import app.znote.theme.ZNoteButton
+import app.znote.theme.ZNoteSwitch
+import app.znote.theme.ZNoteTopBar
+import app.znote.theme.ZNoteType
+
+/**
+ * S15 · 唤醒与提醒（`settings/reminder`）—— **最小可用版**。
+ *
+ * 目前只有一件事：**本地到期提醒**（默认开）。
+ * - 每天 9:00（本地时间）由 [ReminderScheduler] 的 `AlarmManager` 闹钟触发 →
+ *   当天有「到期未完成」条目才发**一条汇总通知**（「有 N 项已到期」），不逐条轰炸；
+ * - 不联网、不上传；云端唤醒（AI / 推送）仍是阶段 D，未做；
+ * - ⚠️ **不承诺准点**：系统省电 / Doze 可能让提醒晚一点到 —— 页面上如实写出来
+ *   （`CLAUDE.md` §7.2 禁止把「手机后台准时执行」写进用户可见承诺）。
+ */
+@Composable
+fun ReminderScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val palette = LocalZNotePalette.current
+    var enabled by remember { mutableStateOf(ReminderPrefs.isEnabled(context)) }
+    // 2026-12-22 · C1/C2：每日提醒时刻（本地小时 0–23，默认 9）—— 用户可 ±1 小时调整
+    var hour by remember { mutableStateOf(ReminderPrefs.hour(context)) }
+    var canNotify by remember { mutableStateOf(notificationsAllowed(context)) }
+    val hourLabel = "%02d:00".format(hour)
+
+    // 打开提醒但通知权限没给 → 先申请（API 33+）；拒绝后页面上给「去开通知权限」按钮
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        canNotify = notificationsAllowed(context)
+        if (granted) ReminderScheduler.ensureScheduled(context)
+    }
+    // 从系统设置返回 → 重新看权限（否则开了权限回来还显示「未开」）
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        canNotify = notificationsAllowed(context)
+    }
+
+    // 2026-12-22 · B1：进屏时
+    //  （a）确保渠道已建 —— 系统「通知设置」里才看得到「到期提醒」这一项；
+    //  （b）提醒默认是「开」但通知权限默认没授权 → 首次进本屏自动请求一次
+    //      （只自动一次：prefs 记 asked；拒绝后靠下面的红字 + 按钮，不反复弹）。
+    LaunchedEffect(Unit) {
+        runCatching { ReminderScheduler.ensureChannel(context) }
+        canNotify = notificationsAllowed(context)
+        if (enabled && !canNotify && Build.VERSION.SDK_INT >= 33 &&
+            !ReminderPrefs.isPermissionAsked(context)
+        ) {
+            ReminderPrefs.setPermissionAsked(context)
+            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    /** 改提醒时刻：写偏好 + 已开启时立刻按新时间重排（同一 PendingIntent → 替换旧闹钟）。 */
+    fun setHour(next: Int) {
+        val h = ReminderScheduler.normalizeHour(((next % 24) + 24) % 24)
+        if (h == hour) return
+        hour = h
+        ReminderPrefs.setHour(context, h)
+        if (enabled) ReminderScheduler.ensureScheduled(context)
+    }
+
+    fun toggle(next: Boolean) {
+        enabled = next
+        ReminderPrefs.setEnabled(context, next)
+        if (next) {
+            ReminderScheduler.ensureScheduled(context)
+            if (!canNotify && Build.VERSION.SDK_INT >= 33) {
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            ReminderScheduler.cancel(context)
+        }
+    }
+
+    GlassBackdrop(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Space.lg),
+        ) {
+            Spacer(Modifier.height(Space.md))
+
+            ZNoteTopBar(title = "唤醒与提醒", onBack = onBack)
+
+            Spacer(Modifier.height(Space.md))
+
+            SectionLabel("本地到期提醒")
+
+            Spacer(Modifier.height(Space.sm))
+
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(Radius.card),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Space.lg, vertical = Space.md),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "到期提醒",
+                            style = ZNoteType.Body.copy(fontSize = 15.sp, lineHeight = 21.sp),
+                            color = palette.textPrimary,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "每天 $hourLabel 左右汇总一条：有几项到期未完成。当天没有到期条目就不打扰。",
+                            style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
+                            color = palette.textSecondary,
+                        )
+                    }
+                    Spacer(Modifier.width(Space.md))
+                    ZNoteSwitch(checked = enabled, onCheckedChange = { toggle(it) })
+                }
+            }
+
+            // 2026-12-22 · C2：提醒时间可调（±1 小时，0–23 循环）—— 原来写死 9:00 不能改
+            Spacer(Modifier.height(Space.sm))
+            GlassSurface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(Radius.card),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = Space.lg, vertical = Space.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = "提醒时间",
+                            style = ZNoteType.Body.copy(fontSize = 15.sp, lineHeight = 21.sp),
+                            color = palette.textPrimary,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        Text(
+                            text = "每天 $hourLabel 左右（本地时间）",
+                            style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
+                            color = palette.textSecondary,
+                        )
+                    }
+                    Spacer(Modifier.width(Space.md))
+                    ZNoteButton(
+                        text = "−",
+                        primary = false,
+                        onClick = { setHour(hour - 1) },
+                    )
+                    Spacer(Modifier.width(Space.xs))
+                    ZNoteButton(
+                        text = "＋",
+                        primary = false,
+                        onClick = { setHour(hour + 1) },
+                    )
+                }
+            }
+
+            if (enabled && !canNotify) {
+                Spacer(Modifier.height(Space.sm))
+                Text(
+                    // 2026-12-22 · B1：区分「App 级通知权限没开」和「系统把「到期提醒」渠道关了」
+                    text = if (ReminderScheduler.isChannelBlocked(context)) {
+                        "系统设置里把「到期提醒」这个通知类别关掉了 —— 提醒发不出来。"
+                    } else {
+                        "通知权限还没开 —— 提醒发不出来。"
+                    },
+                    style = ZNoteType.BodySmall,
+                    color = palette.brandDanger,
+                )
+                Spacer(Modifier.height(Space.xs))
+                ZNoteButton(
+                    text = "去开通知权限",
+                    primary = false,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        runCatching { context.startActivity(intent) }
+                    },
+                )
+            }
+
+            Spacer(Modifier.height(Space.xl))
+
+            SectionLabel("说明")
+
+            Spacer(Modifier.height(Space.sm))
+
+            Text(
+                text = "· 提醒只在本机生成 —— 不联网、不上传。\n" +
+                    "· 系统省电策略可能让提醒晚一点到：它不保证准点。\n" +
+                    "· 改了截止日或把条目完成后，下次提醒按最新数据算。\n" +
+                    "· 云端唤醒（AI 推送）还没做 —— 目前只有这一种本地提醒。",
+                style = ZNoteType.BodySmall.copy(lineHeight = 22.sp),
+                color = palette.textSecondary,
+            )
+
+            Spacer(Modifier.height(Space.xxl))
+        }
+    }
+}
+
+/**
+ * 系统层面是否允许本 App 发通知（API 33+ 的运行时权限也反映在这里）。
+ * 2026-12-22 · B1：还要看**提醒渠道**没被关（`areNotificationsEnabled()` 只反映 App 级）。
+ */
+private fun notificationsAllowed(context: Context): Boolean =
+    NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+        !ReminderScheduler.isChannelBlocked(context)

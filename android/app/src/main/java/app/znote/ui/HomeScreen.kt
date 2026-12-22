@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ import app.znote.data.NoteStore
 import app.znote.data.PlanOrderStore
 import app.znote.model.DueBuckets
 import app.znote.model.PlanItem
+import app.znote.model.PlanStatus
 import app.znote.nav.Motion
 import app.znote.model.PlanText
 import app.znote.model.Value
@@ -69,8 +71,19 @@ import app.znote.theme.ZNoteSheet
 import app.znote.theme.ZNoteType
 import app.znote.theme.statusColorOf
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import app.znote.data.listDueOpen
+import app.znote.data.listInbox
+import app.znote.data.listPlanItems
+import app.znote.data.capturedToday
+import app.znote.data.capturedLast7Days
+import app.znote.data.countByStatus
+import app.znote.data.terminalStatusLiterals
+import app.znote.data.putValue
+import app.znote.data.deleteProperty
+import app.znote.data.detailTypeId
 
 /**
  * 今日屏的两个页签 —— 原型 `STATE.todayTab`（`index.html:2586`）。
@@ -119,8 +132,6 @@ private data class TodaySnapshot(
     val dueCount: Int,
     /** 终态字面量 —— **从 `type_def` 推导**（不硬编码 `"done"`）。 */
     val terminal: Set<String>,
-    /** 「恢复」时写回的非终态字面量（同样是推导出来的，不硬编码 `"open"`）。 */
-    val reopen: String?,
     /** 优先级字面量 → 显示名（`high` → 「高」），来自 `type_def` 的 `ValueOption.label`。 */
     val prioLabels: Map<String, String>,
 )
@@ -158,9 +169,13 @@ fun HomeScreen(
     onOpenInbox: () -> Unit,
     onOpenView: (String) -> Unit,
     onQuickCapture: () -> Unit,
+    /** 刊头铃铛 → S15 唤醒与提醒（V2.89 起可点）。 */
+    onOpenReminder: () -> Unit,
 ) {
     val context = LocalContext.current
     val palette = LocalZNotePalette.current
+    // 写库走 Dispatchers.IO（见 writeValue）—— 需要组合作用域
+    val scope = rememberCoroutineScope()
     // ⚠️ 「今天先做哪个」是**本地 UI 状态**（原型 `:2553`）→ SharedPreferences，不写数据
     val planOrderStore = remember { PlanOrderStore(context) }
 
@@ -183,7 +198,6 @@ fun HomeScreen(
     /** 刊头「到期」计数 —— 与跳转目标（`today` 视图）覆盖同一集合。 */
     var dueCount by remember { mutableStateOf(0) }
     var terminal by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var reopen by remember { mutableStateOf<String?>(null) }
     var prioLabels by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     /** 「调整顺序」半屏的当前条目 id（`null` = 关着）。 */
     var orderSheetFor by remember { mutableStateOf<String?>(null) }
@@ -197,7 +211,7 @@ fun HomeScreen(
         val snapshot = withContext(Dispatchers.IO) {
             val def = store.type(NoteStore.DEFAULT_TYPE_ID)
             TodaySnapshot(
-                due = store.listDueOpen(),
+                due = store.listDueOpen(DUE_LIMIT),
                 tidy = store.listInbox(),
                 plans = store.listPlanItems(),
                 planOrder = planOrderStore.load(),
@@ -212,7 +226,6 @@ fun HomeScreen(
                 //    （S04「今天」视图，见 `ui/Views`）→ 文案/统计/跳转三者自洽。
                 dueCount = Views.count(store, DueBuckets.TODAY_VIEW_ID, DueBuckets.today()),
                 terminal = store.terminalStatusLiterals(),
-                reopen = def?.prop("status")?.values?.firstOrNull { !it.terminal }?.value,
                 prioLabels = def?.prop("prio")?.values?.associate { it.value to it.label }.orEmpty(),
             )
         }
@@ -225,7 +238,6 @@ fun HomeScreen(
         counts = Triple(snapshot.inboxCount, snapshot.openCount, snapshot.doneCount)
         dueCount = snapshot.dueCount
         terminal = snapshot.terminal
-        reopen = snapshot.reopen
         prioLabels = snapshot.prioLabels
         // ---- V2.77 智能默认页签（owner 授权 · Claude 走查 P0-1 的最后一截）----
         // 默认仍落「队列」（SPEC-screens.md S01/S03），**唯一例外**：首次读完那一趟，
@@ -253,20 +265,26 @@ fun HomeScreen(
      *    → 复制那 20 行只会带来两份需要同步维护的撤销逻辑；**行为保持一致**才是要求。
      */
     fun writeValue(blockId: String, key: String, value: Value, previous: Value?, label: String) {
-        store.putValue(blockId, key, value)
-        reloadKey++
-        snackbar.show(message = "已更新$label", actionLabel = "撤销") {
-            if (previous != null) {
-                // 撤销 = 写回旧值（属性级撤销必须带回旧值，§3.6.5）
-                store.putValue(blockId, key, previous)
-                reloadKey++
-            } else if (store.deleteProperty(blockId, key)) {
-                // ⚠️ **之前没有这个属性 → 撤销 = 写属性级墓碑**（让属性重新消失）。
-                //    不能用 `RestoreProperty`：它读的是「已存在但被墓碑」的值，
-                //    对「刚创建」的属性只会原值重写一遍 → **撤销静默无效**。
-                reloadKey++
-            } else {
-                snackbar.show("撤销失败")
+        // ⚠️ 写库走 Dispatchers.IO（不在主线程直写 SQLite）。
+        //    撤销回调走 SnackbarController 的挂起回调（Activity 级 scope，不依赖本屏 scope），
+        //    回调内的写库在 IO 上做（2026-12-22 · A6）。
+        scope.launch {
+            withContext(Dispatchers.IO) { store.putValue(blockId, key, value) }
+            reloadKey++
+            snackbar.show(message = "已更新$label", actionLabel = "撤销") {
+                // ⚠️ 撤销写库走 IO（2026-12-22 · A6）—— Snackbar 回调是挂起的，不在主线程写 SQLite
+                if (previous != null) {
+                    // 撤销 = 写回旧值（属性级撤销必须带回旧值，§3.6.5）
+                    withContext(Dispatchers.IO) { store.putValue(blockId, key, previous) }
+                    reloadKey++
+                } else if (withContext(Dispatchers.IO) { store.deleteProperty(blockId, key) }) {
+                    // ⚠️ **之前没有这个属性 → 撤销 = 写属性级墓碑**（让属性重新消失）。
+                    //    不能用 `RestoreProperty`：它读的是「已存在但被墓碑」的值，
+                    //    对「刚创建」的属性只会原值重写一遍 → **撤销静默无效**。
+                    reloadKey++
+                } else {
+                    snackbar.show("撤销失败")
+                }
             }
         }
     }
@@ -274,26 +292,43 @@ fun HomeScreen(
     /**
      * 状态点的「终态 ↔ 非终态」切换（原型 `planToggle`，`index.html:2540-2546`）。
      *
-     * ⚠️ **两个方向的目标值都从 `type_def` 推导**：终态取 [terminal]（`ValueOption.terminal`），
-     *    恢复取该类型的第一个非终态。写死 `"done"` / `"open"` 会让自定义状态失效（D31）。
+     * ⚠️ **目标字面量按「该条目自己的类型定义」取**（2026-12-22 · 审计 A2）：
+     *    - 恢复：优先 `open`（进行中），否则第一个非终态 —— 原型是 `b.status = "open"`；
+     *      原来取 `type:todo` 的第一个非终态，而选项顺序是 inbox → open → done
+     *      → **恢复会掉回 `inbox`（待整理）**；
+     *    - 完成：该类型自己的第一个 terminal 选项 —— 原来是**所有类型**的并集
+     *      （`ConcurrentHashMap` 迭代顺序不定，且可能写出别的类型的字面量）。
+     *    类型定义里没有合法目标 → **不写库**，明说原因（不静默失败）。
      */
     fun toggleStatus(item: PlanItem) {
-        val isTerminal = item.status != null && item.status in terminal
-        val target = if (isTerminal) reopen else terminal.firstOrNull()
-        if (target == null) {
-            // 类型定义里没有可落的目标 → **不写库**，明说原因（不静默失败）
-            snackbar.show(
-                if (isTerminal) "状态定义里没有可恢复的非终态" else "状态定义里没有终态，无法标记完成",
+        scope.launch {
+            // 两件事都在 IO 上算：条目自己的 type_id（`detailTypeId`）+ 它类型的 status 选项
+            val decision = withContext(Dispatchers.IO) {
+                val ownType = store.detailTypeId(item.id)?.let { store.type(it) }
+                val options = (ownType ?: store.type(NoteStore.DEFAULT_TYPE_ID))
+                    ?.prop("status")?.values.orEmpty()
+                PlanStatus.decide(item.status, options, terminal)
+            }
+            val wasTerminal = decision.wasTerminal
+            val target = decision.target
+            if (target == null) {
+                snackbar.show(
+                    if (wasTerminal) {
+                        "没有可恢复的状态 —— 请到「类型管理」检查状态选项"
+                    } else {
+                        "没有可标记为「完成」的状态 —— 请到「类型管理」检查状态选项"
+                    },
+                )
+                return@launch
+            }
+            writeValue(
+                blockId = item.id,
+                key = "status",
+                value = Value.Enum(target),
+                previous = item.status?.let { Value.Enum(it) },
+                label = "状态",
             )
-            return
         }
-        writeValue(
-            blockId = item.id,
-            key = "status",
-            value = Value.Enum(target),
-            previous = item.status?.let { Value.Enum(it) },
-            label = "状态",
-        )
     }
 
     /** 「调整顺序」的上移 / 下移（原型 `planMove`，`index.html:2561-2569`）—— **不是拖拽**。 */
@@ -310,7 +345,7 @@ fun HomeScreen(
         planOrderStore.save(next)
         planOrder = next   // 立即生效：`plans` 由 remember 重算，**不重查库**
         orderSheetFor = null
-        snackbar.show("顺序已更新 · 仅本机，不跨端同步")
+        snackbar.show("顺序已更新（只保存在这台手机）")
     }
 
     // 「记一条」= 项目现有的捕获入口（与底栏中央键同一条路径，不另造）
@@ -371,8 +406,8 @@ fun HomeScreen(
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .background(palette.fillWeak3)
-                                // V2.68：去掉「尚未落地（T-P0-01）」的技术提示（新手反馈看不懂）
-                                .clickable { snackbar.show("提醒功能即将推出") }
+                                // V2.89：S15 落地 —— 铃铛不再弹「即将推出」，直接进「唤醒与提醒」
+                                .clickable { onOpenReminder() }
                                 .semantics { contentDescription = "提醒" }
                                 .padding(Space.sm),
                         ) {
@@ -542,8 +577,7 @@ fun HomeScreen(
         ZNoteSheet(onDismiss = { orderSheetFor = null }, title = "调整顺序") {
             Column(modifier = Modifier.padding(horizontal = Space.xl)) {
                 Text(
-                    text = "「今天先做哪个」是本地 UI 状态 —— 只改本机顺序，" +
-                        "不写进数据、不跨端同步。每台设备排得不一样是正常的。",
+                    text = "「今天的先后顺序」只保存在这台手机，调整它不会改动条目的内容。",
                     style = ZNoteType.BodySmall,
                     color = palette.textSecondary,
                 )
@@ -573,250 +607,5 @@ fun HomeScreen(
                 )
             }
         }
-    }
-}
-
-/**
- * 队列页签的三段内容 —— 原型 `todayQueueTab`（`index.html:2587-2611`）。
- *
- * 分组规则：**到期** = due 非空且状态非终态（[NoteStore.listDueOpen] 已实现）；
- * **待整理** = status == inbox（[NoteStore.listInbox]）。两组都空 → 空态 + 「记一条」。
- *
- * ⚠️ 分组标题的计数用**实际列表长度** —— 与展开后的条目数严格一致，
- *    避免「标题 5 条、展开 3 条」（超过 limit 时才会出现，但数字对不上就是缺陷）。
- *
- * ⚠️ **V2.76：待整理组是「执行提醒」不是整理台**（`SPEC-screens.md` S01 规则⑥）——
- *    最多显示 [TIDY_PREVIEW_LIMIT] 条 + 「还有 N 条 · 去整理」；分组头常驻「去整理 →」
- *    入口（→ S29）。此前该组直接 `items(tidyOnly)` 显示全量且无入口 → 规格偏差已收尾。
- *    点条目仍**只进详情**（整理动作只在 S29，不在本组重复承载）。
- */
-private fun LazyListScope.queueItems(
-    due: List<BlockSummary>,
-    tidy: List<BlockSummary>,
-    loaded: Boolean,
-    onOpen: (String) -> Unit,
-    onOpenInbox: () -> Unit,
-    onCapture: () -> Unit,
-) {
-    // ⚠️ 读取中不要渲染空态（否则加载完成的瞬间会闪一下「今天没有要做的事」）
-    if (!loaded) return
-    // V2.68：同一条既有 due 又是 inbox 时，会同时在「到期」和「待整理」两组各出现一次
-    //        （实测：给收集箱条目设了截止后队列里同一条出现两次）→ 待整理组去掉已在到期组的条目
-    val tidyOnly = tidy.filter { t -> due.none { it.id == t.id } }
-    if (due.isEmpty() && tidyOnly.isEmpty()) {
-        item(key = "queue-empty") {
-            ZNoteEmptyState(
-                // 【视觉减法实验】空态只留一句 —— description 已去掉
-                title = "今天没有要做的事",
-                icon = ZNoteIcon.INBOX,
-                modifier = Modifier.padding(top = Space.xl),
-                action = {
-                    ZNoteButton(text = "记一条", primary = false, onClick = onCapture)
-                },
-            )
-        }
-        return
-    }
-    if (due.isNotEmpty()) {
-        item(key = "due-label") {
-            SectionLabel(text = "到期", trailing = due.size.toString())
-        }
-        items(due, key = { "due-${it.id}" }) { summary -> BlockCard(summary, onOpen) }
-    }
-    if (tidyOnly.isNotEmpty()) {
-        item(key = "tidy-label") {
-            val palette = LocalZNotePalette.current
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = Space.md),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                // ⚠️ 计数写的是**全量**条数（不是预览条数）—— 它就是「还有多少要整理」
-                SectionLabel(
-                    text = "待整理",
-                    trailing = tidyOnly.size.toString(),
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = "去整理 →",
-                    style = ZNoteType.BodySmall,
-                    color = palette.brandCyan,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(Radius.control))
-                        .clickable(onClick = onOpenInbox)
-                        .padding(horizontal = Space.xs, vertical = Space.xs),
-                )
-            }
-        }
-        // 待整理组不画状态点（状态恒为「收集箱」，与分组名同义 —— V2.68 去冗余）
-        items(tidyOnly.take(TIDY_PREVIEW_LIMIT), key = { "tidy-${it.id}" }) { summary ->
-            BlockCard(summary, onOpen, showStatus = false)
-        }
-        if (tidyOnly.size > TIDY_PREVIEW_LIMIT) {
-            item(key = "tidy-more") {
-                val palette = LocalZNotePalette.current
-                Text(
-                    text = "还有 ${tidyOnly.size - TIDY_PREVIEW_LIMIT} 条 · 去整理",
-                    style = ZNoteType.BodySmall,
-                    color = palette.brandCyan,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(Radius.control))
-                        .clickable(onClick = onOpenInbox)
-                        .padding(vertical = Space.xs),
-                )
-            }
-        }
-    }
-}
-
-/** 队列「待整理」分组最多显示几条（`SPEC-screens.md` S01 规则⑥）。 */
-private const val TIDY_PREVIEW_LIMIT = 3
-
-/**
- * 计划卡的元信息胶囊 —— 优先级 · 预估 · 截止日（原型 `:2529-2533`）。
- *
- * ⚠️ 优先级显示**中文 label**（`高/中/低`），不是存储字面量（`high`）；
- *    label 从 `type_def` 的 `ValueOption.label` 取（[prioLabels]），不在 UI 里写死映射。
- * ⚠️ 截止日 `MM/DD`（原型 `b.due.slice(5).replace("-","/")`）；库里的 `due` 是
- *    ISO8601 **UTC 时刻**，必须先按本地时区还原成日期，直接切字符串会切到 `T` 后面。
- *    ⚠️ **格式化规则在 `PlanText.dueBadge`** —— S04「全部」的卡片徽标也走它
- *    （同一份数据在两个列表里必须显示同一个日期，V2.74 走查 P1-4）。
- */
-private fun planChips(plan: PlanItem, prioLabels: Map<String, String>): List<String> = buildList {
-    plan.prio?.let { add(prioLabels[it] ?: it) }
-    // ⚠️ 只显示**有意义的**预估：`est = 0` 按「没设」处理（`formatEst` 会输出「—」，
-    //    在胶囊里是噪音，原型之所以总显示是因为它的示例数据里都有值）
-    plan.estMin?.takeIf { it > 0 }?.let { add(PlanText.formatEst(it)) }
-    PlanText.dueBadge(plan.due)?.let { add(it) }
-}
-
-/**
- * 刊头副行里的一个可点计数（原型 `.mast .s a`）。
- *
- * ⚠️ 原型用**虚线下划线**表示可点；Compose 的 `TextDecoration` 只有实线
- *    → 用实线下划线表达同一个语义（差异已记入交付说明）。
- */
-@Composable
-private fun CountLink(text: String, onClick: () -> Unit) {
-    // V2.82：去掉整行下划线 —— 两个计数各带一条下划线，读起来像一条被下划线
-    //        连起来的链接带（同时像 Markdown 语法）。可点语义仍在（触控 + TalkBack）。
-    Text(
-        text = text,
-        style = ZNoteType.Body,
-        color = LocalZNotePalette.current.textSecondary,
-        modifier = Modifier.clickable(onClick = onClick),
-    )
-}
-
-/**
- * 队列页的条目卡片 —— 玻璃条（D35）。
- *
- * ⚠️ 标题取 `title` 属性（T-P0-25 的回落已在查询侧完成），**不是** `body` 首行；
- *    两者都空才显示占位。
- */
-@Composable
-private fun BlockCard(item: BlockSummary, onOpen: (String) -> Unit, showStatus: Boolean = true) {
-    GlassStrip(
-        title = item.title.ifBlank { item.body.ifBlank { "（无内容）" } },
-        meta = relativeTime(item.updatedAt),
-        onClick = { onOpen(item.id) },
-        trailing = {
-            if (showStatus && item.status != null) {
-                StatusDot(
-                    label = statusLabel(item.status),
-                    color = statusColorOf(item.status),
-                )
-            }
-        },
-    )
-}
-
-/**
- * 外观选择 —— **深浅两套都可选**（D35.5：浅色不是反色，是另一套材质）。
- *
- * 三档：跟随系统 / 强制深色 / 强制浅色。
- *
- * ⚠️ 入口已按 D63 从首屏 ⋮ 菜单移到 S13「我的」（[MeScreen] 调用本组件）——
- *    仍留在本文件是历史位置，移动属独立重构，不在 S01 重写范围内。
- */
-@Composable
-internal fun AppearanceDialog(
-    current: ThemeMode,
-    onSelect: (ThemeMode) -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val palette = LocalZNotePalette.current
-    ZNoteDialog(
-        title = "外观与动效",
-        onDismiss = onDismiss,
-        actions = {
-            ZNoteDialogTextAction(text = "关闭", onClick = onDismiss)
-        },
-        content = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "深色是玻璃材质的主场；浅色版是另一套材质，不是反色。",
-                    style = ZNoteType.Body,
-                    color = palette.textSecondary,
-                    modifier = Modifier.padding(bottom = Space.md),
-                )
-                for (mode in ThemeMode.entries) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onSelect(mode)
-                                onDismiss()
-                            }
-                            .padding(vertical = Space.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = mode.label,
-                            style = ZNoteType.Body,
-                            color = if (mode == current) palette.brandCyan else palette.textPrimary,
-                        )
-                        if (mode == current) {
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                text = "当前",
-                                style = ZNoteType.Caption,
-                                color = palette.brandCyan,
-                            )
-                        }
-                    }
-                }
-            }
-        },
-    )
-}
-
-// ---------------------------------------------------------------- 辅助
-
-internal fun statusLabel(status: String): String = when (status) {
-    "inbox" -> "收集箱"
-    "open" -> "进行中"
-    "done" -> "完成"
-    else -> status
-}
-
-/** 相对时间 —— "刚刚 / 3 分钟前 / 昨天 / 2026-11-05"。 */
-internal fun relativeTime(ts: Long, now: Long = System.currentTimeMillis()): String {
-    val diff = now - ts
-    val minute = 60_000L
-    val hour = 60 * minute
-    val day = 24 * hour
-    return when {
-        diff < minute -> "刚刚"
-        diff < hour -> "${diff / minute} 分钟前"
-        diff < day -> "${diff / hour} 小时前"
-        diff < 2 * day -> "昨天"
-        diff < 7 * day -> "${diff / day} 天前"
-        else -> java.time.Instant.ofEpochMilli(ts)
-            .atZone(java.time.ZoneId.systemDefault())
-            .toLocalDate()
-            .toString()
     }
 }

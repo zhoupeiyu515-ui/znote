@@ -26,7 +26,9 @@ class SnackbarController(
      * @param actionLabel 操作按钮文案（`null` = 不带操作）
      * @param duration 停留时长 —— **带操作按钮时必须给足用户反应时间**
      *        （「撤销」点不到 = 功能等于不存在）
-     * @param onAction 用户点了操作按钮时的回调
+     * @param onAction 用户点了操作按钮时的回调 —— **可以是挂起函数**（2026-12-22 · A6）。
+     *   写库类撤销请在回调里 `withContext(Dispatchers.IO) { … }`：它在 Main 协程里执行，
+     *   不要在主线程同步写 SQLite（批量撤销会卡住主线程）；回调里仍可直接改 Compose state。
      */
     fun show(
         message: String,
@@ -36,7 +38,7 @@ class SnackbarController(
         } else {
             SnackbarDuration.Long
         },
-        onAction: (() -> Unit)? = null,
+        onAction: (suspend () -> Unit)? = null,
     ) {
         scope.launch {
             val result = hostState.showSnackbar(

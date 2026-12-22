@@ -30,6 +30,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import dataclasses
 import re
 import shutil
@@ -38,8 +39,9 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
-PACKAGE = "app.znote"
-ACTIVITY = "app.znote/.MainActivity"
+# 2026-12-22 · B6：允许用环境变量指定包名（debug 构建的 applicationId 是 app.znote.debug）
+PACKAGE = os.environ.get("ZNOTE_PACKAGE", "app.znote")
+ACTIVITY = f"{PACKAGE}/app.znote.MainActivity"
 CAPTURE_TEXT = "walkthrough01"
 
 # 找不到 adb 时的兜底（本项目机器的 Android SDK）
@@ -100,27 +102,43 @@ class Driver:
         return r.stdout
 
     def dump(self) -> list[Node]:
-        """抓当前界面 UI 树。"""
-        self.shell("uiautomator", "dump", "/sdcard/window_dump.xml")
-        raw = self.run_raw("exec-out", "cat", "/sdcard/window_dump.xml")
-        try:
-            root = ET.fromstring(raw.decode("utf-8", "replace"))
-        except ET.ParseError as e:
-            raise RuntimeError(f"uiautomator dump 解析失败: {e}") from e
-        nodes: list[Node] = []
-        for el in root.iter("node"):
-            m = _BOUNDS_RE.fullmatch(el.get("bounds", ""))
-            if not m:
+        """抓当前界面 UI 树。
+
+        ⚠️ `uiautomator dump` 在界面还在动画 / 输入法显示时会返回
+        `ERROR: could not get idle state` 并且**不写新文件** —— 直接 cat 会读到
+        上一屏留下的旧 XML（表现：屏幕上是 A 屏，dump 却仍是 B 屏的文字）。
+        → 先删旧文件；每次都确认 dump 真的写出新文件；解析失败也重试。
+        """
+        last_err = ""
+        for _ in range(5):
+            self.shell("rm", "-f", "/sdcard/window_dump.xml")
+            out = self.shell("uiautomator", "dump", "/sdcard/window_dump.xml")
+            if "ERROR" in out or "dumped" not in out:
+                last_err = out.strip()[:120]
+                time.sleep(0.5)
                 continue
-            b = tuple(int(v) for v in m.groups())
-            nodes.append(Node(
-                text=el.get("text") or "",
-                cd=el.get("content-desc") or "",
-                bounds=b,
-                clickable=el.get("clickable") == "true",
-                cls=el.get("class") or "",
-            ))
-        return nodes
+            raw = self.run_raw("exec-out", "cat", "/sdcard/window_dump.xml")
+            try:
+                root = ET.fromstring(raw.decode("utf-8", "replace"))
+            except ET.ParseError as e:
+                last_err = f"uiautomator dump 解析失败: {e}"
+                time.sleep(0.5)
+                continue
+            nodes: list[Node] = []
+            for el in root.iter("node"):
+                m = _BOUNDS_RE.fullmatch(el.get("bounds", ""))
+                if not m:
+                    continue
+                b = tuple(int(v) for v in m.groups())
+                nodes.append(Node(
+                    text=el.get("text") or "",
+                    cd=el.get("content-desc") or "",
+                    bounds=b,
+                    clickable=el.get("clickable") == "true",
+                    cls=el.get("class") or "",
+                ))
+            return nodes
+        raise RuntimeError(f"uiautomator dump 连续失败: {last_err}")
 
     def nav_top(self) -> int | None:
         """系统导航栏的顶边 y（从 dumpsys window 的 navigationBars frame 读）。"""
@@ -236,6 +254,8 @@ def pass_onboarding(drv: Driver, timeout: float = 40.0) -> None:
         if "开始" in texts:
             drv.tap_text("开始", exact=True); time.sleep(0.8); continue
         if "抽查 3 个词" in joined:
+            if not words:
+                raise AssertionError("抽查页但没读到恢复码词表（dump 中找不到「N. word」行）")
             positions = []
             for t in texts:
                 m = re.match(r"^第\s*(\d+)\s*个词$", t.strip())
@@ -244,6 +264,10 @@ def pass_onboarding(drv: Driver, timeout: float = 40.0) -> None:
             edits = sorted([n for n in ns if n.cls.endswith("EditText")], key=lambda n: n.bounds[1])
             for e, pos in zip(edits, positions):
                 drv.tap_node(e); time.sleep(0.3)
+                # ⚠️ 先清空输入框 —— 抽查答错重试时，直接在旧内容后面追加会变成
+                #    `hoodhoodhoodhood`（2026-12-22 实测的假失败）。
+                drv.shell("input", "keyevent", "KEYCODE_MOVE_END",
+                          *(["KEYCODE_DEL"] * 25))
                 drv.input_text(words.get(pos, "")); time.sleep(0.25)
             drv.tap_text("下一步", exact=True); time.sleep(0.9)
             state["toggled"] = False   # 若抽查失败会回到抄录态（开关已被取消）→ 允许再开
@@ -407,12 +431,60 @@ def run(drv: Driver, do_reset: bool) -> None:
         drv.tap_text("我的", exact=True)
         drv.wait_for(lambda ns: any("回收站" in n.text for n in ns), what="我的屏")
         drv.tap_text("回收站")
-        drv.wait_for(lambda ns: any("删除的内容在这里保留 3 天。" in n.text for n in ns),
+        drv.wait_for(lambda ns: any("删除的内容会留在回收站：3 天内高亮显示" in n.text for n in ns),
                      what="回收站页")
         assert any(CAPTURE_TEXT in n.text for n in drv.dump()), "回收站里没有 walkthrough01"
         drv.tap_text("恢复")
         drv.wait_for(lambda ns: any("已恢复" in n.text for n in ns), what="「已恢复」snackbar")
         drv.wait_for(lambda ns: any("回收站是空的" in n.text for n in ns), what="回收站空态")
+
+    with drv.step("我的 → 唤醒与提醒（S15）"):
+        # 2026-12-22 · B6：走查覆盖 S15。回收站页按返回 → 我的 → 进「唤醒与提醒」。
+        drv.keyevent("KEYCODE_BACK")
+        drv.wait_for(lambda ns: any("唤醒与提醒" in n.text for n in ns), what="回到我的屏")
+        drv.tap_text("唤醒与提醒")
+        # 首次进本屏会自动请求一次通知权限（B1）→ 系统弹窗出现就点允许（中文/英文两种文案都认）
+        allow_texts = {"允许", "Allow"}
+        ok = False
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            ns = drv.dump()
+            texts = {n.text for n in ns}
+            btn = next((n for n in ns if n.text in allow_texts), None)
+            if btn is not None:
+                drv.tap_node(btn)
+                time.sleep(0.9)
+                continue
+            if (any("本地到期提醒" in t for t in texts) and any("到期提醒" in t for t in texts)
+                    and any("提醒时间" in t for t in texts)):   # C2：可调时间控件
+                ok = True
+                break
+            time.sleep(0.5)
+        assert ok, "没到「唤醒与提醒」屏（S15）"
+        # 返回「我的」（列表可滚动 → 用屏内一定可见的「类型管理」判定已回来）
+        drv.keyevent("KEYCODE_BACK")
+        drv.wait_for(lambda ns: any("类型管理" in n.text for n in ns), what="回到我的屏")
+
+    with drv.step("我的 → 捕获入口（S14）"):
+        # 2026-12-22 · B6：走查覆盖设置子页（S14 捕获入口设置）
+        drv.tap_text("捕获入口")
+        drv.wait_for(lambda ns: any("6 个入口都能在 2 次交互内记一条" in n.text for n in ns),
+                     what="捕获入口设置页")
+        drv.keyevent("KEYCODE_BACK")
+        drv.wait_for(lambda ns: any("类型管理" in n.text for n in ns), what="回到我的屏")
+
+    with drv.step("我的 → 关于与更新（S20）"):
+        # 2026-12-22 · B6：覆盖关于与更新页（只读版本信息，不触发联网检查）
+        # 「关于与更新」在列表下方 → 先上滑；找不到就再滑
+        for _ in range(3):
+            if any("关于与更新" in n.text for n in drv.dump()):
+                break
+            drv.shell("input", "swipe", "540", "1900", "540", "700", "250")
+            time.sleep(0.6)
+        drv.tap_text("关于与更新")
+        drv.wait_for(lambda ns: any("当前版本" in n.text for n in ns), what="关于与更新屏（S20）")
+        drv.keyevent("KEYCODE_BACK")
+        drv.wait_for(lambda ns: any("关于与更新" in n.text for n in ns), what="回到我的屏")
 
     print()
     ok = sum(1 for _, s, _ in drv.steps if s)

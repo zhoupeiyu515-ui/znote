@@ -1,6 +1,8 @@
 package app.znote.ui
 
 import app.znote.data.NoteStore
+import app.znote.data.restoreBlock
+import app.znote.data.restoreProperty
 
 /**
  * 一次可撤销的操作。

@@ -43,6 +43,9 @@ object CaptureEntries {
         PIN_WIDGET,
         PIN_SHORTCUT,
         NOTIFICATION_SETTINGS,
+
+        /** 通知胶囊：用户还没开启 → 点一下开启并启动（需要时同时申请通知权限）。 */
+        ENABLE_CAPSULE,
     }
 
     data class Entry(
@@ -169,17 +172,24 @@ object CaptureEntries {
     // ---------------------------------------------------------------- ⑤ 通知胶囊
 
     private fun capsuleEntry(context: Context): Entry {
-        val enabled = NotificationManagerCompat.from(context).areNotificationsEnabled()
+        // ⚠️ 两件事分开算：用户是否**开过**胶囊（本机偏好，默认关）+ 系统通知是否可用。
+        //    只看系统通知 → 用户没开启时也报「已就绪」，而且没有入口去开启它。
+        val optedIn = CapsuleNotifier.isEnabled(context)
+        val notificationsOn = NotificationManagerCompat.from(context).areNotificationsEnabled()
         return Entry(
             id = "capsule",
             title = "通知胶囊",
-            detail = if (enabled) {
-                "通知栏常驻「点此记一条」"
-            } else {
-                "需要通知权限才能显示常驻胶囊"
+            detail = when {
+                !optedIn -> "通知栏常驻「点此记一条」· 按需开启"
+                !notificationsOn -> "需要通知权限才能显示常驻胶囊"
+                else -> "通知栏常驻「点此记一条」"
             },
-            state = if (enabled) State.READY else State.NEED_ACTION,
-            fix = if (enabled) Fix.NONE else Fix.NOTIFICATION_SETTINGS,
+            state = if (optedIn && notificationsOn) State.READY else State.NEED_ACTION,
+            fix = when {
+                !optedIn -> Fix.ENABLE_CAPSULE
+                !notificationsOn -> Fix.NOTIFICATION_SETTINGS
+                else -> Fix.NONE
+            },
         )
     }
 }

@@ -66,6 +66,17 @@ import app.znote.theme.ZNoteType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.znote.data.listInbox
+import app.znote.data.blockProperties
+import app.znote.data.putValue
+import app.znote.data.deleteBlock
+import app.znote.data.restoreBlock
+import app.znote.data.deleteProperty
+import app.znote.data.inWriteTransaction
+import app.znote.data.fileAsTodo
+
+/** 待整理列表的读取上限（`NoteStore.listInbox` 的显式 limit）—— 达到时刊头写明「仅显示前 N 条」。 */
+private const val INBOX_LIMIT = 200
 
 /**
  * S29 · 待整理（一级格 2 · 整理）—— `SPEC-screens.md` v1.3 / D38 / 原型 `SCREENS.tidy`。
@@ -105,6 +116,8 @@ fun InboxScreen(
     onQuickCapture: () -> Unit,
     /** 打开条目详情 —— V2.67：此前整卡点击只能多选，待整理里的条目打不开详情。 */
     onOpen: (String) -> Unit,
+    /** 刊头铃铛 → S15 唤醒与提醒（V2.89 起可点）。 */
+    onOpenReminder: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val palette = LocalZNotePalette.current
@@ -151,7 +164,7 @@ fun InboxScreen(
     val shown = if (onlyOverdue) items.filter { isOverdue(it) } else items
 
     suspend fun reload() {
-        items = withContext(Dispatchers.IO) { store.listInbox() }
+        items = withContext(Dispatchers.IO) { store.listInbox(INBOX_LIMIT) }
         // 列表刷新后清掉已不存在的选中项
         selected = selected.filter { id -> items.any { it.id == id } }.toSet()
         loaded = true
@@ -161,32 +174,53 @@ fun InboxScreen(
     LaunchedEffect(refreshToken) { reload() }
 
     fun fileAsTodo(item: BlockSummary) {
-        // V2.68：归入待办的同时加入「今日计划」（plan=true）——
-        //   实测：「进行中」的条目在今日屏的两个页签都看不到（队列只有 到期/待整理 两组，
-        //   今日页签只列 plan=true）→ 点「→ 待办」后条目去向成谜。现写入 plan 旧值供撤销。
-        val prevPlan = store.blockProperties(item.id).firstOrNull { it.first == "plan" }?.second
-        store.putValue(item.id, "status", Value.Enum("open"))
-        store.putValue(item.id, "plan", Value.Bool(true))
-        scope.launch { reload() }
-        // V2.76：补去向释义 —— 只写「已归入待办」的话，用户不知道它进了哪个页签
-        //        （V2.68 起同时写 plan=true → 它出现在「计划」页签里）
-        snackbar.show("已归入待办 · 已加入「计划」", actionLabel = "撤销") {
-            store.putValue(item.id, "status", Value.Enum("inbox"))
-            if (prevPlan == null) {
-                store.deleteProperty(item.id, "plan")
-            } else {
-                store.putValue(item.id, "plan", prevPlan)
+        // ⚠️ 写库走 Dispatchers.IO（不在主线程直写 SQLite）。
+        //    撤销回调走 SnackbarController 的挂起回调（Activity 级 scope，不依赖本屏 scope），
+        //    回调内的写库在 IO 上做（2026-12-22 · A6）。
+        scope.launch {
+            // V2.68：归入待办的同时加入「今日计划」（plan=true）——
+            //   实测：「进行中」的条目在今日屏的两个页签都看不到（队列只有 到期/待整理 两组，
+            //   今日页签只列 plan=true）→ 点「→ 待办」后条目去向成谜。现写入 plan 旧值供撤销。
+            // ⚠️ 写入抽到数据层 `NoteStore.fileAsTodo`：status + plan 同一事务（2026-12-22 · A5），
+            //    并带异常兜底（失败回滚 + 明确提示，不让协程异常崩掉）。
+            val outcome = runCatching {
+                withContext(Dispatchers.IO) { store.fileAsTodo(item.id) }
             }
-            scope.launch { reload() }
+            val prevPlan = outcome.getOrElse {
+                snackbar.show("归入待办失败")
+                return@launch
+            }
+            reload()
+            // V2.76：补去向释义 —— 只写「已归入待办」的话，用户不知道它进了哪个页签
+            //        （V2.68 起同时写 plan=true → 它出现在「计划」页签里）
+            snackbar.show("已归入待办 · 已加入「计划」", actionLabel = "撤销") {
+                // ⚠️ 撤销走 IO + 同一事务（2026-12-22 · A6）
+                withContext(Dispatchers.IO) {
+                    store.inWriteTransaction {
+                        store.putValue(item.id, "status", Value.Enum("inbox"))
+                        if (prevPlan == null) {
+                            store.deleteProperty(item.id, "plan")
+                        } else {
+                            store.putValue(item.id, "plan", prevPlan)
+                        }
+                    }
+                }
+                scope.launch { reload() }
+            }
         }
     }
 
     fun discard(item: BlockSummary) {
-        if (!store.deleteBlock(item.id)) return
-        scope.launch { reload() }
-        snackbar.show("已丢弃", actionLabel = "撤销") {
-            store.restoreBlock(item.id)
-            scope.launch { reload() }
+        // ⚠️ 写库走 Dispatchers.IO（不在主线程直写 SQLite）。
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { store.deleteBlock(item.id) }
+            if (!ok) return@launch
+            reload()
+            snackbar.show("已丢弃", actionLabel = "撤销") {
+                // ⚠️ 撤销走 IO（2026-12-22 · A6）—— 不在主线程同步写 SQLite
+                withContext(Dispatchers.IO) { store.restoreBlock(item.id) }
+                scope.launch { reload() }
+            }
         }
     }
 
@@ -194,21 +228,36 @@ fun InboxScreen(
     fun bulkTodo() {
         val ids = selected.toList()
         if (ids.isEmpty()) return
-        val prevPlans = ids.associateWith { id ->
-            store.blockProperties(id).firstOrNull { it.first == "plan" }?.second
-        }
-        ids.forEach { id -> store.putValue(id, "status", Value.Enum("open")) }
-        ids.forEach { id -> store.putValue(id, "plan", Value.Bool(true)) }
-        exitSelection()
-        bulkSheet = false
-        scope.launch { reload() }
-        snackbar.show("已归入待办 ${ids.size} 条 · 已加入「计划」", actionLabel = "撤销") {
-            ids.forEach { id -> store.putValue(id, "status", Value.Enum("inbox")) }
-            ids.forEach { id ->
-                val p = prevPlans[id]
-                if (p == null) store.deleteProperty(id, "plan") else store.putValue(id, "plan", p)
+        // ⚠️ 写库走 Dispatchers.IO（不在主线程直写 SQLite）。
+        scope.launch {
+            val prevPlans = withContext(Dispatchers.IO) {
+                val prevs = ids.associateWith { id ->
+                    store.blockProperties(id).firstOrNull { it.first == "plan" }?.second
+                }
+                // ⚠️ 整批归档在**同一个事务**里（2026-12-22 · A5）
+                store.inWriteTransaction {
+                    ids.forEach { id -> store.putValue(id, "status", Value.Enum("open")) }
+                    ids.forEach { id -> store.putValue(id, "plan", Value.Bool(true)) }
+                }
+                prevs
             }
-            scope.launch { reload() }
+            exitSelection()
+            bulkSheet = false
+            reload()
+            snackbar.show("已归入待办 ${ids.size} 条 · 已加入「计划」", actionLabel = "撤销") {
+                // ⚠️ 批量撤销走 IO + 同一事务（2026-12-22 · A6）——
+                //    选中 100–200 条时在主线程同步写 = 卡死主线程。
+                withContext(Dispatchers.IO) {
+                    store.inWriteTransaction {
+                        ids.forEach { id -> store.putValue(id, "status", Value.Enum("inbox")) }
+                        ids.forEach { id ->
+                            val p = prevPlans[id]
+                            if (p == null) store.deleteProperty(id, "plan") else store.putValue(id, "plan", p)
+                        }
+                    }
+                }
+                scope.launch { reload() }
+            }
         }
     }
 
@@ -216,13 +265,19 @@ fun InboxScreen(
     fun bulkDrop() {
         val ids = selected.toList()
         if (ids.isEmpty()) return
-        ids.forEach { id -> store.deleteBlock(id) }
-        exitSelection()
-        bulkSheet = false
-        scope.launch { reload() }
-        snackbar.show("已丢弃 ${ids.size} 条", actionLabel = "撤销") {
-            ids.forEach { id -> store.restoreBlock(id) }
-            scope.launch { reload() }
+        // ⚠️ 写库走 Dispatchers.IO（不在主线程直写 SQLite）。
+        scope.launch {
+            withContext(Dispatchers.IO) { ids.forEach { id -> store.deleteBlock(id) } }
+            exitSelection()
+            bulkSheet = false
+            reload()
+            snackbar.show("已丢弃 ${ids.size} 条", actionLabel = "撤销") {
+                // ⚠️ 批量恢复走 IO + 同一事务（2026-12-22 · A6）
+                withContext(Dispatchers.IO) {
+                    store.inWriteTransaction { ids.forEach { id -> store.restoreBlock(id) } }
+                }
+                scope.launch { reload() }
+            }
         }
     }
 
@@ -250,14 +305,17 @@ fun InboxScreen(
                     "读取中…"
                 } else {
                     val oldest = items.lastOrNull()?.let { relativeTime(it.updatedAt) }
-                    "${items.size} 条未分类" + if (oldest != null) " · 最早的 $oldest" else ""
+                    // 达到读取上限时如实写明（与「全部」搜索的「仅前 N 条」同一口径）
+                    "${items.size} 条未分类" +
+                        (if (items.size >= INBOX_LIMIT) " · 仅显示前 $INBOX_LIMIT 条" else "") +
+                        if (oldest != null) " · 最早的 $oldest" else ""
                 },
                 trailing = {
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
                             .background(palette.fillWeak3)
-                            .clickable { snackbar.show("提醒功能即将推出") }
+                            .clickable { onOpenReminder() }
                             .padding(Space.sm),
                     ) {
                         ZNoteIconView(

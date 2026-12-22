@@ -80,6 +80,28 @@ class UpdateStore(context: Context) {
     }
 
     /**
+     * App 启动时兜底记录版本（**不依赖 `PACKAGE_ADDED` 广播**）——
+     * 2026-12-22 · 审计 A4 的第二道保险。
+     *
+     * 更新安装会把 App 置为 stopped 状态，系统广播未必送达静态 receiver →
+     * 只靠 `UpdateInstallReceiver` 的话，`highestVersionCode` 可能永远停在首次记录的值。
+     * App 被打开时（升级后的第一次启动）对比「已安装 versionCode」与
+     * 「记录的最高版本」即可补上：更新后打开 App 是必经路径，比广播可靠。
+     *
+     * @param installedVersionCode 当前已安装的 versionCode
+     * @return 是否是一次**从旧版本升上来**的升级（会顺带写入 `InstallOutcome.SUCCESS`）；
+     *   首次安装（没有历史记录）只记录版本，不写「已更新」结果。
+     */
+    fun noteInstalledVersion(installedVersionCode: Int): Boolean {
+        val recorded = prefs.getInt(KEY_HIGHEST_VERSION, 0)
+        if (installedVersionCode <= recorded) return false
+        val upgraded = recorded > 0
+        prefs.edit().putInt(KEY_HIGHEST_VERSION, installedVersionCode).apply()
+        if (upgraded) setLastInstallOutcome(InstallOutcome.SUCCESS, null)
+        return upgraded
+    }
+
+    /**
      * 上一次安装的结果 —— 由 [UpdateInstallReceiver] 写入，UI 读取后展示并清除。
      *
      * 安装是异步的（用户要在系统弹窗里点「安装」），所以结果不能靠返回值传递。

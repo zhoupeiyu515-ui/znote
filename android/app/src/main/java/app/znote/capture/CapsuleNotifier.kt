@@ -56,9 +56,12 @@ object CapsuleNotifier {
         ) == PackageManager.PERMISSION_GRANTED
     }
 
-    /** 用户是否还想要这条通知。默认 **开**（Zpy 是唯一用户，这个功能是他明确要的）。 */
+    /**
+     * 用户是否开启过这条通知。默认 **关** —— 没选择过就不替用户开常驻通知；
+     * 由「我的 → 捕获入口」（S14）的「开启通知胶囊」主动开启。
+     */
     fun isEnabled(context: Context): Boolean =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, false)
 
     fun setEnabled(context: Context, enabled: Boolean) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

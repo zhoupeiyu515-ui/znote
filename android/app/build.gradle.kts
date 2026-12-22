@@ -398,6 +398,9 @@ android {
         //    → 代码已无 API 31+ 硬依赖，故降到 30 以覆盖 Android 11 设备。
         //    代价：Android 11 无系统侧滑返回动画（走传统返回键），其余无差异。
         minSdk = 30
+        // ⚠️ 数据层 instrumented 测试（`src/androidTest`）—— `NoteStore` 的 SQL / 删除恢复 /
+        //    搜索 / 导入写库依赖真实 Android SQLite，JVM 单测无法执行。
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // targetSdk 保持 36：compileSdk 只影响「能用哪些 API」，
         // targetSdk 决定「运行时行为」—— 阶段 A 不需要追新行为。
         targetSdk = 36
@@ -416,8 +419,8 @@ android {
         //        NavHost 导航骨架 + 删除→撤销→回收站→恢复闭环）
         // V2.82：递增到 18 —— **界面问题一批修复**（返回上一级 / 弹层实底 / 自建 Snackbar /
         //        底栏 ripple / 更新屏重排 / 文案）；作为 0.18.0 发布给真机走一次更新
-        versionCode = 18
-        versionName = "0.18.0"
+        versionCode = 19
+        versionName = "0.19.0"
 
         // ⚠️ **中继更新源地址**（SPEC-update §4.6）—— 从 `local.properties` 读，
         //    **不硬编码在源码里**（地址会变，且不该进版本库）。
@@ -527,6 +530,10 @@ dependencies {
     // JVM 单元测试：Android 的 org.json 在单元测试运行时不可用，需显式引入
     testImplementation(libs.junit)
     testImplementation(libs.json)
+
+    // instrumented 测试（数据层 NoteStore —— 真实 SQLite / 迁移语义，见 src/androidTest）
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }
 
 /**

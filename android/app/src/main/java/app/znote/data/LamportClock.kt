@@ -37,6 +37,10 @@ class LamportClock(initialMax: Long) {
      * ⚠️ 规则在 Rust（`lamportNextAfter`）—— Kotlin 侧**不复制**这条逻辑
      *    （`CLAUDE.md` §3.2「Android 侧不得复制实现 core 的规则」）。
      */
+    // ⚠️ 并发：主线程直接调用与 IO 协程（withContext(Dispatchers.IO)）会同时读写 maxSeen。
+    //    `next()` 的「读 maxSeen → 算新值 → 写回」必须原子，否则两次写入拿到同一个 lamport
+    //    → 仲裁平手（`(lamport, device, instance)` 里 device/instance 也相同 → 结果不确定）。
+    @Synchronized
     fun next(): Long {
         val n = lamportNextAfter(maxSeen.toULong()).toLong()
         maxSeen = n
@@ -46,10 +50,12 @@ class LamportClock(initialMax: Long) {
     /**
      * 观察一个远端值（阶段 C 同步用）—— **只抬不降**。
      */
+    @Synchronized
     fun observe(remote: Long) {
         if (remote > maxSeen) maxSeen = remote
     }
 
     /** 当前已知的最大 lamport —— 供持久化用。 */
+    @Synchronized
     fun currentMax(): Long = maxSeen
 }

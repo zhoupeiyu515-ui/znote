@@ -441,7 +441,7 @@ svg{fill:currentColor;display:inline-block;vertical-align:middle;width:20px;heig
 /* 刊头下面的**一张玻璃卡** —— 承载「这是谁的账号 / 处于什么状态」，
    而不是把它塞进刊头副标当标语。
    两行：第一行 = 使用方式（本地优先 · 单人 · 无账号）
-         第二行 = 安全承诺（端到端加密）
+         第二行 = 当前安全状态（数据只在本机 · 加密与同步尚未开放）—— 不写未兑现的「端到端加密」
    玻璃面走 --zn-glass* token（深浅两档自动成立），深浅档的填充差异
    由 token 自己解决（深色档 .04/.05 淡，靠顶缘高光 + 边框表达玻璃片）。 */
 .idcard{
@@ -2550,8 +2550,7 @@ function planGrip(id){
   const i = list.findIndex(x=>x.id===id);
   const body =
     '<div class="pad" style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.75;margin-bottom:12px">'+
-      '「今天先做哪个」是<b>本地 UI 状态</b> —— 只改本机顺序，<b>不写进数据、不跨端同步</b>。<br>'+
-      '（每台设备排得不一样是正常的；同步它只会制造无意义冲突。）</div>'+
+      '「今天的先后顺序」只保存在这台手机，调整它不会改动条目的内容。</div>'+
     '<div class="pad" style="display:flex;gap:10px;padding-left:0;padding-right:0">'+
       '<button class="btn tonal" style="flex:1" '+(i<=0?"disabled":"")+' onclick="planMove(\''+id+'\',-1)">上移</button>'+
       '<button class="btn tonal" style="flex:1" '+(i>=list.length-1?"disabled":"")+' onclick="planMove(\''+id+'\',1)">下移</button>'+
@@ -2565,7 +2564,7 @@ function planMove(id,d){
   const tmp = list[i]; list[i] = list[j]; list[j] = tmp;
   STATE.planOrder = list.map(x=>x.id);
   closeSheet(); render();
-  snack("顺序已更新 · 仅本机，不跨端同步");
+  snack("顺序已更新（只保存在这台手机）");
 }
 /* ⚠️ **「复盘」功能已删除**（2026-11-18，用户拍板「这个也不需要」）。
  *
@@ -3217,8 +3216,7 @@ function typeGrip(id){
   const i = list.findIndex(t=>t.id===id);
   const body =
     '<div class="pad" style="font-size:calc(13px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.75;margin-bottom:12px">'+
-      '类型顺序是<b>本机 UI 状态</b> —— 只改本机排列，<b>不写进数据、不跨端同步</b>。<br>'+
-      '（类型定义本身是 <code>type_def</code> 数据；改属性才跨端同步。）</div>'+
+      '这个顺序只保存在这台手机，改它不会动类型本身。</div>'+
     '<div class="pad" style="display:flex;gap:10px;padding-left:0;padding-right:0">'+
       '<button class="btn tonal" style="flex:1" '+(i<=0?"disabled":"")+' onclick="typeMove(\''+id+'\',-1)">上移</button>'+
       '<button class="btn tonal" style="flex:1" '+(i>=list.length-1?"disabled":"")+' onclick="typeMove(\''+id+'\',1)">下移</button>'+
@@ -3236,7 +3234,7 @@ function typeMove(id,d){
   const tmp = list[i]; list[i]=list[j]; list[j]=tmp;
   STATE.typeOrder = list.map(t=>t.id);
   closeSheet(); render();
-  snack("类型顺序已更新 · 仅本机，不跨端同步");
+  snack("顺序已更新（只保存在这台手机）");
 }
 function delTypeConfirm(id){
   const t = TYPEMAP[id];
@@ -3357,7 +3355,7 @@ function restore(id){
        ↓
      玻璃身份卡（**单卡**，不是多行）
        「本地优先 · 单人 · 无账号」
-       「端到端加密」
+       「数据只在本机 · 加密与同步尚未开放」
        ↓
      段标（**去掉 01/02/03 编号**，改语义化中文）：捕获 / 数据 / 系统
        ↓
@@ -3386,7 +3384,7 @@ SCREENS.settings = function(){
      第一行是「使用方式」，第二行是「安全承诺」。 */
   const idcard = '<div class="idcard">'+
       '<div class="idcard__l1">本地优先 · 单人 · 无账号</div>'+
-      '<div class="idcard__l2">端到端加密</div>'+
+      '<div class="idcard__l2">数据只在本机 · 加密与同步尚未开放</div>'+
     '</div>';
   const cap = listRow("send","捕获入口","已启用 "+capFlags.filter(Boolean).length+" / "+capFlags.length,"", "go('#/settings/capture')");
   const data = [
@@ -3422,7 +3420,7 @@ SCREENS["settings/capture"] = function(){
     ["快捷磁贴","已添加到通知栏",true,"", "snack('长按通知栏磁贴区可重新排序')"],
     ["桌面快捷方式","已创建",true,"", "snack('长按桌面图标可拖到任意位置')"],
     ["桌面小部件","未添加",false,"未添加", "go('#/settings/capture');snack('长按桌面空白处 → 小组件 → 找到 Z-Note')"],
-    ["通知胶囊","未授予通知权限",false,"未授予", "go('#/settings/capture');snack('去系统设置允许通知')"],
+    ["通知胶囊","未开启 · 按需开启",false,"未开启", "snack('已开启通知胶囊')"],
     ["输入法工具栏","未启用",false,"未启用", "go('#/settings/capture');snack('Gboard 设置 → 工具栏 → 添加 Z-Note')"]
   ];
   const rows = items.map(r=>{
@@ -3544,7 +3542,7 @@ SCREENS["settings/privacy"] = function(){
         '两档<b>都可一键关闭</b>。敏感类型<b>不参与 B 档</b>。<br>这是明文出设备的<b>全部</b>窗口 —— 没有第三个。</div>'+
       '<div class="divider"></div>'+
       sectionLabel("敏感类型")+
-      '<div class="listrow" onclick="snack(\'标记后：不进 FTS 索引 / 不落明文缓存 / 打开需设备认证\')">'+
+      '<div class="listrow" onclick="snack(\'敏感数据模式即将推出\')">'+
         '<div class="txt"><div class="t1">敏感数据模式</div><div class="t2">按<b>类型</b>标记，缩小暴露面</div></div>'+
         '<span class="tag">0 个类型</span>'+svg("chevron",'chev')+'</div>'+
       '<div style="padding:0 var(--space-lg) 8px;font-size:calc(12.5px * var(--zn-fs-scale));color:var(--on-surface-variant);line-height:1.7;background:var(--sc);margin:12px var(--space-lg);border-radius:var(--shape-md);padding:12px">'+
@@ -3705,7 +3703,8 @@ SCREENS.onboarding = function(){
       '· 手机上一键捕获，不选类型、不选标签<br>· 全文检索，三个月前的东西也找得到<br>· 不注册账号、不上传明文</div>', next:"开始"},
     {t:"恢复码", c:'<div class="pad" style="font-size:calc(13.5px * var(--zn-fs-scale));line-height:1.8">'+
       '这是<b>唯一的后门</b>。换手机时没有它，数据就找不回来了。<br><br>'+
-      '<b>抄下来，存到密码管理器或打印出来。</b></div>'+
+      '<b>抄下来，存到密码管理器或打印出来。</b><br>'+
+      '<span style="color:var(--on-surface-variant);font-size:calc(12.5px * var(--zn-fs-scale))">换机恢复功能还在开发中 —— 先把它保存好，开放后凭它在新手机上打开你的库。</span></div>'+
       '<div class="pad" style="margin-top:14px"><div class="recovery">'+WORDS.map((w,i)=>'<span>'+(i+1)+'. '+w+'</span>').join("")+'</div></div>'+
       '<div class="pad" style="margin-top:16px"><div class="listrow" onclick="toggleRecovery()" style="padding-left:0;padding-right:0">'+
       '<div class="txt"><div class="t1" style="font-size:calc(14px * var(--zn-fs-scale))">我已抄录并妥善保存</div></div>'+switchEl(STATE.recoveryOk,"void 0")+'</div></div>',

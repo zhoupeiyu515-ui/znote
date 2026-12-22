@@ -19,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,7 +40,11 @@ import app.znote.theme.ZNoteIcon
 import app.znote.theme.ZNoteTopBar
 import app.znote.theme.ZNoteType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.znote.data.restoreBlock
+import app.znote.data.restoreProperty
+import app.znote.data.trash
 
 /**
  * S12 · 回收站 —— **墓碑的可见视图**（`SPEC-core-model.md` §3.7 / `SPEC-screens.md` S12）。
@@ -69,6 +74,8 @@ fun TrashScreen(
     //    （不能用 `suspend fun refresh()` 直接调 —— onRestore 不是挂起上下文。）
     var reloadToken by remember { mutableIntStateOf(0) }
     val palette = LocalZNotePalette.current
+    // 恢复操作写库走 Dispatchers.IO（见 onRestore）
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(visibleDays, reloadToken) {
         listing = withContext(Dispatchers.IO) { store.trash(visibleDays) }
@@ -88,7 +95,9 @@ fun TrashScreen(
             ZNoteTopBar(title = "回收站", onBack = onBack)
 
             Text(
-                text = "删除的内容在这里保留 $visibleDays 天。",
+                // ⚠️ 2026-12-22 · B3：原写「在这里保留 N 天」→ 与实现不符（墓碑永不物理删除，
+                //    超期只是淡出、仍可恢复）。文案如实说：N 天内高亮，过期变淡但仍可恢复。
+                text = "删除的内容会留在回收站：$visibleDays 天内高亮显示；过期后变淡，但仍可恢复。",
                 style = ZNoteType.Body,
                 color = palette.textSecondary,
                 modifier = Modifier.padding(vertical = Space.sm),
@@ -114,21 +123,26 @@ fun TrashScreen(
                         TrashRow(
                             entry = entry,
                             onRestore = {
-                                val ok = when (entry.kind) {
-                                    TrashKind.BLOCK -> store.restoreBlock(entry.blockId)
-                                    TrashKind.PROPERTY -> store.restoreProperty(
-                                        entry.blockId,
-                                        entry.key.orEmpty(),
-                                    )
+                                // ⚠️ 写库走 Dispatchers.IO（不在主线程直写 SQLite）。
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) {
+                                        when (entry.kind) {
+                                            TrashKind.BLOCK -> store.restoreBlock(entry.blockId)
+                                            TrashKind.PROPERTY -> store.restoreProperty(
+                                                entry.blockId,
+                                                entry.key.orEmpty(),
+                                            )
+                                        }
+                                    }
+                                    if (!ok) {
+                                        // ⚠️ **恢复失败必须可见**（状态矩阵 ④）——
+                                        //    条目**保留**，不静默消失
+                                        snackbar.show("恢复失败")
+                                    } else {
+                                        snackbar.show("已恢复")
+                                    }
+                                    reloadToken++
                                 }
-                                if (!ok) {
-                                    // ⚠️ **恢复失败必须可见**（状态矩阵 ④）——
-                                    //    条目**保留**，不静默消失
-                                    snackbar.show("恢复失败")
-                                } else {
-                                    snackbar.show("已恢复")
-                                }
-                                reloadToken++
                             },
                         )
                     }

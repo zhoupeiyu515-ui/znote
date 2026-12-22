@@ -1,10 +1,13 @@
 package app.znote.ui
 
+import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,6 +30,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import app.znote.capture.CapsuleNotifier
 import app.znote.capture.CaptureEntries
 import app.znote.capture.CaptureShortcut
 import app.znote.capture.CaptureWidgetProvider
@@ -68,6 +72,25 @@ fun CaptureSettingsScreen(
         entries = CaptureEntries.detect(context)
     }
 
+    // 开启通知胶囊需要通知权限（API 33+ 运行时权限）——
+    // 用户意图先落盘（setEnabled(true)），权限到手立即启动常驻通知。
+    val capsulePermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        if (granted) CapsuleNotifier.start(context)
+        entries = CaptureEntries.detect(context)
+    }
+
+    fun enableCapsule() {
+        CapsuleNotifier.setEnabled(context, true)
+        if (CapsuleNotifier.hasPermission(context)) {
+            CapsuleNotifier.start(context)
+        } else {
+            capsulePermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        entries = CaptureEntries.detect(context)
+    }
+
     GlassBackdrop(modifier = modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -89,7 +112,7 @@ fun CaptureSettingsScreen(
                 color = palette.textPrimary,
             )
             Text(
-                text = "这里只显示状态与快速开启，不做开关 —— 关闭入口会让已添加的小部件 / 快捷方式一起失效。",
+                text = "这里只显示状态与快速开启 —— 系统入口不做关闭开关（会让已添加的小部件 / 快捷方式一起失效）；通知胶囊可在通知上随时关掉。",
                 style = ZNoteType.Body,
                 color = palette.textSecondary,
                 modifier = Modifier.padding(top = Space.xs),
@@ -114,7 +137,13 @@ fun CaptureSettingsScreen(
                         text = fixLabel(entry.fix),
                         primary = false,
                         modifier = Modifier.fillMaxWidth(),
-                        onClick = { runFix(context, entry.fix) },
+                        onClick = {
+                            if (entry.fix == CaptureEntries.Fix.ENABLE_CAPSULE) {
+                                enableCapsule()
+                            } else {
+                                runFix(context, entry.fix)
+                            }
+                        },
                     )
                 }
                 Spacer(Modifier.height(Space.md))
@@ -148,6 +177,7 @@ private fun fixLabel(fix: CaptureEntries.Fix): String = when (fix) {
     CaptureEntries.Fix.PIN_WIDGET -> "添加到桌面"
     CaptureEntries.Fix.PIN_SHORTCUT -> "固定到桌面"
     CaptureEntries.Fix.NOTIFICATION_SETTINGS -> "去开通知权限"
+    CaptureEntries.Fix.ENABLE_CAPSULE -> "开启通知胶囊"
     CaptureEntries.Fix.NONE -> ""
 }
 
@@ -181,6 +211,9 @@ private fun runFix(context: Context, fix: CaptureEntries.Fix) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             runCatching { context.startActivity(intent) }
         }
+
+        // 需要在 Composable 里拿权限 launcher，由屏内直接处理（不经过 runFix）
+        CaptureEntries.Fix.ENABLE_CAPSULE -> Unit
 
         CaptureEntries.Fix.NONE -> Unit
     }

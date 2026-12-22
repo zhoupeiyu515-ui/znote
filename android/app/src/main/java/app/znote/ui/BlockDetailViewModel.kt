@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import app.znote.data.detail
 
 /**
  * 条目详情的状态持有者 —— **ViewModel + StateFlow + IO 调度**

@@ -23,6 +23,7 @@ import app.znote.ui.InboxScreen
 import app.znote.ui.MeScreen
 import app.znote.ui.OnboardingScreen
 import app.znote.ui.PrivacyScreen
+import app.znote.ui.ReminderScreen
 import app.znote.ui.TypesScreen
 import app.znote.ui.SnackbarController
 import app.znote.ui.ExportScreen
@@ -60,6 +61,11 @@ fun ZNoteNavHost(
      */
     onRefresh: () -> Unit = {},
     /**
+     * 2026-12-22 · B2：「我的 → 上次启动时崩溃了」→ 打开诊断页（由 `MainActivity` 管状态）。
+     * 崩溃报告不再整屏挡主页；用户点这一行才进错误页看堆栈。
+     */
+    onOpenCrash: () -> Unit = {},
+    /**
      * 起始目的地。
      *
      * 默认 [Routes.HOME]（老调用点不用改）。**首次启动**时由 `MainActivity` 传
@@ -82,6 +88,7 @@ fun ZNoteNavHost(
     val currentThemeMode by rememberUpdatedState(themeMode)
     val currentThemeModeChange by rememberUpdatedState(onThemeModeChange)
     val currentOnRefresh by rememberUpdatedState(onRefresh)
+    val currentOnOpenCrash by rememberUpdatedState(onOpenCrash)
 
     // 屏幕转场位移量 = 8dp（`SPEC-ui.md` §3.3 的降级写法「交叉淡入 + 8dp 位移」）。
     // V2.80 之前 Motion.crossFadeUp 写的是 `it / 4`（屏高 25% ≈ 600px）—— 见 Motion.kt 注释。
@@ -97,6 +104,7 @@ fun ZNoteNavHost(
             onThemeModeChange = { currentThemeModeChange(it) },
             onQuickCapture = { currentQuickCapture() },
             onRefresh = { currentOnRefresh() },
+            onOpenCrash = { currentOnOpenCrash() },
             liftPx = liftPx,
         )
     }
@@ -137,6 +145,8 @@ private fun navGraphBuilder(
     onQuickCapture: () -> Unit,
     /** 请求列表重读（见 `ZNoteNavHost` 的 `onRefresh`）。 */
     onRefresh: () -> Unit,
+    /** 2026-12-22 · B2：打开「上次启动时崩溃了」诊断页（见 `ZNoteNavHost.onOpenCrash`）。 */
+    onOpenCrash: () -> Unit,
     /** 屏幕转场位移量（px）—— 8dp，由 `ZNoteNavHost` 按 `LocalDensity` 换算。 */
     liftPx: Int,
 ): NavGraphBuilder.() -> Unit = {
@@ -178,26 +188,23 @@ private fun navGraphBuilder(
             refreshToken = refreshToken(),
             snackbar = snackbar(),
             onOpen = { id -> navController.navigate(Routes.block(id)) },
-            // 刊头「N 条待整理」→ S29（底栏一级页）。**复用底栏的切 tab 语义**：
-            // popUpTo(HOME) + restoreState → 不累积历史，返回键仍能一次退出 App。
+            // 刊头「N 条待整理」→ S29（底栏一级页）。
+            // ⚠️ 2026-12-22 · B5：与底栏 tab 切同一套规则（历史入栈 + launchSingleTop）——
+            //    原来这里是老写法 `popUpTo(HOME){saveState} + restoreState`，与 V2.82 的
+            //    「tab 切换进返回栈」两套并存 → 同一目标两条路径的返回行为不一样。
             onOpenInbox = {
-                navController.navigate(Routes.tabTarget(Routes.INBOX)) {
-                    popUpTo(Routes.HOME) { saveState = true }
-                    launchSingleTop = true
-                    restoreState = true
-                }
+                navController.navigate(Routes.tabTarget(Routes.INBOX)) { launchSingleTop = true }
             },
-            // 刊头「N 项今天到期」→ S04 的「已逾期」预置视图（原型 `:2642` 的 `#/view/overdue`）
+            // 刊头「N 项今天到期」→ S04 的「今天」视图（底栏第 3 格高亮）。
             // ⚠️ 走 S04「全部」的正路由 `all?view=`（底栏第 3 格高亮）。
             //    旧写法 `Routes.view(viewId)` 是**别名路由**，不在 `Routes.TABS` 里 →
             //    `MainActivity` 的 tabIndex = -1 → 底栏整条消失，层级不对（V2.67 修）。
             onOpenView = { viewId ->
-                navController.navigate(Routes.all(viewId)) {
-                    popUpTo(Routes.HOME) { saveState = true }
-                    launchSingleTop = true
-                }
+                navController.navigate(Routes.all(viewId)) { launchSingleTop = true }
             },
             onQuickCapture = onQuickCapture,
+            // 刊头铃铛 → S15 唤醒与提醒（V2.89 起不再是「即将推出」）
+            onOpenReminder = { navController.navigate(Routes.SETTINGS_REMINDER) },
         )
     }
 
@@ -216,6 +223,8 @@ private fun navGraphBuilder(
             onQuickCapture = onQuickCapture,
             // 待整理 → 详情（V2.67：此前整卡点击只能多选，条目打不开详情）
             onOpen = { id -> navController.navigate(Routes.block(id)) },
+            // 刊头铃铛 → S15 唤醒与提醒
+            onOpenReminder = { navController.navigate(Routes.SETTINGS_REMINDER) },
         )
     }
 
@@ -324,7 +333,11 @@ private fun navGraphBuilder(
             onOpenTypes = { navController.navigate(Routes.TYPES) },
             // S17 隐私与明文窗口（两档明文开关）—— 返回本屏时摘要会重算（ON_RESUME）
             onOpenPrivacy = { navController.navigate(Routes.SETTINGS_PRIVACY) },
-            // V2.68：不再传 snackbar —— 「我的」里的未落地 3 行是不可点的占位（即将推出）
+            // S15 唤醒与提醒（V2.89 落地：本地到期提醒）
+            onOpenReminder = { navController.navigate(Routes.SETTINGS_REMINDER) },
+            // 2026-12-22 · B2：上次启动时崩溃了 → 打开诊断页（崩溃记录非空时才显示这一行）
+            onOpenCrash = onOpenCrash,
+            // V2.68：不再传 snackbar —— 「我的」里剩余的未落地行是不可点的占位（即将推出）
         )
     }
 
@@ -460,6 +473,17 @@ private fun navGraphBuilder(
         popExitTransition = { Motion.crossFadeOut(liftPx) },
     ) {
         PrivacyScreen(onBack = { navController.popBackStack() })
+    }
+
+    // --------------------------------------------- S15 唤醒与提醒（最小版 · 本地到期提醒）
+    composable(
+        route = Routes.SETTINGS_REMINDER,
+        enterTransition = { Motion.crossFadeUp(liftPx) },
+        exitTransition = { Motion.crossFadeOut(liftPx) },
+        popEnterTransition = { Motion.crossFadeFromTop(liftPx) },
+        popExitTransition = { Motion.crossFadeOut(liftPx) },
+    ) {
+        ReminderScreen(onBack = { navController.popBackStack() })
     }
 
     // ------------------------------------------------------------- S18 导出

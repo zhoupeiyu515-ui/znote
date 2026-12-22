@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -55,6 +56,10 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import app.znote.data.importArchive
+import app.znote.data.planImport
+import app.znote.data.allBlocksForExport
+import app.znote.data.allTypesForExport
 
 /** 导出格式。 */
 private enum class ExportFormat(val label: String) {
@@ -98,7 +103,8 @@ fun ExportScreen(
     var blockCount by remember { mutableIntStateOf(0) }
     var typeIds by remember { mutableStateOf<List<Pair<String, String>>>(emptyList()) }
     // 待写入的文件文本 —— 用户选定保存位置（SAF）后由回调写入
-    var pendingText by remember { mutableStateOf<String?>(null) }
+    // ⚠️ 2026-12-22 · B4：`rememberSaveable` —— 系统文件选择器返回途中 Activity 重建也不丢待写文本
+    var pendingText by rememberSaveable { mutableStateOf<String?>(null) }
     // 导入进行中（读文件 / 解析 / 写库）—— 期间禁用导入按钮，防重复触发
     var importing by remember { mutableStateOf(false) }
     // 已解析、待用户确认的导入（D65：**预览 + 确认**后才写库）

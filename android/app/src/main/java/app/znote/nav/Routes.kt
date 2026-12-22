@@ -59,12 +59,15 @@ object Routes {
      */
     const val SETTINGS_PRIVACY = "settings/privacy"
 
+    /** S15 唤醒与提醒（`SPEC-screens.md` S15 · 最小版：本地到期提醒）。 */
+    const val SETTINGS_REMINDER = "settings/reminder"
+
     /**
      * S22 首次设置向导（`SPEC-screens.md` §3.1 的路由名）。
      *
      * ⚠️ **不在 [TABS] 里** → `MainActivity` 的 `tabIndex = -1` → 整屏**没有底栏**
      *    （向导是一次性流程，底栏会让人以为可以中途跳去别处）。
-     * ⚠️ 它是**首次启动的起点**（`MainActivity` 的三重判定），
+     * ⚠️ 它是**首次启动的起点**（`MainActivity.isOnboardingPending`），
      *    完成时 `popUpTo(ONBOARDING) { inclusive = true }` → 返回键不会再回到向导。
      */
     const val ONBOARDING = "onboarding"
@@ -113,6 +116,21 @@ object Routes {
      * `all` 带查询参数：直接 navigate pattern 会把 `{viewId}` 当字面值传进去。
      */
     fun tabTarget(pattern: String): String = if (pattern == ALL) all() else pattern
+
+    /**
+     * 已经在「全部」tab 上**再点一次「全部」**时的落点（2026-12-22 · B5）。
+     *
+     * - 目标 tab 不是「全部」→ `null`（不导航）；
+     * - 当前视图是空 / 默认时间线 → `null`（已经在那儿，不做无意义导航）；
+     * - 当前在非默认视图（例：从今日刊头「N 项到期」进来的 `today`）→ 回默认时间线。
+     *
+     * ⚠️ 抽成纯函数 → `RoutesTest` 可钉住；`MainActivity` 的 tab 点击只调它。
+     */
+    fun sameTabReclickTarget(pattern: String, currentViewId: String?): String? {
+        if (pattern != ALL) return null
+        if (currentViewId.isNullOrEmpty() || currentViewId == DEFAULT_ALL_VIEW) return null
+        return all(DEFAULT_ALL_VIEW)
+    }
 
     /**
      * 构造 [SEARCH] 的实际路由。
