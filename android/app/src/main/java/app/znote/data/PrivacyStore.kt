@@ -43,6 +43,13 @@ class PrivacyStore(context: Context) {
         get() = runCatching { prefs.getBoolean(KEY_AI_B, false) }.getOrDefault(false)
         set(value) = prefs.edit().putBoolean(KEY_AI_B, value).apply()
 
+    /** 明文窗口时长（分钟 · 设计稿 18「窗口时长 5 分钟」）。默认 [DEFAULT_WINDOW_MINUTES]。 */
+    var windowMinutes: Int
+        get() = runCatching { prefs.getInt(KEY_WINDOW_MIN, DEFAULT_WINDOW_MINUTES) }
+            .getOrDefault(DEFAULT_WINDOW_MINUTES)
+            .let { normalizeWindowMinutes(it) }
+        set(value) = prefs.edit().putInt(KEY_WINDOW_MIN, normalizeWindowMinutes(value)).apply()
+
     companion object {
         /** SharedPreferences 文件名。 */
         const val PREFS_NAME = "znote_privacy"
@@ -52,6 +59,20 @@ class PrivacyStore(context: Context) {
 
         /** 键：B 档（用户主动批量）。 */
         const val KEY_AI_B = "ai_b"
+
+        /** 键：明文窗口时长（分钟）。 */
+        const val KEY_WINDOW_MIN = "window_minutes"
+
+        /** 明文窗口时长的默认值（5 分钟）与可选档位（设计稿 18）。 */
+        const val DEFAULT_WINDOW_MINUTES = 5
+        val WINDOW_MINUTE_OPTIONS = listOf(1, 5, 15)
+
+        /** 非法值回落 [DEFAULT_WINDOW_MINUTES]。 */
+        fun normalizeWindowMinutes(min: Int): Int =
+            if (min in WINDOW_MINUTE_OPTIONS) min else DEFAULT_WINDOW_MINUTES
+
+        /** 时长显示文案：「5 分钟」。 */
+        fun windowLabel(min: Int): String = "$min 分钟"
 
         /**
          * 两档状态摘要 —— **纯函数**（不碰 Android API → 可 JVM 单测）。

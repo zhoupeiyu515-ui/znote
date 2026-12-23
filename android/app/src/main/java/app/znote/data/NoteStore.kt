@@ -13,6 +13,7 @@ import app.znote.model.TypeDraft
 import app.znote.model.Value
 import app.znote.model.ValueCodec
 import app.znote.model.ValueType
+import app.znote.model.validate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -411,6 +412,34 @@ class NoteStore(internal val db: ZNoteDb) {
         for (k in keys) deleteProperty(blockId, k)
         loadTypes()
         return types[typeId]?.props?.none { it.key == propKey } == true
+    }
+
+    /**
+     * 用一份**完整的新定义**替换已有类型（V2.114 · 设计稿 15 属性编辑）。
+     *
+     * 用于改属性值类型 / 枚举选项（由 `PropEditing.withValueType` / `withEnumOptions` 算出新定义）。
+     *
+     * ⚠️ 只写 `encode(newDef)` 不够：旧定义里**被删掉的扁平键**（被删掉的枚举选项
+     *    `prop/<key>/values/<v>/…` 这些子键、被清空的 values）还留在库里 → 解码时会被**读回来**
+     *    → 把 ENUM 改成别的类型时 `validate()` 报「带枚举选项的属性其值类型必须是 Enum」
+     *    → 整个类型从注册表消失。所以先把 `oldKeys - newKeys` 逐个写墓碑（deleteProperty）。
+     *
+     * @return false = 类型不存在 / 新定义不自洽（validate 失败）/ 写入失败。
+     */
+    @Synchronized
+    fun replaceTypeDef(newDef: TypeDef): Boolean {
+        val old = types[newDef.typeId] ?: return false
+        try {
+            newDef.validate()
+        } catch (_: Exception) {
+            return false
+        }
+        val blockId = typeBlockId(newDef.typeId)
+        if (!typeExists(blockId)) return false
+        val oldKeys = TypeDefCodec.encode(old).map { it.first }.toSet()
+        val newKeys = TypeDefCodec.encode(newDef).map { it.first }.toSet()
+        for (key in oldKeys - newKeys) deleteProperty(blockId, key)
+        return writeTypeDef(newDef)
     }
 
     /**

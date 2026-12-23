@@ -51,6 +51,9 @@ object Routes {
     /** S20 关于与更新。 */
     const val SETTINGS_ABOUT = "settings/about"
 
+    /** S26 存储管理（设计稿 27）—— 「我的 → 数据 → 存储管理」。 */
+    const val SETTINGS_STORAGE = "settings/storage"
+
     /**
      * S17 隐私与明文窗口（`SPEC-screens.md` §3.1 · D32）。
      *
@@ -131,6 +134,17 @@ object Routes {
         if (currentViewId.isNullOrEmpty() || currentViewId == DEFAULT_ALL_VIEW) return null
         return all(DEFAULT_ALL_VIEW)
     }
+
+    /**
+     * 两个路由是否都是**底栏一级页**（[TABS] 之一）→ 底栏四屏之间切换走**左右平移**，
+     * 不播「返回 = 整页缩小」那一套（2026-12-23 用户反馈：tab 之间只要一种左右移动）。
+     *
+     * ⚠️ 点底栏回**已有**的 tab 时走的是 `popBackStack` → 会命中 NavHost 的 pop 转场；
+     *    这里返回 true 时 pop 转场也用左右平移，避免出现「第二种缩小动画」。
+     * ⚠️ 从详情 / 设置页返回 tab（`from` 不是 tab）→ false → 保持「返回 = 整页缩小」。
+     */
+    fun isTabSwitch(from: String?, to: String?): Boolean =
+        from != null && to != null && from in TABS && to in TABS
 
     /**
      * 构造 [SEARCH] 的实际路由。

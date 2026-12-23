@@ -57,6 +57,102 @@ internal fun NoteStore.fileAsTodo(blockId: String): Value? {
     return prev
 }
 
+/** 「笔记」类型 id —— 待整理「笔记」快捷动作的落点（设计稿 02 · X6 拍板后落地）。 */
+internal const val NOTE_TYPE_ID = "note"
+
+/**
+ * 待整理「笔记」动作（设计稿 02）：把条目**归为「笔记」** ——
+ *
+ * - `note` 类型不存在就先建一个内置最小类型（`title` + `body`，走 [createType]）；
+ * - `blocks.type_id → note`；
+ * - `status → open`（离开待整理 · 与 legacy 原型 `b.type="note"; b.status="open"` 一致）。
+ *
+ * ⚠️ 撤销 = 把 type 与 status 写回原值（调用方记着 `item.typeId` / `item.status`）。
+ * @return 是否真的改了（false = 块不存在 / 没有改动）。
+ */
+internal fun NoteStore.fileAsNote(blockId: String): Boolean {
+    if (types[NOTE_TYPE_ID] == null) createType(NOTE_TYPE_ID, "笔记")
+    return inWriteTransaction {
+        val updated = writable.update(
+            ZNoteDb.TABLE_BLOCKS,
+            ContentValues().apply { put("type_id", NOTE_TYPE_ID) },
+            "id = ? AND deleted = 0 AND type_id != ?",
+            arrayOf(blockId, NoteStore.TYPE_DEF_TYPE_ID),
+        )
+        if (updated > 0) putValue(blockId, "status", Value.Enum("open"))
+        updated > 0
+    }
+}
+
+/** 改一个条目的类型（撤销「笔记」动作用）—— 只动 `blocks.type_id`。 */
+internal fun NoteStore.setBlockType(blockId: String, typeId: String): Boolean =
+    writable.update(
+        ZNoteDb.TABLE_BLOCKS,
+        ContentValues().apply { put("type_id", typeId) },
+        "id = ? AND deleted = 0",
+        arrayOf(blockId),
+    ) > 0
+
+/**
+ * 彻底删除一条**块级墓碑**（设计稿 10 · 回收站「删除 / 清空」· 用户 2026-12-23 拍板）。
+ *
+ * ⚠️ 这是 D14「墓碑永不清理」的**例外**：会物理删除 `blocks` 行、`properties` 全部行、
+ *    `block_search` 与 `block_fts` 的检索索引。
+ * 只允许对**已在回收站（`deleted = 1`）**的条目生效；出厂 `type_def` 行不受影响。
+ *
+ * @return 是否真的删了。
+ */
+internal fun NoteStore.purgeTrashBlock(blockId: String): Boolean {
+    var removed = 0
+    inWriteTransaction {
+        removed = writable.delete(
+            ZNoteDb.TABLE_BLOCKS,
+            "id = ? AND deleted = 1 AND type_id != ?",
+            arrayOf(blockId, NoteStore.TYPE_DEF_TYPE_ID),
+        )
+        if (removed > 0) {
+            writable.delete(ZNoteDb.TABLE_PROPERTIES, "block_id = ?", arrayOf(blockId))
+            writable.delete(ZNoteDb.TABLE_SEARCH, "block_id = ?", arrayOf(blockId))
+            if (db.trigramAvailable) {
+                writable.delete(ZNoteDb.TABLE_FTS, "block_id = ?", arrayOf(blockId))
+            }
+        }
+    }
+    return removed > 0
+}
+
+/** 彻底删除一条**属性级墓碑**（回收站里的「属性」条目）—— 只删那一行属性。 */
+internal fun NoteStore.purgeTrashProperty(blockId: String, key: String): Boolean =
+    writable.delete(
+        ZNoteDb.TABLE_PROPERTIES,
+        "block_id = ? AND key = ? AND deleted = 1",
+        arrayOf(blockId, key),
+    ) > 0
+
+/**
+ * 清空回收站 —— 把回收站里所有墓碑（块级 + 属性级）一次性物理删除。
+ *
+ * @return 删掉的行数（`blocks` + `properties`）。
+ */
+internal fun NoteStore.purgeAllTrash(): Int {
+    var removed = 0
+    inWriteTransaction {
+        val tomb = "SELECT id FROM ${ZNoteDb.TABLE_BLOCKS} WHERE deleted = 1 AND type_id != ?"
+        writable.delete(ZNoteDb.TABLE_PROPERTIES, "block_id IN ($tomb)", arrayOf(NoteStore.TYPE_DEF_TYPE_ID))
+        writable.delete(ZNoteDb.TABLE_SEARCH, "block_id IN ($tomb)", arrayOf(NoteStore.TYPE_DEF_TYPE_ID))
+        if (db.trigramAvailable) {
+            writable.delete(ZNoteDb.TABLE_FTS, "block_id IN ($tomb)", arrayOf(NoteStore.TYPE_DEF_TYPE_ID))
+        }
+        removed += writable.delete(
+            ZNoteDb.TABLE_BLOCKS,
+            "deleted = 1 AND type_id != ?",
+            arrayOf(NoteStore.TYPE_DEF_TYPE_ID),
+        )
+        removed += writable.delete(ZNoteDb.TABLE_PROPERTIES, "deleted = 1", null)
+    }
+    return removed
+}
+
 /** 捕获一条内容。返回 [CaptureResult]。 */
 internal fun NoteStore.capture(text: String, source: String, typeId: String = NoteStore.DEFAULT_TYPE_ID): CaptureResult {
     val now = System.currentTimeMillis()

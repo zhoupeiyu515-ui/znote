@@ -15,7 +15,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import app.znote.nav.Motion
+import app.znote.theme.LocalMotionLevel
 import app.znote.theme.LocalSheetProgress
+import app.znote.theme.MotionLevel
 import app.znote.theme.SheetOverlay
 
 /**
@@ -60,14 +62,26 @@ private fun rememberOverlayProgress(
 ): Pair<State<Float>, Boolean> {
     val progress = remember { Animatable(0f) }
     var mounted by remember { mutableStateOf(visible) }
+    // 动效档位（设计稿 09 / SPEC-ui §3.6）：减弱 → ≤50ms；界面动效关 → 0（立即切换）
+    val level = LocalMotionLevel.current
+    val enterSpec = when (level) {
+        MotionLevel.FULL -> enterMs
+        MotionLevel.REDUCED -> minOf(enterMs, Motion.REDUCED_MAX_MS)
+        MotionLevel.OFF -> 0
+    }
+    val exitSpec = when (level) {
+        MotionLevel.FULL -> exitMs
+        MotionLevel.REDUCED -> minOf(exitMs, Motion.REDUCED_MAX_MS)
+        MotionLevel.OFF -> 0
+    }
 
     LaunchedEffect(visible) {
         if (visible) {
             mounted = true
-            progress.animateTo(1f, tween(enterMs, easing = Motion.Decelerate))
+            progress.animateTo(1f, tween(enterSpec, easing = Motion.Decelerate))
         } else if (mounted) {
             // 动画中途被打断（快速开 → 关 → 开）→ animateTo 从当前位置走向新目标，不跳变
-            progress.animateTo(0f, tween(exitMs, easing = Motion.Accelerate))
+            progress.animateTo(0f, tween(exitSpec, easing = Motion.Accelerate))
             mounted = false
         }
     }

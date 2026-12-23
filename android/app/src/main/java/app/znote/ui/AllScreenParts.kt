@@ -139,10 +139,13 @@ internal fun ItemCard(
     meta: String,
     due: String?,
     onOpen: (String) -> Unit,
+    /** 搜索态：命中词高亮（设计稿 07 `<mark>`）—— 其它视图不传。 */
+    highlight: String? = null,
 ) {
     val dueLabel = PlanText.dueBadge(due)
     GlassStrip(
         title = item.body.ifBlank { "（无内容）" },
+        titleHighlight = highlight,
         meta = meta,
         onClick = { onOpen(item.id) },
         trailing = {

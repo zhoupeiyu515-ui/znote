@@ -16,6 +16,8 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import app.znote.theme.LocalMotionLevel
+import app.znote.theme.MotionLevel
 
 /**
  * 动效 token —— **`docs/SPEC-ui.md` §3.2 / §3.3 的唯一代码落点**。
@@ -54,6 +56,22 @@ object Motion {
      */
     const val VIEW_SWITCH = 200
 
+    /** 减弱动效的时长上限（`SPEC-ui.md` §3.6：淡入淡出 ≤ 50ms、位移取消）。 */
+    const val REDUCED_MAX_MS = 50
+
+    /**
+     * 按当前 [LocalMotionLevel] 压时长 —— FULL 原值；REDUCED ≤[REDUCED_MAX_MS]；OFF 0（立即切换）。
+     */
+    @Composable
+    fun durationFor(durationMs: Int): Int = durationMsFor(LocalMotionLevel.current, durationMs)
+
+    /** 非 @Composable 版本（NavHost 的转场 lambda 不是 composable 上下文）。 */
+    fun durationMsFor(level: MotionLevel, durationMs: Int): Int = when (level) {
+        MotionLevel.FULL -> durationMs
+        MotionLevel.REDUCED -> minOf(durationMs, REDUCED_MAX_MS)
+        MotionLevel.OFF -> 0
+    }
+
     // ---------------------------------------------------------- 缓动
 
     /** standard —— 屏幕内的位置/尺寸变化（两端都慢、中间快）。 */
@@ -81,14 +99,32 @@ object Motion {
      *    而且整屏大幅位移会把屏幕顶部露出来（深色下透出近白的窗口底色 → 切 tab 闪一下）。
      *    改为由调用方传进来的 8dp 像素值（这里不是 @Composable，拿不到 LocalDensity）。
      */
-    fun crossFadeUp(liftPx: Int = 0, durationMs: Int = STANDARD): EnterTransition =
-        fadeIn(tween(durationMillis = durationMs, easing = Standard)) +
-            slideInVertically(tween(durationMillis = durationMs, easing = Standard)) { liftPx }
+    fun crossFadeUp(
+        level: MotionLevel = MotionLevel.FULL,
+        liftPx: Int = 0,
+        durationMs: Int = STANDARD,
+    ): EnterTransition =
+        when (level) {
+            MotionLevel.FULL ->
+                fadeIn(tween(durationMillis = durationMs, easing = Standard)) +
+                    slideInVertically(tween(durationMillis = durationMs, easing = Standard)) { liftPx }
+            MotionLevel.REDUCED, MotionLevel.OFF ->
+                fadeIn(tween(durationMillis = durationMsFor(level, durationMs), easing = Standard))
+        }
 
     /** 与 [crossFadeUp] 对应的退出转场。 */
-    fun crossFadeOut(liftPx: Int = 0, durationMs: Int = STANDARD): ExitTransition =
-        fadeOut(tween(durationMillis = durationMs, easing = Standard)) +
-            slideOutVertically(tween(durationMillis = durationMs, easing = Standard)) { liftPx }
+    fun crossFadeOut(
+        level: MotionLevel = MotionLevel.FULL,
+        liftPx: Int = 0,
+        durationMs: Int = STANDARD,
+    ): ExitTransition =
+        when (level) {
+            MotionLevel.FULL ->
+                fadeOut(tween(durationMillis = durationMs, easing = Standard)) +
+                    slideOutVertically(tween(durationMillis = durationMs, easing = Standard)) { liftPx }
+            MotionLevel.REDUCED, MotionLevel.OFF ->
+                fadeOut(tween(durationMillis = durationMsFor(level, durationMs), easing = Standard))
+        }
 
     /**
      * **返回（pop）时上一页的进入转场** —— 淡入 + 从上方 8dp 落到原位。
@@ -97,9 +133,18 @@ object Motion {
      *    返回时「方向」和前进一模一样，看着像又往前走了一层。返回改为自上而下，
      *    与 push 的「自下而上」方向相反。时长 / 缓动与 [crossFadeUp] 同源。
      */
-    fun crossFadeFromTop(liftPx: Int = 0, durationMs: Int = STANDARD): EnterTransition =
-        fadeIn(tween(durationMillis = durationMs, easing = Standard)) +
-            slideInVertically(tween(durationMillis = durationMs, easing = Standard)) { -liftPx }
+    fun crossFadeFromTop(
+        level: MotionLevel = MotionLevel.FULL,
+        liftPx: Int = 0,
+        durationMs: Int = STANDARD,
+    ): EnterTransition =
+        when (level) {
+            MotionLevel.FULL ->
+                fadeIn(tween(durationMillis = durationMs, easing = Standard)) +
+                    slideInVertically(tween(durationMillis = durationMs, easing = Standard)) { -liftPx }
+            MotionLevel.REDUCED, MotionLevel.OFF ->
+                fadeIn(tween(durationMillis = durationMsFor(level, durationMs), easing = Standard))
+        }
 
     /**
      * 视图切换 —— 淡入淡出 + 8dp 上移，**[VIEW_SWITCH]ms**（`SPEC-ui.md` §3.3）。
@@ -111,20 +156,28 @@ object Motion {
     @Composable
     fun viewSwitchIn(): EnterTransition {
         val density = LocalDensity.current
-        return fadeIn(tween(durationMillis = VIEW_SWITCH, easing = Standard)) +
-            slideInVertically(tween(durationMillis = VIEW_SWITCH, easing = Standard)) {
-                with(density) { 8.dp.roundToPx() }
-            }
+        return when (LocalMotionLevel.current) {
+            MotionLevel.FULL -> fadeIn(tween(durationMillis = VIEW_SWITCH, easing = Standard)) +
+                slideInVertically(tween(durationMillis = VIEW_SWITCH, easing = Standard)) {
+                    with(density) { 8.dp.roundToPx() }
+                }
+            MotionLevel.REDUCED -> fadeIn(tween(durationMillis = durationFor(VIEW_SWITCH), easing = Standard))
+            MotionLevel.OFF -> EnterTransition.None
+        }
     }
 
     /** 视图切换的退出（向下 8dp，与进入方向相反）。 */
     @Composable
     fun viewSwitchOut(): ExitTransition {
         val density = LocalDensity.current
-        return fadeOut(tween(durationMillis = VIEW_SWITCH, easing = Standard)) +
-            slideOutVertically(tween(durationMillis = VIEW_SWITCH, easing = Standard)) {
-                -with(density) { 8.dp.roundToPx() }
-            }
+        return when (LocalMotionLevel.current) {
+            MotionLevel.FULL -> fadeOut(tween(durationMillis = VIEW_SWITCH, easing = Standard)) +
+                slideOutVertically(tween(durationMillis = VIEW_SWITCH, easing = Standard)) {
+                    -with(density) { 8.dp.roundToPx() }
+                }
+            MotionLevel.REDUCED -> fadeOut(tween(durationMillis = durationFor(VIEW_SWITCH), easing = Standard))
+            MotionLevel.OFF -> ExitTransition.None
+        }
     }
 
     /**
@@ -134,20 +187,36 @@ object Motion {
      *    搜索本身是**就地过滤、不换屏**（`SPEC-screens.md:201`）→ 在屏里输入时
      *    **没有转场**，只是当前屏的内容变了。
      */
-    fun searchIn(): EnterTransition = fadeIn(tween(durationMillis = SHORT, easing = Standard))
+    fun searchIn(level: MotionLevel = MotionLevel.FULL): EnterTransition = when (level) {
+        MotionLevel.FULL -> fadeIn(tween(durationMillis = SHORT, easing = Standard))
+        MotionLevel.REDUCED -> fadeIn(tween(durationMillis = durationMsFor(level, SHORT), easing = Standard))
+        MotionLevel.OFF -> EnterTransition.None
+    }
 
     /** 搜索模式的退出。 */
-    fun searchOut(): ExitTransition = fadeOut(tween(durationMillis = SHORT, easing = Standard))
+    fun searchOut(level: MotionLevel = MotionLevel.FULL): ExitTransition = when (level) {
+        MotionLevel.FULL -> fadeOut(tween(durationMillis = SHORT, easing = Standard))
+        MotionLevel.REDUCED -> fadeOut(tween(durationMillis = durationMsFor(level, SHORT), easing = Standard))
+        MotionLevel.OFF -> ExitTransition.None
+    }
 
     /** 底部弹层 —— 上滑 + 淡入 250ms decelerate（SPEC-ui §3.3）。 */
-    fun sheetIn(): EnterTransition =
-        fadeIn(tween(durationMillis = MEDIUM, easing = Decelerate)) +
-            slideInVertically(tween(durationMillis = MEDIUM, easing = Decelerate)) { it }
+    fun sheetIn(level: MotionLevel = MotionLevel.FULL): EnterTransition = when (level) {
+        MotionLevel.FULL ->
+            fadeIn(tween(durationMillis = MEDIUM, easing = Decelerate)) +
+                slideInVertically(tween(durationMillis = MEDIUM, easing = Decelerate)) { it }
+        MotionLevel.REDUCED -> fadeIn(tween(durationMillis = durationMsFor(level, MEDIUM), easing = Decelerate))
+        MotionLevel.OFF -> EnterTransition.None
+    }
 
     /** 底部弹层的退出。 */
-    fun sheetOut(): ExitTransition =
-        fadeOut(tween(durationMillis = MEDIUM, easing = Accelerate)) +
-            slideOutVertically(tween(durationMillis = MEDIUM, easing = Accelerate)) { it }
+    fun sheetOut(level: MotionLevel = MotionLevel.FULL): ExitTransition = when (level) {
+        MotionLevel.FULL ->
+            fadeOut(tween(durationMillis = MEDIUM, easing = Accelerate)) +
+                slideOutVertically(tween(durationMillis = MEDIUM, easing = Accelerate)) { it }
+        MotionLevel.REDUCED -> fadeOut(tween(durationMillis = durationMsFor(level, MEDIUM), easing = Accelerate))
+        MotionLevel.OFF -> ExitTransition.None
+    }
 
     // ------------------------------------------------- 常规整页 · 前进 = 左右平移（V2.98）
     //
@@ -162,12 +231,18 @@ object Motion {
     //    见下面的 `pagePopExit()` / `predictiveBackExit()`（V2.111 统一；此前是两种动画共存）。
 
     /** 常规整页 · **前进**（新页进入）—— 从屏幕右侧整屏滑入。 */
-    fun pageEnter(): EnterTransition =
-        slideInHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { it }
+    fun pageEnter(level: MotionLevel = MotionLevel.FULL): EnterTransition = when (level) {
+        MotionLevel.FULL -> slideInHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { it }
+        MotionLevel.REDUCED -> fadeIn(tween(durationMillis = durationMsFor(level, STANDARD), easing = Standard))
+        MotionLevel.OFF -> EnterTransition.None
+    }
 
     /** 常规整页 · **前进**（旧页让位）—— 向左退 1/3 屏（新页从右侧盖过来）。 */
-    fun pageExit(): ExitTransition =
-        slideOutHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { -it / 3 }
+    fun pageExit(level: MotionLevel = MotionLevel.FULL): ExitTransition = when (level) {
+        MotionLevel.FULL -> slideOutHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { -it / 3 }
+        MotionLevel.REDUCED -> fadeOut(tween(durationMillis = durationMsFor(level, STANDARD), easing = Standard))
+        MotionLevel.OFF -> ExitTransition.None
+    }
 
     // ------------------------------------------------------ 返回 · 整页缩小（V2.111 统一）
     //
@@ -188,10 +263,18 @@ object Motion {
     fun pagePopEnter(): EnterTransition = EnterTransition.None
 
     /** 常规整页 · **返回**（当前页退出）—— 整页缩小到 0.7 然后消失（与侧滑手势同一个动画）。 */
-    fun pagePopExit(): ExitTransition = backScaleOut()
+    fun pagePopExit(level: MotionLevel = MotionLevel.FULL): ExitTransition = when (level) {
+        MotionLevel.FULL -> backScaleOut()
+        MotionLevel.REDUCED -> fadeOut(tween(durationMillis = durationMsFor(level, STANDARD), easing = Standard))
+        MotionLevel.OFF -> ExitTransition.None
+    }
 
     /** 预测性返回（侧滑）· 当前页退出 —— 同一个缩小动画（跟手）。 */
-    fun predictiveBackExit(): ExitTransition = backScaleOut()
+    fun predictiveBackExit(level: MotionLevel = MotionLevel.FULL): ExitTransition = when (level) {
+        MotionLevel.FULL -> backScaleOut()
+        MotionLevel.REDUCED -> fadeOut(tween(durationMillis = durationMsFor(level, STANDARD), easing = Standard))
+        MotionLevel.OFF -> ExitTransition.None
+    }
 
     /** 预测性返回（侧滑）· 上一页 —— 原地待着（同 [pagePopEnter]）。 */
     fun predictiveBackEnter(): EnterTransition = EnterTransition.None

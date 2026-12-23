@@ -80,6 +80,9 @@ fun ReminderScreen(
     var canNotify by remember { mutableStateOf(notificationsAllowed(context)) }
     // 黑白墨稿 17：「每日汇总时间」行可点 → 弹 0–23 的小时选择
     var showHourPicker by remember { mutableStateOf(false) }
+    // 黑白墨稿 17：「提前提醒」行（到期当天 / 提前 1 天 / 提前 3 天）
+    var leadDays by remember { mutableStateOf(ReminderPrefs.leadDays(context)) }
+    var showLeadPicker by remember { mutableStateOf(false) }
     val hourLabel = "%02d:00".format(hour)
 
     // 打开提醒但通知权限没给 → 先申请（API 33+）；拒绝后页面上给「去开通知权限」按钮
@@ -168,6 +171,13 @@ fun ReminderScreen(
                     showDivider = true,
                     onClick = { showHourPicker = true },
                 )
+                ListRow(
+                    label = "提前提醒",
+                    meta = ReminderScheduler.leadLabel(leadDays),
+                    chevron = true,
+                    showDivider = true,
+                    onClick = { showLeadPicker = true },
+                )
             }
 
             if (enabled && !canNotify) {
@@ -253,6 +263,42 @@ fun ReminderScreen(
             },
             actions = {
                 ZNoteDialogTextAction(text = "取消", onClick = { showHourPicker = false })
+            },
+        )
+    }
+
+    // 「提前提醒」选择：到期当天 / 提前 1 天 / 提前 3 天（设计稿 17）
+    if (showLeadPicker) {
+        ZNoteDialog(
+            title = "提前提醒",
+            onDismiss = { showLeadPicker = false },
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (d in ReminderScheduler.LEAD_DAYS_OPTIONS) {
+                        val selected = d == leadDays
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(if (selected) palette.surfaceSoft else Color.Transparent)
+                                .clickable {
+                                    leadDays = d
+                                    ReminderPrefs.setLeadDays(context, d)
+                                    showLeadPicker = false
+                                }
+                                .padding(vertical = 10.dp, horizontal = 14.dp),
+                        ) {
+                            Text(
+                                text = ReminderScheduler.leadLabel(d),
+                                style = ZNoteType.BodySmall.copy(fontSize = 12.sp),
+                                color = if (selected) palette.brandCyanInk else palette.textSecondary,
+                            )
+                        }
+                    }
+                }
+            },
+            actions = {
+                ZNoteDialogTextAction(text = "取消", onClick = { showLeadPicker = false })
             },
         )
     }

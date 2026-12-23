@@ -38,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.znote.data.BlockSummary
+import app.znote.data.MotionStore
 import app.znote.data.NoteStore
 import app.znote.data.PlanOrderStore
 import app.znote.model.DueBuckets
@@ -50,6 +51,8 @@ import app.znote.theme.Dock
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
 import app.znote.theme.IconSize
+import app.znote.theme.ListCard
+import app.znote.theme.ListRow
 import app.znote.theme.ListSectionLabel
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Masthead
@@ -69,6 +72,7 @@ import app.znote.theme.ZNoteEmptyState
 import app.znote.theme.ZNoteIcon
 import app.znote.theme.ZNoteIconView
 import app.znote.theme.ZNoteSheet
+import app.znote.theme.ZNoteSwitch
 import app.znote.theme.ZNoteType
 import app.znote.theme.statusColorOf
 import kotlinx.coroutines.Dispatchers
@@ -262,6 +266,11 @@ internal fun AppearanceDialog(
     onDismiss: () -> Unit,
 ) {
     val palette = LocalZNotePalette.current
+    val context = LocalContext.current
+    // 动效偏好（设计稿 09「动效」两个开关）—— 本机 SharedPreferences，写后 MainActivity 监听生效
+    val motionStore = remember(context) { MotionStore(context) }
+    var uiMotion by remember { mutableStateOf(motionStore.uiMotion) }
+    var reduceMotion by remember { mutableStateOf(motionStore.reduceMotion) }
     ZNoteDialog(
         title = "外观与动效",
         onDismiss = onDismiss,
@@ -283,6 +292,41 @@ internal fun AppearanceDialog(
                 )
                 Text(
                     text = "深色只换明度，不换材质。",
+                    style = ZNoteType.Caption,
+                    color = palette.textTertiary,
+                    modifier = Modifier.padding(top = Space.sm),
+                )
+                // 设计稿 09「动效」：界面动效 / 减弱动效 两个开关（SPEC-ui §3.6）
+                ListSectionLabel("动效")
+                ListCard {
+                    ListRow(
+                        label = "界面动效",
+                        trailing = {
+                            ZNoteSwitch(
+                                checked = uiMotion,
+                                onCheckedChange = { next ->
+                                    uiMotion = next
+                                    motionStore.uiMotion = next
+                                },
+                            )
+                        },
+                    )
+                    ListRow(
+                        label = "减弱动效",
+                        showDivider = true,
+                        trailing = {
+                            ZNoteSwitch(
+                                checked = reduceMotion,
+                                onCheckedChange = { next ->
+                                    reduceMotion = next
+                                    motionStore.reduceMotion = next
+                                },
+                            )
+                        },
+                    )
+                }
+                Text(
+                    text = "减弱动效会去掉位移、把过渡压到一瞬；关掉界面动效则全部立即切换。",
                     style = ZNoteType.Caption,
                     color = palette.textTertiary,
                     modifier = Modifier.padding(top = Space.sm),

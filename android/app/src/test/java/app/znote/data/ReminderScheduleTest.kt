@@ -79,4 +79,14 @@ class ReminderScheduleTest {
         assertEquals(0, ReminderScheduler.normalizeHour(0))
         assertEquals(23, ReminderScheduler.normalizeHour(23))
     }
+
+    @Test
+    fun 提前提醒档位与文案() {
+        assertEquals(0, ReminderScheduler.normalizeLeadDays(0))
+        assertEquals(1, ReminderScheduler.normalizeLeadDays(1))
+        assertEquals(3, ReminderScheduler.normalizeLeadDays(3))
+        assertEquals(0, ReminderScheduler.normalizeLeadDays(7))
+        assertEquals("到期当天", ReminderScheduler.leadLabel(0))
+        assertEquals("提前 3 天", ReminderScheduler.leadLabel(3))
+    }
 }

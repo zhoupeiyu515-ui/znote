@@ -3,7 +3,7 @@
 > 本地优先、端到端加密的个人捕获工作台。让「随手记一件事」的成本低到接近零，并且自动变成结构化的待办与笔记。
 
 **状态**：阶段 A（验证原型）已达标 → **阶段 B 进行中，已可装机日常使用**。
-规格 27 屏（见 [`docs/SPEC-screens.md`](docs/SPEC-screens.md)），已落地 **16** 条路由；
+规格 27 屏（见 [`docs/SPEC-screens.md`](docs/SPEC-screens.md)），已落地 **17** 条路由；
 导出 / filter 引擎 / 删除-撤销-回收站闭环已通。
 同步中继尚未实现（见下方「当前边界」）。
 
@@ -44,7 +44,7 @@ Cloudflare（规划中）
   └─ Worker + Durable Object · 同步中继（**未写**，阶段 C：per-field LWW 仲裁）
 ```
 
-**验证级别**：Rust `cargo test` **255** 全绿 + clippy 干净；Kotlin **314** 测试全绿（含真调 Rust）；
+**验证级别**：Rust `cargo test` **255** 全绿 + clippy 干净；Kotlin **339** 测试全绿（含真调 Rust）；
 真机实测三轮（vivo / Android 11），冷启动 p95 = 334ms。
 `core-sync` 客户端**无真实对端**，其验证级别只能记为集成(mock)。
 

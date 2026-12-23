@@ -55,8 +55,10 @@ class ReminderReceiver : BroadcastReceiver() {
                 val store = (context.applicationContext as? ZNoteApp)?.store ?: return@launch
                 // ⚠️ 数**全部**「到期日 ≤ 今天、非终态」的条目（2026-12-22 · B1）——
                 //    原来 `listDueOpen()` 默认 limit=100 → 超过 100 条的通知只写「有 100 项」。
-                val count = store.countDueOnOrBefore(LocalDate.now())
-                if (count > 0) ReminderScheduler.notifyDue(context, count)
+                // 提前提醒（设计稿 17）：0 = 到期当天；1 / 3 = due ≤ 今天 + N 天也数进来
+                val lead = ReminderPrefs.leadDays(context)
+                val count = store.countDueOnOrBefore(LocalDate.now().plusDays(lead.toLong()))
+                if (count > 0) ReminderScheduler.notifyDue(context, count, lead)
             } finally {
                 pending.finish()
             }

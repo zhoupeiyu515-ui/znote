@@ -33,6 +33,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.znote.capture.CapsuleNotifier
 import app.znote.capture.CaptureEntries
+import app.znote.capture.CaptureExtraPrefs
 import app.znote.capture.CaptureShortcut
 import app.znote.capture.CaptureWidgetProvider
 import app.znote.theme.FootNote
@@ -44,6 +45,7 @@ import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Space
 import app.znote.theme.StatusDot
 import app.znote.theme.ZNoteButton
+import app.znote.theme.ZNoteSwitch
 import app.znote.theme.ZNoteTopBar
 import app.znote.theme.ZNoteType
 
@@ -117,28 +119,48 @@ fun CaptureSettingsScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            // 黑白墨稿 16：一张 listcard 装 6 行；可快速开启的行带 chevron（点行 = 执行开启）
+            // 黑白墨稿 16：一张 listcard 装全部入口；
+            // **应用内**入口（剪贴板建议）用开关（设计稿 16 的 switch 形态），
+            // 系统入口仍走「状态 + 点行快速开启」（系统侧不做关闭开关）。
             ListCard {
                 entries.forEachIndexed { index, entry ->
-                    val canAct = entry.fix != CaptureEntries.Fix.NONE
-                    ListRow(
-                        label = entry.title,
-                        meta = stateLabel(entry.state),
-                        chevron = canAct,
-                        showDivider = index > 0,
-                        onClick = if (canAct) {
-                            {
-                                if (entry.fix == CaptureEntries.Fix.ENABLE_CAPSULE) {
-                                    enableCapsule()
-                                } else {
-                                    runFix(context, entry.fix)
+                    val appSwitch = entry.id == "clipboard"
+                    if (appSwitch) {
+                        ListRow(
+                            label = entry.title,
+                            meta = stateLabel(entry.state),
+                            showDivider = index > 0,
+                            trailing = {
+                                ZNoteSwitch(
+                                    checked = entry.state == CaptureEntries.State.READY,
+                                    onCheckedChange = { on ->
+                                        CaptureExtraPrefs.setClipboardEnabled(context, on)
+                                        entries = CaptureEntries.detect(context)
+                                    },
+                                )
+                            },
+                        )
+                    } else {
+                        val canAct = entry.fix != CaptureEntries.Fix.NONE
+                        ListRow(
+                            label = entry.title,
+                            meta = stateLabel(entry.state),
+                            chevron = canAct,
+                            showDivider = index > 0,
+                            onClick = if (canAct) {
+                                {
+                                    if (entry.fix == CaptureEntries.Fix.ENABLE_CAPSULE) {
+                                        enableCapsule()
+                                    } else {
+                                        runFix(context, entry.fix)
+                                    }
+                                    entries = CaptureEntries.detect(context)
                                 }
-                                entries = CaptureEntries.detect(context)
-                            }
-                        } else {
-                            null
-                        },
-                    )
+                            } else {
+                                null
+                            },
+                        )
+                    }
                 }
             }
 
@@ -180,6 +202,7 @@ private fun fixLabel(fix: CaptureEntries.Fix): String = when (fix) {
     CaptureEntries.Fix.PIN_SHORTCUT -> "固定到桌面"
     CaptureEntries.Fix.NOTIFICATION_SETTINGS -> "去开通知权限"
     CaptureEntries.Fix.ENABLE_CAPSULE -> "开启通知胶囊"
+    CaptureEntries.Fix.ENABLE_CLIPBOARD -> "开启剪贴板建议"
     CaptureEntries.Fix.NONE -> ""
 }
 
@@ -216,6 +239,9 @@ private fun runFix(context: Context, fix: CaptureEntries.Fix) {
 
         // 需要在 Composable 里拿权限 launcher，由屏内直接处理（不经过 runFix）
         CaptureEntries.Fix.ENABLE_CAPSULE -> Unit
+
+        // 应用内开关（列表里走 ZNoteSwitch；这里兜底供点行路径用）
+        CaptureEntries.Fix.ENABLE_CLIPBOARD -> CaptureExtraPrefs.setClipboardEnabled(context, true)
 
         CaptureEntries.Fix.NONE -> Unit
     }

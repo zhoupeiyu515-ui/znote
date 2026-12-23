@@ -118,4 +118,21 @@ class RoutesTest {
         assertEquals(null, Routes.sameTabReclickTarget(Routes.HOME, "today"))
         assertEquals(null, Routes.sameTabReclickTarget(Routes.ME, "today"))
     }
+
+    @Test
+    fun `底栏四屏之间切换走左右平移`() {
+        // 四个一级页互为 tab 切换
+        assertTrue(Routes.isTabSwitch(Routes.HOME, Routes.INBOX))
+        assertTrue(Routes.isTabSwitch(Routes.INBOX, Routes.ALL))
+        assertTrue(Routes.isTabSwitch(Routes.ALL, Routes.ME))
+        assertTrue(Routes.isTabSwitch(Routes.ME, Routes.HOME))
+        // 从详情页 / 设置页来回 tab：不算 tab 切换（保持「返回 = 缩小」）
+        assertFalse(Routes.isTabSwitch(Routes.BLOCK, Routes.HOME))
+        assertFalse(Routes.isTabSwitch(Routes.HOME, Routes.BLOCK))
+        assertFalse(Routes.isTabSwitch(Routes.SETTINGS_ABOUT, Routes.ME))
+        // 空值
+        assertFalse(Routes.isTabSwitch(null, Routes.HOME))
+        assertFalse(Routes.isTabSwitch(Routes.HOME, null))
+        assertFalse(Routes.isTabSwitch(null, null))
+    }
 }

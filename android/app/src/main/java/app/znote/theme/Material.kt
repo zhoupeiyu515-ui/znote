@@ -53,6 +53,9 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -194,9 +197,25 @@ fun GlassStrip(
     chevron: Boolean = false,
     /** 左缘 5dp 色条（null = 不画）—— `null` 是大多数卡片。 */
     accentBar: BarAccent? = null,
+    /** 搜索命中词高亮（设计稿 07 `<mark>`）—— 空 / 空白 = 不高亮。 */
+    titleHighlight: String? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val p = LocalZNotePalette.current
+    // 设计稿 07：命中词用浅灰底（`--teal-soft` · 黑白墨稿 = surfaceSoft）标出，颜色继承卡标题。
+    val titleText: AnnotatedString = if (titleHighlight.isNullOrBlank()) {
+        AnnotatedString(title)
+    } else {
+        val ranges = titleHighlightRanges(title, titleHighlight)
+        if (ranges.isEmpty()) {
+            AnnotatedString(title)
+        } else {
+            buildAnnotatedString {
+                append(title)
+                for (r in ranges) addStyle(SpanStyle(background = p.surfaceSoft), r.first, r.last + 1)
+            }
+        }
+    }
     GlassSurface(
         modifier = modifier.fillMaxWidth(),
         content = {
@@ -224,7 +243,7 @@ fun GlassStrip(
                     }
                     // 黑白墨稿 `.card-title`：15.5 / 600；`.card-meta`：11.5 / 辅灰
                     Text(
-                        text = title,
+                        text = titleText,
                         style = ZNoteType.Body.copy(
                             fontSize = 15.5.sp,
                             lineHeight = 21.sp,
@@ -261,6 +280,26 @@ fun GlassStrip(
         },
     )
 }
+/**
+ * 搜索命中词的**高亮区间**（纯函数 → JVM 单测 · 设计稿 07 `<mark>`）。
+ *
+ * 大小写不敏感（与 FTS5 的默认不区分大小写一致）、按出现顺序不重叠。
+ * 空白 query 或空文本 → 空列表（调用方不高亮）。
+ */
+internal fun titleHighlightRanges(text: String, query: String): List<IntRange> {
+    val q = query.trim()
+    if (q.isEmpty() || text.isEmpty()) return emptyList()
+    val out = mutableListOf<IntRange>()
+    var from = 0
+    while (from <= text.length - q.length) {
+        val idx = text.indexOf(q, from, ignoreCase = true)
+        if (idx < 0) break
+        out.add(idx until idx + q.length)
+        from = idx + q.length
+    }
+    return out
+}
+
 /**
  * 胶囊标签 —— 选中态 = 青色描边 + 半透明底。
  */

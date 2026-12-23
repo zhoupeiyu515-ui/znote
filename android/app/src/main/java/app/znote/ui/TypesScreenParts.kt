@@ -37,6 +37,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -163,6 +164,13 @@ internal fun typeColor(index: Int): Color {
     val palette = TypeDataColors
     return palette[index % palette.size]
 }
+
+/** 色值 → `#RRGGBB`（存本机色码表用 · 设计稿 14「颜色」）。 */
+internal fun typeColorHex(c: Color): String = "#%06X".format(c.toArgb() and 0xFFFFFF)
+
+/** `#RRGGBB` → Color；解析失败 → null（回落默认色板）。 */
+internal fun typeColorFromHex(hex: String): Color? =
+    runCatching { Color(android.graphics.Color.parseColor(hex)) }.getOrNull()
 
 /** 类型页的一行。 */
 internal data class TypeRow(

@@ -46,6 +46,9 @@ object CaptureEntries {
 
         /** 通知胶囊：用户还没开启 → 点一下开启并启动（需要时同时申请通知权限）。 */
         ENABLE_CAPSULE,
+
+        /** 剪贴板建议：应用内开关。 */
+        ENABLE_CLIPBOARD,
     }
 
     data class Entry(
@@ -57,7 +60,7 @@ object CaptureEntries {
         val fix: Fix,
     )
 
-    /** 检测全部 6 个入口（顺序 = `SPEC-screens.md` §3 的编号顺序）。 */
+    /** 检测全部 7 个入口（6 个系统入口 + 1 个应用内入口「剪贴板建议」· 设计稿 16）。 */
     fun detect(context: Context): List<Entry> = listOf(
         // ① 分享菜单
         Entry(
@@ -71,6 +74,18 @@ object CaptureEntries {
         shortcutEntry(context),
         widgetEntry(context),
         capsuleEntry(context),
+        // 设计稿 16：剪贴板建议 —— 应用内开关，默认关
+        Entry(
+            id = "clipboard",
+            title = "剪贴板建议",
+            detail = if (CaptureExtraPrefs.clipboardEnabled(context)) {
+                "打开「记一条」时会提示粘贴剪贴板文字"
+            } else {
+                "剪贴板有文字时，在「记一条」里一键粘贴"
+            },
+            state = if (CaptureExtraPrefs.clipboardEnabled(context)) State.READY else State.NEED_ACTION,
+            fix = if (CaptureExtraPrefs.clipboardEnabled(context)) Fix.NONE else Fix.ENABLE_CLIPBOARD,
+        ),
         // ⑥ App 内中央记录键
         Entry(
             id = "fab",

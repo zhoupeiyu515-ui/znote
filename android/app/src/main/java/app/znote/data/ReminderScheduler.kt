@@ -52,6 +52,23 @@ object ReminderPrefs {
     private const val KEY_HOUR = "hour"
 
     /**
+     * 提前提醒天数（设计稿 17「提前提醒」）—— 0 = 到期当天（默认 · 原行为）；
+     * 1 / 3 = 提前 N 天开始汇总（判定：due ≤ 今天 + N 天）。
+     */
+    fun leadDays(context: Context): Int {
+        val stored = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_LEAD_DAYS, ReminderScheduler.LEAD_DAYS_DEFAULT)
+        return ReminderScheduler.normalizeLeadDays(stored)
+    }
+
+    fun setLeadDays(context: Context, days: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().putInt(KEY_LEAD_DAYS, ReminderScheduler.normalizeLeadDays(days)).apply()
+    }
+
+    private const val KEY_LEAD_DAYS = "lead_days"
+
+    /**
      * 是否已经**自动请求过**通知权限（只自动请求一次 —— 用户拒绝后不反复弹，
      * 2026-12-22 · B1）。手动拨开关的请求不受这个标记限制。
      */
@@ -89,6 +106,18 @@ object ReminderScheduler {
 
     /** 合法小时 0–23；非法值回落 [REMINDER_HOUR]。 */
     fun normalizeHour(hour: Int): Int = if (hour in 0..23) hour else REMINDER_HOUR
+
+    /** 提前提醒的默认档：0 = 到期当天。 */
+    const val LEAD_DAYS_DEFAULT = 0
+
+    /** 提前提醒可选档位（设计稿 17「提前提醒 · 到期当天」）—— 到期当天 / 提前 1 天 / 提前 3 天。 */
+    val LEAD_DAYS_OPTIONS = listOf(0, 1, 3)
+
+    /** 非法值回落 [LEAD_DAYS_DEFAULT]。 */
+    fun normalizeLeadDays(days: Int): Int = if (days in LEAD_DAYS_OPTIONS) days else LEAD_DAYS_DEFAULT
+
+    /** 提前提醒的显示文案：0 → 到期当天；否则「提前 N 天」。 */
+    fun leadLabel(days: Int): String = if (days <= 0) "到期当天" else "提前 $days 天"
 
     /**
      * 下一个本地 `hour:00` 的时间戳（毫秒）。默认 9:00（[REMINDER_HOUR]）。
@@ -174,11 +203,11 @@ object ReminderScheduler {
     }
 
     /**
-     * 发一条汇总通知：「有 N 项已到期」。
+     * 发一条汇总通知：「有 N 项已到期」（提前提醒档 > 0 时文案换成「N 天内有 N 项到期」）。
      *
      * 调用方负责确认通知权限；这里仍包 try/catch（部分 ROM 的 notify 会抛 SecurityException）。
      */
-    fun notifyDue(context: Context, count: Int) {
+    fun notifyDue(context: Context, count: Int, leadDays: Int = 0) {
         if (count <= 0) return
         runCatching {
             ensureChannel(context)
@@ -189,10 +218,11 @@ object ReminderScheduler {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+            val text = if (leadDays > 0) "$leadDays 天内有 $count 项到期" else "有 $count 项已到期"
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle("到期提醒")
-                .setContentText("有 $count 项已到期")
+                .setContentText(text)
                 .setContentIntent(contentIntent)
                 .setAutoCancel(true)
                 .setCategory(NotificationCompat.CATEGORY_REMINDER)

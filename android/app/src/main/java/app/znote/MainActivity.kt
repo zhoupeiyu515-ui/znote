@@ -1,6 +1,7 @@
 package app.znote
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.os.Bundle
 import android.widget.Toast
 import kotlinx.coroutines.CancellationException
@@ -11,6 +12,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.PredictiveBackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -25,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableIntState
 import androidx.compose.runtime.getValue
@@ -47,6 +51,7 @@ import app.znote.capture.CapsuleNotifier
 import app.znote.capture.CaptureShortcut
 import app.znote.diag.BootTrace
 import app.znote.diag.CrashReporter
+import app.znote.data.MotionStore
 import app.znote.data.NoteStore
 import app.znote.data.OnboardingStore
 import app.znote.nav.Motion
@@ -56,7 +61,9 @@ import app.znote.theme.DockBar
 import app.znote.theme.DockTab
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.LastTouch
+import app.znote.theme.LocalMotionLevel
 import app.znote.theme.LocalZNotePalette
+import app.znote.theme.MotionLevel
 import app.znote.theme.SheetOverlay
 import app.znote.theme.Space
 import app.znote.theme.ThemeMode
@@ -118,12 +125,24 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var themeMode by remember { mutableStateOf(themeStore.mode) }
+            // 动效偏好（设计稿 09）：本机 SharedPreferences 开关 + 系统动画缩放 → MotionLevel
+            val motionStore = remember { MotionStore(this@MainActivity) }
+            var motionLevel by remember { mutableStateOf(motionStore.level()) }
+            DisposableEffect(Unit) {
+                val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+                    motionLevel = motionStore.level()
+                }
+                motionStore.prefs.registerOnSharedPreferenceChangeListener(listener)
+                onDispose { motionStore.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+            }
+            // 系统动画设置可能在「设置」里被改过 —— 回到前台时重读一次
+            LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { motionLevel = motionStore.level() }
             // 首次启动 = 走 S22 向导 —— 此刻人还在「欢迎」页，启动路径不得再叠系统弹窗 /
             // 权限请求（捕获入口的开启统一由「我的 → 捕获入口」S14 主动发起）。
             val onboardingPending = remember {
                 store != null && isOnboardingPending(this@MainActivity, store)
             }
-            ZNoteTheme(themeMode = themeMode) {
+            ZNoteTheme(themeMode = themeMode, motionLevel = motionLevel) {
                 // 捕获入口 ②：只**静默注册**动态快捷方式（长按图标可见「记一条」）。
                 // 不在这里弹「固定到桌面」确认框 —— 那是 S14 的「固定到桌面」按钮做的事。
                 LaunchedEffect(Unit) {
@@ -354,15 +373,26 @@ private fun MainContent(
         //        进详情 / 设置页时底栏同一帧原地消失）。退场期间保留最后选中的 tab。
         val dockSelected = remember { intArrayOf(0) }
         if (tabIndex >= 0) dockSelected[0] = tabIndex
+        // 底栏出场/退场时长按动效档位压（减弱 → ≤50ms；界面动效关 → 0）
+        val dockSlideMs = when (LocalMotionLevel.current) {
+            MotionLevel.FULL -> Motion.MEDIUM
+            MotionLevel.REDUCED -> Motion.REDUCED_MAX_MS
+            MotionLevel.OFF -> 0
+        }
+        val dockFadeMs = when (LocalMotionLevel.current) {
+            MotionLevel.FULL -> Motion.SHORT
+            MotionLevel.REDUCED -> Motion.REDUCED_MAX_MS
+            MotionLevel.OFF -> 0
+        }
         AnimatedVisibility(
             visible = tabIndex >= 0,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = slideInVertically(
-                animationSpec = tween(Motion.MEDIUM, easing = Motion.Decelerate),
-            ) { it } + fadeIn(tween(Motion.SHORT)),
+                animationSpec = tween(dockSlideMs, easing = Motion.Decelerate),
+            ) { it } + fadeIn(tween(dockFadeMs)),
             exit = slideOutVertically(
-                animationSpec = tween(Motion.MEDIUM, easing = Motion.Accelerate),
-            ) { it } + fadeOut(tween(Motion.SHORT)),
+                animationSpec = tween(dockSlideMs, easing = Motion.Accelerate),
+            ) { it } + fadeOut(tween(dockFadeMs)),
         ) {
             ZNoteDock(
                 tabs = DOCK_TABS,

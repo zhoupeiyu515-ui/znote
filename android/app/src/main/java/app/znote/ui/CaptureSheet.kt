@@ -1,12 +1,15 @@
 package app.znote.ui
 
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,15 +21,19 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.znote.R
+import app.znote.capture.CaptureExtraPrefs
+import app.znote.capture.readClipboardText
 import app.znote.data.CaptureResult
 import app.znote.data.NoteStore
 import app.znote.data.defaultCaptureTypeId
@@ -77,6 +84,8 @@ fun QuickCaptureSheet(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val palette = LocalZNotePalette.current
+    // 剪贴板建议（设计稿 16）—— 打开时读一次剪贴板（前台才读得到）；点了就填进输入框
+    var clipSuggestion by remember { mutableStateOf<String?>(null) }
 
     // 自动聚焦 + 弹键盘（与 CaptureActivity 同款：等一帧再聚焦，否则可能静默失效）
     val focusRequester = remember { FocusRequester() }
@@ -85,6 +94,13 @@ fun QuickCaptureSheet(
         delay(120)
         focusRequester.requestFocus()
         keyboardController?.show()
+    }
+
+    // 剪贴板建议：只在开关打开时读（开关默认关 —— 不让开捕获面板就碰剪贴板）
+    LaunchedEffect(Unit) {
+        if (CaptureExtraPrefs.clipboardEnabled(context)) {
+            clipSuggestion = readClipboardText(context)?.takeIf { it.length <= 2000 }
+        }
     }
 
     // ⚠️ **返回键的层级 = 标准两层**（V2.84 撤回 V2.83 的「IME 一收就关半屏」）：
@@ -100,6 +116,33 @@ fun QuickCaptureSheet(
                 .fillMaxSize()
                 .padding(horizontal = 20.dp),
         ) {
+            // ---- 剪贴板建议（设计稿 16 · 开关打开时才出现；点了就粘贴）----
+            clipSuggestion?.let { clip ->
+                val preview = clip.lineSequence().first().take(28).let {
+                    if (clip.length > it.length) "$it…" else it
+                }
+                androidx.compose.foundation.layout.Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = Space.sm)
+                        .clip(RoundedCornerShape(percent = 50))
+                        .background(palette.surfaceSoft)
+                        .clickable {
+                            text = clip
+                            tooLong = null
+                            clipSuggestion = null
+                        }
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                ) {
+                    Text(
+                        text = "粘贴剪贴板：$preview",
+                        style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp),
+                        color = palette.brandCyanInk,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
             // 黑白墨稿 06 `.sheet .txt`：输入最大（19 / 行高 1.55 / 500），直接写在白面板上 ——
             // 不再套一层白卡输入框（旧 ZNoteTextField）。
             BasicTextField(

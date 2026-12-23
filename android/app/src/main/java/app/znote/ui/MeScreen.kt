@@ -40,6 +40,7 @@ import app.znote.data.DEFAULT_TRASH_VISIBLE_DAYS
 import app.znote.data.NoteStore
 import app.znote.data.PrivacyStore
 import app.znote.data.ReminderPrefs
+import app.znote.data.count
 import app.znote.theme.DockBar
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.IdentityCard
@@ -95,6 +96,8 @@ fun MeScreen(
     onOpenPrivacy: () -> Unit,
     /** S15 唤醒与提醒（本地到期提醒 · s15 最小版）。 */
     onOpenReminder: () -> Unit,
+    /** S26 存储管理（设计稿 27）。 */
+    onOpenStorage: () -> Unit,
     /**
      * 2026-12-22 · B2：打开「上次启动时崩溃了」诊断页（[CrashReporter.lastCrash] 非空时才显示那一行）。
      */
@@ -138,6 +141,17 @@ fun MeScreen(
         }
         typeCount = types
         trashCount = trash
+    }
+
+    // S26 存储管理摘要（设计稿 04 · 「存储管理 128 条」）—— 返回本屏时重算（清完缓存要变）
+    var storageSummary by remember { mutableStateOf("") }
+    var storageRefresh by remember { mutableStateOf(0) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { storageRefresh++ }
+    LaunchedEffect(store, storageRefresh) {
+        storageSummary = withContext(Dispatchers.IO) {
+            val u = readStorageUsage(context)
+            "${store.count()} 条 · ${humanBytes(u.totalBytes)}"
+        }
     }
 
     GlassBackdrop(modifier = modifier.fillMaxSize()) {
@@ -216,13 +230,13 @@ fun MeScreen(
                     showDivider = true,
                     onClick = onOpenExport,
                 )
-                // V2.68：未落地的行 = 不可点的占位（meta 标「即将推出」，无 chevron）
-                // V2.76：占位行**视觉降权**（alpha 0.55）—— 走了走查「像坏了」的反馈
+                // S26 存储管理（设计稿 27）—— 「即将推出」占位行已换成可点行，摘要 = N 条 · 占用
                 ListRow(
                     label = "存储管理",
-                    meta = "即将推出",
+                    meta = storageSummary.ifBlank { "查看占用" },
+                    chevron = true,
                     showDivider = true,
-                    modifier = Modifier.alpha(PLACEHOLDER_ROW_ALPHA),
+                    onClick = onOpenStorage,
                 )
             }
 

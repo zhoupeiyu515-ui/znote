@@ -77,7 +77,9 @@ import app.znote.data.deleteBlock
 import app.znote.data.restoreBlock
 import app.znote.data.deleteProperty
 import app.znote.data.inWriteTransaction
+import app.znote.data.fileAsNote
 import app.znote.data.fileAsTodo
+import app.znote.data.setBlockType
 
 /** 待整理列表的读取上限（`NoteStore.listInbox` 的显式 limit）—— 达到时刊头写明「仅显示前 N 条」。 */
 private const val INBOX_LIMIT = 200
@@ -207,6 +209,27 @@ fun InboxScreen(
                         } else {
                             store.putValue(item.id, "plan", prevPlan)
                         }
+                    }
+                }
+                scope.launch { reload() }
+            }
+        }
+    }
+
+    /** 「笔记」快捷动作（设计稿 02 · X6）—— 归为 note 类型、status → open（离开待整理）。 */
+    fun fileAsNote(item: BlockSummary) {
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) { store.fileAsNote(item.id) }
+            if (!ok) {
+                snackbar.show("转为笔记失败")
+                return@launch
+            }
+            reload()
+            snackbar.show("已转为笔记", actionLabel = "撤销") {
+                withContext(Dispatchers.IO) {
+                    store.inWriteTransaction {
+                        store.setBlockType(item.id, item.typeId)
+                        store.putValue(item.id, "status", Value.Enum(item.status ?: "inbox"))
                     }
                 }
                 scope.launch { reload() }
@@ -393,6 +416,7 @@ fun InboxScreen(
                         },
                         onOpen = { onOpen(item.id) },
                         onTodo = { fileAsTodo(item) },
+                        onNote = { fileAsNote(item) },
                         onDrop = { discard(item) },
                     )
                 }
@@ -539,6 +563,7 @@ private fun InboxCard(
     onToggle: () -> Unit,
     onOpen: () -> Unit,
     onTodo: () -> Unit,
+    onNote: () -> Unit,
     onDrop: () -> Unit,
 ) {
     val p = LocalZNotePalette.current
@@ -606,6 +631,7 @@ private fun InboxCard(
             Spacer(Modifier.height(9.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 InboxActionButton(text = "→ 待办", primary = true, onClick = onTodo)
+                InboxActionButton(text = "笔记", primary = false, onClick = onNote)
                 InboxActionButton(text = "丢弃", primary = false, danger = true, onClick = onDrop)
             }
         }

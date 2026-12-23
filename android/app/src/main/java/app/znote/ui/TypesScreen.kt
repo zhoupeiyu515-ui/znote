@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.znote.data.NoteStore
+import app.znote.data.TypeColorStore
 import app.znote.data.TypeOrderStore
 import app.znote.model.PropDef
 import app.znote.model.TypeDefCodec
@@ -112,6 +113,8 @@ fun TypesScreen(
     val scope = rememberCoroutineScope()
     // ⚠️ **类型顺序是本机 UI 状态**（决策②）→ SharedPreferences，不写数据、不跨端同步
     val typeOrderStore = remember { TypeOrderStore(context) }
+    // 类型色（设计稿 14「颜色」）—— 同样本机偏好，不进 type_def
+    val typeColorStore = remember { TypeColorStore(context) }
 
     var rows by remember { mutableStateOf<List<TypeRow>>(emptyList()) }
     var order by remember { mutableStateOf<List<String>>(emptyList()) }
@@ -237,7 +240,8 @@ fun TypesScreen(
                             } else {
                                 0
                             },
-                            color = typeColor(index),
+                            color = typeColorStore.colorOf(row.typeId)?.let { typeColorFromHex(it) }
+                                ?: typeColor(index),
                             onGrip = { sheetFor = row.typeId },
                             // V2.70：点类型行本体 → 「编辑类型」半屏（改名 / 加属性）
                             onEdit = { editingType = row.typeId },
@@ -346,9 +350,13 @@ fun TypesScreen(
     // ------------------------------------------------ 半屏「编辑类型」（V2.70：改名 / 增属性）
     val editingRow = if (editingType != null) rows.firstOrNull { it.typeId == editingType } else null
     AnimatedSheetHost(state = editingRow) { row ->
+        val index = rows.indexOfFirst { it.typeId == row.typeId }
+        val currentColor = typeColorStore.colorOf(row.typeId)?.let { typeColorFromHex(it) }
+            ?: typeColor(if (index >= 0) index else 0)
         TypeEditSheet(
             store = store,
             row = row,
+            currentColor = currentColor,
             onDismiss = { editingType = null },
             onChanged = { reloadKey++ },
             snackbar = snackbar,

@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
@@ -64,9 +65,7 @@ import app.znote.model.TypeDef
 import app.znote.model.UiHint
 import app.znote.model.Value
 import app.znote.model.ValueType
-import app.znote.theme.BottomBar
-import app.znote.theme.BottomBarPrimaryButton
-import app.znote.theme.BottomBarSecondaryButton
+import app.znote.theme.SegmentedControl
 import app.znote.theme.ZNoteEmptyState
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
@@ -673,32 +672,39 @@ fun BlockDetailScreen(
                 Spacer(Modifier.height(Space.lg))
             }
 
-            // ================================================ 底部操作条
-            // ⚠️ **D43（原型 `:2989-2996`）**：底部只留「一个主操作 + 一个更多」——
-            //    原来「收集箱 / 进行中 / 完成」等宽并列 → 归档意图与状态混在一排。
-            val doneOption = def?.prop("status")?.values?.firstOrNull { it.terminal }
-            val isDone = doneOption != null &&
-                (values["status"] as? Value.Enum)?.v == doneOption.value
-            BottomBar(gap = BottomBar.gap) {
-                BottomBarPrimaryButton(
-                    text = if (isDone) "已完成" else "标记完成",
-                    enabled = doneOption != null && !isDone,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        doneOption?.let { option ->
-                            writeValue(
-                                "status",
-                                Value.Enum(option.value),
-                                values["status"],
-                                "状态",
-                            )
-                        }
-                    },
-                )
-                BottomBarSecondaryButton(
-                    text = "更多",
-                    onClick = { sheet = DetailSheet.Menu },
-                )
+            // ================================================ 底部状态分段（设计稿 05 · `.bottomseg`）
+            // 三段：待整理 / 进行中 / 完成 —— 点一段直接写 status；
+            // 「更多」已收进顶栏的圆钮（`.roundbtn`）。
+            // ⚠️ 选项与顺序来自 `type_def` 的 status 属性（类型是数据，不写死三档）。
+            val statusOpts = def?.prop("status")?.values.orEmpty().sortedBy { it.order }
+            val currentStatus = (values["status"] as? Value.Enum)?.v
+            if (statusOpts.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = Space.page)
+                        .padding(top = Space.sm, bottom = Space.page),
+                ) {
+                    SegmentedControl(
+                        items = statusOpts.map { opt ->
+                            // 设计稿 05 的文案：inbox 在 UI 里统一叫「待整理」（数据层 label 仍是旧称）
+                            if (opt.value == "inbox") "待整理" else opt.label
+                        },
+                        selectedIndex = statusOpts.indexOfFirst { it.value == currentStatus },
+                        onSelect = { idx ->
+                            val opt = statusOpts.getOrNull(idx) ?: return@SegmentedControl
+                            if (opt.value != currentStatus) {
+                                writeValue(
+                                    "status",
+                                    Value.Enum(opt.value),
+                                    values["status"],
+                                    "状态",
+                                )
+                            }
+                        },
+                    )
+                }
             }
         }
     }

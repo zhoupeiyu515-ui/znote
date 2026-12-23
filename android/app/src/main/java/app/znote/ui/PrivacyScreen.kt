@@ -4,7 +4,10 @@
 
 package app.znote.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
@@ -28,6 +31,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -49,6 +53,8 @@ import app.znote.theme.PropChip
 import app.znote.theme.Radius
 import app.znote.theme.SectionLabel
 import app.znote.theme.Space
+import app.znote.theme.ZNoteDialog
+import app.znote.theme.ZNoteDialogTextAction
 import app.znote.theme.ZNotePalette
 import app.znote.theme.ZNoteSwitch
 import app.znote.theme.ZNoteTopBar
@@ -103,6 +109,9 @@ fun PrivacyScreen(
     // 开关状态 = 屏内 state + store 双写：store 是落盘真相，state 驱动重组。
     var aiA by remember { mutableStateOf(store.aiA) }
     var aiB by remember { mutableStateOf(store.aiB) }
+    // 设计稿 18「窗口时长 5 分钟」—— 本机偏好（1 / 5 / 15 分钟）
+    var windowMinutes by remember { mutableStateOf(store.windowMinutes) }
+    var showWindowPicker by remember { mutableStateOf(false) }
 
     GlassBackdrop(modifier = modifier.fillMaxSize()) {
         Column(
@@ -146,6 +155,13 @@ fun PrivacyScreen(
                         })
                     },
                     showDivider = true,
+                )
+                ListRow(
+                    label = "窗口时长",
+                    meta = PrivacyStore.windowLabel(windowMinutes),
+                    chevron = true,
+                    showDivider = true,
+                    onClick = { showWindowPicker = true },
                 )
             }
 
@@ -233,6 +249,42 @@ fun PrivacyScreen(
 
             Spacer(Modifier.height(Space.xxl))
         }
+    }
+
+    // 「窗口时长」选择：1 / 5 / 15 分钟（设计稿 18）
+    if (showWindowPicker) {
+        ZNoteDialog(
+            title = "窗口时长",
+            onDismiss = { showWindowPicker = false },
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (m in PrivacyStore.WINDOW_MINUTE_OPTIONS) {
+                        val selected = m == windowMinutes
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(percent = 50))
+                                .background(if (selected) palette.surfaceSoft else Color.Transparent)
+                                .clickable {
+                                    windowMinutes = m
+                                    store.windowMinutes = m
+                                    showWindowPicker = false
+                                }
+                                .padding(vertical = 10.dp, horizontal = 14.dp),
+                        ) {
+                            Text(
+                                text = PrivacyStore.windowLabel(m),
+                                style = ZNoteType.BodySmall.copy(fontSize = 12.sp),
+                                color = if (selected) palette.brandCyanInk else palette.textSecondary,
+                            )
+                        }
+                    }
+                }
+            },
+            actions = {
+                ZNoteDialogTextAction(text = "取消", onClick = { showWindowPicker = false })
+            },
+        )
     }
 }
 

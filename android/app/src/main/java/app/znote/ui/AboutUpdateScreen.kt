@@ -37,6 +37,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -99,6 +100,13 @@ fun AboutUpdateScreen(
 
     var editingUrl by remember { mutableStateOf(false) }
     var urlInput by remember { mutableStateOf(vm.baseUrl) }
+    // 设计稿 21：开源许可（对话框）/ GitHub 仓库（浏览器）
+    var showLicense by remember { mutableStateOf(false) }
+    val uriHandler = LocalUriHandler.current
+    fun openRepo() {
+        runCatching { uriHandler.openUri(REPO_URL) }
+            .onFailure { scope.launch { snackbarHostState.showSnackbar("没有可打开链接的应用") } }
+    }
 
     // 安装是**异步**的（用户要在系统弹窗里点「安装」）→ 结果由静态的
     // `UpdateInstallReceiver` 落盘，这里进页面时取一次并展示。
@@ -198,6 +206,20 @@ fun AboutUpdateScreen(
                                 vm.check()
                             }
                         },
+                    )
+                    // 设计稿 21：同一张 listcard 里的「开源许可」「GitHub 仓库」两行
+                    ListRow(
+                        label = "开源许可",
+                        meta = "AGPL-3.0",
+                        chevron = true,
+                        showDivider = true,
+                        onClick = { showLicense = true },
+                    )
+                    ListRow(
+                        label = "GitHub 仓库",
+                        chevron = true,
+                        showDivider = true,
+                        onClick = { openRepo() },
                     )
                 }
 
@@ -434,7 +456,50 @@ fun AboutUpdateScreen(
             },
         )
     }
+
+    // ---- 开源许可（设计稿 21）----
+    AnimatedDialogHost(state = if (showLicense) Unit else null) { _ ->
+        ZNoteDialog(
+            title = "开源许可",
+            onDismiss = { showLicense = false },
+            actions = {
+                ZNoteDialogTextAction(text = "关闭", onClick = { showLicense = false })
+                ZNoteDialogPrimaryAction(
+                    text = "打开仓库",
+                    onClick = {
+                        showLicense = false
+                        openRepo()
+                    },
+                )
+            },
+            content = {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Text(
+                        text = "GNU AGPL-3.0-or-later",
+                        style = ZNoteType.Body.copy(fontWeight = FontWeight.SemiBold),
+                        color = palette.textPrimary,
+                    )
+                    Spacer(Modifier.height(Space.xs))
+                    Text(
+                        text = "Z-Note 的源代码以 AGPL-3.0 发布：可以自由使用、修改和分发；" +
+                            "修改后的版本若对外提供服务，须以同一许可公开源代码。",
+                        style = ZNoteType.Body,
+                        color = palette.textSecondary,
+                    )
+                    Spacer(Modifier.height(Space.xs))
+                    Text(
+                        text = "完整许可全文见 GitHub 仓库的 LICENSE 文件。",
+                        style = ZNoteType.Caption,
+                        color = palette.textTertiary,
+                    )
+                }
+            },
+        )
+    }
 }
+
+/** GitHub 公开仓库（D64 · D66 · 与 `SPEC-update.md` §4.6 的 Pages 仓库同一出处）。 */
+private const val REPO_URL = "https://github.com/zhoupeiyu515-ui/znote"
 
 // ---------------------------------------------------------------- 辅助
 

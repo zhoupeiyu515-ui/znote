@@ -24,6 +24,7 @@ import app.znote.ui.MeScreen
 import app.znote.ui.OnboardingScreen
 import app.znote.ui.PrivacyScreen
 import app.znote.ui.ReminderScreen
+import app.znote.ui.StorageScreen
 import app.znote.ui.TypesScreen
 import app.znote.ui.SnackbarController
 import app.znote.ui.ExportScreen
@@ -89,6 +90,9 @@ fun ZNoteNavHost(
     val currentThemeModeChange by rememberUpdatedState(onThemeModeChange)
     val currentOnRefresh by rememberUpdatedState(onRefresh)
     val currentOnOpenCrash by rememberUpdatedState(onOpenCrash)
+    // 动效档位（设计稿 09 / SPEC-ui §3.6）—— NavHost 的转场 lambda 不是 @Composable，
+    // 所以在组合体内读一次，作为值传进去
+    val motionLevel = app.znote.theme.LocalMotionLevel.current
 
     val builder = remember(store, navController) {
         navGraphBuilder(
@@ -114,12 +118,27 @@ fun ZNoteNavHost(
         //   缩小时四角 = 设备屏幕圆角（页面根 `PageClip` · V2.109）。
         // ⚠️ 半屏（ZNoteSheet）与对话框（ZNoteDialog）不走这里 —— 它们各自在自己的宿主里
         //    上下平移 / 缩小淡出（见 `theme/Sheet.kt` / `theme/ZNoteDialog.kt`）。
-        enterTransition = { Motion.pageEnter() },
-        exitTransition = { Motion.pageExit() },
-        popEnterTransition = { Motion.pagePopEnter() },
-        popExitTransition = { Motion.pagePopExit() },
+        enterTransition = { Motion.pageEnter(motionLevel) },
+        exitTransition = { Motion.pageExit(motionLevel) },
+        // 底栏四个一级页之间切换（含 pop 回已有 tab）一律左右平移 —— 不播放大缩小动画
+        //   （`Routes.isTabSwitch` 为 true 时 pop 转场复用 push 的 enter/exit）。
+        // 其它 pop（详情 / 设置页返回）仍走「整页缩小 → 消失」。
+        popEnterTransition = {
+            if (Routes.isTabSwitch(initialState.destination.route, targetState.destination.route)) {
+                Motion.pageEnter(motionLevel)
+            } else {
+                Motion.pagePopEnter()
+            }
+        },
+        popExitTransition = {
+            if (Routes.isTabSwitch(initialState.destination.route, targetState.destination.route)) {
+                Motion.pageExit(motionLevel)
+            } else {
+                Motion.pagePopExit(motionLevel)
+            }
+        },
         predictivePopEnterTransition = { Motion.predictiveBackEnter() },
-        predictivePopExitTransition = { Motion.predictiveBackExit() },
+        predictivePopExitTransition = { Motion.predictiveBackExit(motionLevel) },
         builder = builder,
     )
 }
@@ -335,6 +354,8 @@ private fun navGraphBuilder(
             // 2026-12-22 · B2：上次启动时崩溃了 → 打开诊断页（崩溃记录非空时才显示这一行）
             onOpenCrash = onOpenCrash,
             onOpenReminder = { navController.navigate(Routes.SETTINGS_REMINDER) },
+            // S26 存储管理（设计稿 27）
+            onOpenStorage = { navController.navigate(Routes.SETTINGS_STORAGE) },
             // V2.68：不再传 snackbar —— 「我的」里剩余的未落地行是不可点的占位（即将推出）
         )
     }
@@ -456,6 +477,16 @@ private fun navGraphBuilder(
         route = Routes.SETTINGS_REMINDER,
     ) {
         ReminderScreen(onBack = { navController.popBackStack() })
+    }
+
+    // ------------------------------------------------------------- S26 存储管理
+    page(
+        route = Routes.SETTINGS_STORAGE,
+    ) {
+        StorageScreen(
+            store = store,
+            onBack = { navController.popBackStack() },
+        )
     }
 
     // ------------------------------------------------------------- S18 导出

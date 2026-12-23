@@ -79,10 +79,12 @@ class ThemeStore(context: Context) {
  * 自建组件读 `LocalZNotePalette`。
  *
  * @param themeMode 深浅形态。默认跟随系统；可在设置里强制深色 / 浅色。
+ * @param motionLevel 动效档位（设计稿 09 · SPEC-ui §3.6）—— 经 [LocalMotionLevel] 下发。
  */
 @Composable
 fun ZNoteTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    motionLevel: MotionLevel = MotionLevel.FULL,
     content: @Composable () -> Unit,
 ) {
     // 深浅两套**都是完整实现**（D35.5：浅色不是反色，约一半 token 语义方向翻转）
@@ -96,7 +98,10 @@ fun ZNoteTheme(
     //   Android 15+ 强制 edge-to-edge 后状态栏透明、图标仍是「浅色主题的白图标」
     //   → 浅色模式下白字浮在近白舞台（#FBF9F5）上 = 看着像被白色盖住了。这里按 dark 切。
     SystemBarsAppearance(dark = dark)
-    CompositionLocalProvider(LocalZNotePalette provides palette) {
+    CompositionLocalProvider(
+        LocalZNotePalette provides palette,
+        LocalMotionLevel provides motionLevel,
+    ) {
         MaterialTheme(
             colorScheme = palette.toM3Scheme(dark = dark),
             typography = palette.toM3Typography(),

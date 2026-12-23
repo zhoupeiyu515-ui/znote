@@ -452,8 +452,8 @@ fun AllScreen(
             //    而 `Motion.viewSwitchIn/Out` 需要 `LocalDensity`）→ 先在这里算，再传进去。
             val viewSwitchEnter = Motion.viewSwitchIn()
             val viewSwitchExit = Motion.viewSwitchOut()
-            val searchFadeIn = fadeIn(tween(Motion.SHORT))
-            val searchFadeOut = fadeOut(tween(Motion.SHORT))
+            val searchFadeIn = fadeIn(tween(Motion.durationFor(Motion.SHORT)))
+            val searchFadeOut = fadeOut(tween(Motion.durationFor(Motion.SHORT)))
             AnimatedContent(
                 targetState = ViewContentKey(currentViewId, searching),
                 transitionSpec = {
@@ -489,6 +489,8 @@ fun AllScreen(
                                     meta = relativeTime(item.updatedAt),
                                     due = hitDues[item.id],
                                     onOpen = onOpen,
+                                    // 设计稿 07：搜索结果卡命中词高亮（浅灰底）
+                                    highlight = query,
                                 )
                             }
                         }

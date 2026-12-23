@@ -1,6 +1,7 @@
 package app.znote.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,8 +41,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.znote.data.NoteStore
+import app.znote.data.TypeColorStore
 import app.znote.data.TypeOrderStore
 import app.znote.model.PropDef
+import app.znote.model.PropEditing
 import app.znote.model.TypeDefCodec
 import app.znote.model.TypeDraft
 import app.znote.model.UiHint
@@ -180,12 +183,20 @@ internal fun NewTypeSheet(
 internal fun TypeEditSheet(
     store: NoteStore,
     row: TypeRow,
+    /** 该类型当前显示的颜色（设计稿 14「颜色」6 色点的选中态）。 */
+    currentColor: Color,
     onDismiss: () -> Unit,
     onChanged: () -> Unit,
     snackbar: SnackbarController,
 ) {
     val palette = LocalZNotePalette.current
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val colorStore = remember(context) { TypeColorStore(context) }
+    // 选中的色点（本机偏好，选完立即写入）
+    var pickedColorHex by remember(row.typeId, typeColorHex(currentColor)) {
+        mutableStateOf(colorStore.colorOf(row.typeId) ?: typeColorHex(currentColor))
+    }
 
     // 名称草稿（改名成功后 row.label 变 → remember key 变 → 草稿跟着重置）
     var labelDraft by remember(row.typeId, row.label) { mutableStateOf(row.label) }
@@ -205,6 +216,9 @@ internal fun TypeEditSheet(
     var propRename by remember { mutableStateOf("") }
     var propBusy by remember { mutableStateOf(false) }
     var removingProp by remember { mutableStateOf<PropDef?>(null) }
+    // V2.114 · 设计稿 15 属性编辑：值类型 + 枚举选项草稿
+    var propValueType by remember { mutableStateOf(ValueType.TEXT) }
+    var propOptions by remember { mutableStateOf("") }
 
     val props = store.type(row.typeId)?.props.orEmpty()
 
@@ -260,6 +274,49 @@ internal fun TypeEditSheet(
                 color = palette.textTertiary,
             )
 
+            // ---- 颜色（设计稿 14「颜色」行 · 6 个色点，选一个即生效）----
+            Spacer(Modifier.height(Space.md))
+            Text(text = "颜色", style = ZNoteType.Label, color = palette.textSecondary)
+            Spacer(Modifier.height(Space.xs))
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (c in TypeDataColors) {
+                    val hex = typeColorHex(c)
+                    val selected = pickedColorHex == hex
+                    Box(
+                        modifier = Modifier
+                            .size(26.dp)
+                            .clip(CircleShape)
+                            .background(c)
+                            .then(
+                                if (selected) Modifier.border(2.dp, palette.textPrimary, CircleShape)
+                                else Modifier,
+                            )
+                            .clickable {
+                                pickedColorHex = hex
+                                colorStore.setColor(row.typeId, hex)
+                                onChanged()
+                            }
+                            .semantics { contentDescription = "类型颜色" },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (selected) {
+                            Box(
+                                modifier = Modifier
+                                    .size(6.dp)
+                                    .clip(CircleShape)
+                                    .background(Color.White),
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "颜色只做小圆点（数据色），只存在这台手机上。",
+                style = ZNoteType.Caption,
+                color = palette.textTertiary,
+            )
+
             Spacer(Modifier.height(Space.lg))
             ZNoteDivider()
             Spacer(Modifier.height(Space.sm))
@@ -274,6 +331,8 @@ internal fun TypeEditSheet(
                             .clickable {
                                 editingPropKey = if (editingPropKey == prop.key) null else prop.key
                                 propRename = prop.label
+                                propValueType = prop.valueType
+                                propOptions = prop.values.sortedBy { it.order }.joinToString(",") { it.label }
                             }
                             .padding(vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -301,38 +360,102 @@ internal fun TypeEditSheet(
                         )
                     }
                     if (editingPropKey == prop.key) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                        // ---- 名称（设计稿 15「名称」行 · 改名）----
+                        ZNoteTextField(
+                            value = propRename,
+                            onValueChange = { propRename = it },
+                            placeholder = prop.label,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(Space.sm))
+
+                        // ---- 值类型（设计稿 15「类型」行）----
+                        Text(text = "值类型", style = ZNoteType.Label, color = palette.textSecondary)
+                        Spacer(Modifier.height(Space.xs))
+                        FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                            verticalArrangement = Arrangement.spacedBy(Space.sm),
                         ) {
+                            for (t in ADDABLE_VALUE_TYPES) {
+                                PropChip(
+                                    text = valueTypeLabel(t),
+                                    selected = propValueType == t,
+                                    onClick = { propValueType = t },
+                                )
+                            }
+                        }
+                        // ---- 枚举选项（仅 ENUM · 设计稿 15「选项 3」）----
+                        if (propValueType == ValueType.ENUM) {
+                            Spacer(Modifier.height(Space.sm))
+                            Text(text = "选项（逗号分隔）", style = ZNoteType.Label, color = palette.textSecondary)
+                            Spacer(Modifier.height(Space.xs))
                             ZNoteTextField(
-                                value = propRename,
-                                onValueChange = { propRename = it },
-                                placeholder = prop.label,
-                                modifier = Modifier.weight(1f),
-                            )
-                            ZNoteButton(
-                                text = "保存",
-                                enabled = propRename.trim().isNotEmpty() &&
-                                    propRename.trim() != prop.label && !propBusy,
-                                onClick = {
-                                    val next = propRename.trim()
-                                    propBusy = true
-                                    scope.launch {
-                                        val ok = withContext(Dispatchers.IO) {
-                                            store.renameTypeProp(row.typeId, prop.key, next)
-                                        }
-                                        propBusy = false
-                                        if (ok) {
-                                            onChanged()
-                                            snackbar.show("属性已改名为「$next」")
-                                        } else {
-                                            snackbar.show("改名失败")
-                                        }
-                                    }
-                                },
+                                value = propOptions,
+                                onValueChange = { propOptions = it },
+                                placeholder = "例如：高,中,低",
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
+
+                        val labels = PropEditing.parseLabels(propOptions)
+                        val oldLabels = prop.values.sortedBy { it.order }.map { it.label }
+                        val renameNext = propRename.trim()
+                        val renameChanged = renameNext.isNotEmpty() && renameNext != prop.label
+                        val typeChanged = propValueType != prop.valueType
+                        val optionsChanged = propValueType == ValueType.ENUM && labels != oldLabels
+                        val enumEmpty = propValueType == ValueType.ENUM && labels.isEmpty()
+                        val canSave = !propBusy && !enumEmpty &&
+                            (renameChanged || typeChanged || optionsChanged)
+
+                        Spacer(Modifier.height(Space.xs))
+                        Text(
+                            text = "改定义会应用到全部「${row.label}」条目（已有值不自动转换）",
+                            style = ZNoteType.Caption,
+                            color = palette.textTertiary,
+                        )
+                        Spacer(Modifier.height(Space.xs))
+                        ZNoteButton(
+                            text = "保存",
+                            enabled = canSave,
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                propBusy = true
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) {
+                                        var cur = store.type(row.typeId) ?: return@withContext false
+                                        var changed = false
+                                        if (renameChanged) {
+                                            if (store.renameTypeProp(row.typeId, prop.key, renameNext)) {
+                                                cur = store.type(row.typeId) ?: return@withContext false
+                                                changed = true
+                                            }
+                                        }
+                                        if (typeChanged) {
+                                            val def = PropEditing.withValueType(cur, prop.key, propValueType)
+                                            if (def != null && store.replaceTypeDef(def)) {
+                                                cur = store.type(row.typeId) ?: return@withContext false
+                                                changed = true
+                                            }
+                                        }
+                                        if (propValueType == ValueType.ENUM && optionsChanged) {
+                                            val def = PropEditing.withEnumOptions(cur, prop.key, labels)
+                                            if (def != null && store.replaceTypeDef(def)) {
+                                                changed = true
+                                            }
+                                        }
+                                        changed
+                                    }
+                                    propBusy = false
+                                    if (ok) {
+                                        onChanged()
+                                        editingPropKey = null
+                                        snackbar.show("属性已更新")
+                                    } else {
+                                        snackbar.show("保存失败")
+                                    }
+                                }
+                            },
+                        )
                         Spacer(Modifier.height(Space.xs))
                         Row(horizontalArrangement = Arrangement.spacedBy(Space.sm)) {
                             ZNoteButton(
