@@ -7,12 +7,14 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,20 +23,26 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.znote.R
 import app.znote.data.CaptureResult
 import app.znote.data.NoteStore
 import app.znote.data.defaultCaptureTypeId
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.LocalZNotePalette
+import app.znote.theme.RoundIconButton
 import app.znote.theme.Space
 import app.znote.theme.ZNoteButton
-import app.znote.theme.ZNoteTextField
+import app.znote.theme.ZNoteIcon
 import app.znote.theme.ZNoteTopBar
 import app.znote.theme.ZNoteType
 import app.znote.theme.ZNoteTheme
@@ -142,75 +150,108 @@ private fun CaptureScreen(
                 .imePadding(),
         ) {
             // ⚠️ 捕获页**顶部无标题**（SPEC-ui §2.5 第 4 条：标题是干扰）——
-            //    这里只留一个关闭按钮「✕」（规格 §2.5 第 2 条：必须是图标按钮，
-            //    不是 TextButton 占 navigationIcon 位）。
+            //    黑白墨稿 12：✕ 收进**右上角**的圆钮（`.topbar.right`）。
             ZNoteTopBar(
                 title = "",
-                onBack = onCancel,
-                backGlyph = "✕",
-                backLabel = "取消",
+                trailing = {
+                    RoundIconButton(
+                        icon = ZNoteIcon.CLOSE,
+                        onClick = onCancel,
+                        contentDescription = "取消",
+                    )
+                },
+                modifier = Modifier.padding(horizontal = Space.page),
             )
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = Space.lg),
+                    .padding(horizontal = Space.page),
             ) {
-                ZNoteTextField(
+                // 黑白墨稿 12 `.biginput`：20 / 行高 1.55 / 500 直接写在纸面上（不再套白卡输入框）
+                BasicTextField(
                     value = text,
                     onValueChange = { text = it; tooLong = null },
+                    textStyle = ZNoteType.Body.copy(
+                        fontSize = 20.sp,
+                        lineHeight = 31.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = palette.textPrimary,
+                    ),
+                    cursorBrush = SolidColor(palette.brandCyan),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .weight(1f),
-                    placeholder = "此刻想到什么？",
-                    singleLine = false,
-                    errorText = tooLong,
-                    focusRequester = focusRequester,
-                    // V2.67：输入框撑满 weight 给的高度（此前只有一行高）
-                    fillHeight = true,
-                )
-                Text(
-                    text = "记下来就行，之后再整理",
-                    style = ZNoteType.Body,
-                    color = palette.textTertiary,
-                    modifier = Modifier.padding(top = Space.md),
-                )
-                ZNoteButton(
-                    text = "保存",
-                    // ⚠️ 空输入 = **保存按钮禁用**（`SPEC-screens.md` S07 状态① / `SPEC-editor.md` E3）；
-                    //    此前按钮可点、点击后静默 return → 用户以为没反应。
-                    enabled = text.isNotBlank() && !saving,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = Space.md, bottom = Space.lg),
-                    onClick = {
-                        val body = text.trim()
-                        // 防御：按钮禁用后不会走到这里
-                        if (body.isEmpty() || saving) return@ZNoteButton
-                        saving = true
-                        scope.launch {
-                            // ⚠️ 写库异常（磁盘满 / 库损坏）不能把打好的字弄丢，也不能崩进程
-                            //    （2026-12-22 · 审计 A5/C1）：失败时保留页面与文字、saving 复位可重试 + 明确提示。
-                            // S22 首次设置里选的默认类型（没选 / 已被删 → 回落 `todo`）
-                            val outcome = captureSafely(store, body, SOURCE_TILE) {
-                                defaultCaptureTypeId(context, store)
-                            }
-                            saving = false
-                            outcome.onSuccess { r ->
-                                when (r) {
-                                    is CaptureResult.Saved -> onSaved()
-                                    is CaptureResult.TooLong -> {
-                                        tooLong = context.getString(
-                                            R.string.capture_too_long, r.chars, r.limitBytes,
-                                        )
-                                    }
-                                }
-                            }.onFailure {
-                                Toast.makeText(context, R.string.capture_failed, Toast.LENGTH_LONG).show()
-                            }
+                        .weight(1f)
+                        .focusRequester(focusRequester),
+                    decorationBox = { inner ->
+                        if (text.isEmpty()) {
+                            Text(
+                                text = "此刻想到什么？",
+                                style = ZNoteType.Body.copy(
+                                    fontSize = 20.sp,
+                                    lineHeight = 31.sp,
+                                    fontWeight = FontWeight.Medium,
+                                ),
+                                color = palette.textTertiary,
+                            )
                         }
+                        inner()
                     },
                 )
+                if (tooLong != null) {
+                    Text(
+                        text = tooLong.orEmpty(),
+                        style = ZNoteType.Caption,
+                        color = palette.brandDanger,
+                        modifier = Modifier.padding(top = Space.xs),
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Space.sm, bottom = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "记下来就行，之后再整理",
+                        style = ZNoteType.Caption,
+                        color = palette.textTertiary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ZNoteButton(
+                        text = "保存",
+                        // ⚠️ 空输入 = **保存按钮禁用**（`SPEC-screens.md` S07 状态① / `SPEC-editor.md` E3）；
+                        //    此前按钮可点、点击后静默 return → 用户以为没反应。
+                        enabled = text.isNotBlank() && !saving,
+                        onClick = {
+                            val body = text.trim()
+                            // 防御：按钮禁用后不会走到这里
+                            if (body.isEmpty() || saving) return@ZNoteButton
+                            saving = true
+                            scope.launch {
+                                // ⚠️ 写库异常（磁盘满 / 库损坏）不能把打好的字弄丢，也不能崩进程
+                                //    （2026-12-22 · 审计 A5/C1）：失败时保留页面与文字、saving 复位可重试 + 明确提示。
+                                // S22 首次设置里选的默认类型（没选 / 已被删 → 回落 `todo`）
+                                val outcome = captureSafely(store, body, SOURCE_TILE) {
+                                    defaultCaptureTypeId(context, store)
+                                }
+                                saving = false
+                                outcome.onSuccess { r ->
+                                    when (r) {
+                                        is CaptureResult.Saved -> onSaved()
+                                        is CaptureResult.TooLong -> {
+                                            tooLong = context.getString(
+                                                R.string.capture_too_long, r.chars, r.limitBytes,
+                                            )
+                                        }
+                                    }
+                                }.onFailure {
+                                    Toast.makeText(context, R.string.capture_failed, Toast.LENGTH_LONG).show()
+                                }
+                            }
+                        },
+                    )
+                }
             }
         }
     }

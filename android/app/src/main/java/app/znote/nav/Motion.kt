@@ -2,11 +2,13 @@ package app.znote.nav
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -173,4 +175,28 @@ object Motion {
     /** 常规整页 · **返回**（当前页退出）—— 整屏向右滑出（与 [pageEnter] 互逆）。 */
     fun pagePopExit(): ExitTransition =
         slideOutHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { it }
+
+    // ---------------------------------------------------- 预测性返回（侧滑）· 整页缩小
+    //
+    // 手指从屏幕边缘**滑**返回（还没松手，predictive back）时，navigation-compose 走的是
+    // 它自己的 `predictivePopExitTransition` —— **不是**上面的 `pagePopExit`（那是点返回 /
+    // 手势提交之后的常规转场）。
+    //
+    // V2.109：这个「整页缩小 → 消失」是库的默认动画，用户要**保留**它，只提了一点：
+    //   缩小时页面的四角是硬直角 → 要跟**手机屏幕的圆角**一致（按设备自适应）。
+    //   圆角做不进 ExitTransition（Compose 1.12 的 ExitTransition 只有 Fade / Slide /
+    //   ChangeSize / Scale / Veil，没有 shape）→ 挪到了页面根：每个页面都包在
+    //   `nav/PageClip.kt` 的 `PageClip` 里，四角裁成设备屏幕圆角。
+    //
+    // 数值复刻 navigation-compose 2.10.2 的 `DefaultNavTransitions.predictivePopExitTransition`
+    //   （spring stiffness 1600 · targetScale 0.7）—— 与不传时的默认动画保持一致。
+    //   （`spring` 的 dampingRatio 用默认 = 1，无回弹。）
+    fun predictiveBackExit(): ExitTransition =
+        scaleOut(
+            animationSpec = spring(stiffness = 1600f),
+            targetScale = PREDICTIVE_BACK_TARGET_SCALE,
+        )
+
+    /** 预测性返回缩小的目标比例 —— 与 navigation-compose 2.10.2 的默认值一致。 */
+    private const val PREDICTIVE_BACK_TARGET_SCALE = 0.7f
 }

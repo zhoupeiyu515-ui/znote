@@ -116,6 +116,18 @@ object ZNoteColor {
     val SurfaceRaiseStrong = Color(0xFF2C2921)
     /** Surface.RaiseStrong · 浅色形态。 */
     val SurfaceRaiseStrongLight = Color(0xFFFFFFFF)
+    /** Surface.Soft · 深色形态。 */
+    val SurfaceSoft = Color(0xFF33302A)
+    /** Surface.Soft · 浅色形态。 */
+    val SurfaceSoftLight = Color(0xFFE8E3D6)
+    /** Surface.Tint · 深色形态。 */
+    val SurfaceTint = Color(0xFF2E2B24)
+    /** Surface.Tint · 浅色形态。 */
+    val SurfaceTintLight = Color(0xFFEFEBDF)
+    /** Surface.Line · 深色形态。 */
+    val SurfaceLine = Color(0x1AF2EFE6)
+    /** Surface.Line · 浅色形态。 */
+    val SurfaceLineLight = Color(0xFFEDE9DE)
 
     // ---- 文字 ----
     /** Text.Primary · 深色形态。 */
@@ -408,6 +420,9 @@ data class ZNotePalette(
     val surfaceBase: Color,
     val surfaceRaise: Color,
     val surfaceRaiseStrong: Color,
+    val surfaceSoft: Color,
+    val surfaceTint: Color,
+    val surfaceLine: Color,
     val textPrimary: Color,
     val textSecondary: Color,
     val textTertiary: Color,
@@ -469,7 +484,7 @@ data class ZNotePalette(
     val brandDangerA48: Color,
 )
 
-/** 深色形态（默认） —— 全部 83 个 token 的取值。 */
+/** 深色形态（默认） —— 全部 86 个 token 的取值。 */
 val DarkPalette = ZNotePalette(
     brandAmber = ZNoteColor.BrandAmber,
     brandCyan = ZNoteColor.BrandCyan,
@@ -495,6 +510,9 @@ val DarkPalette = ZNotePalette(
     surfaceBase = ZNoteColor.SurfaceBase,
     surfaceRaise = ZNoteColor.SurfaceRaise,
     surfaceRaiseStrong = ZNoteColor.SurfaceRaiseStrong,
+    surfaceSoft = ZNoteColor.SurfaceSoft,
+    surfaceTint = ZNoteColor.SurfaceTint,
+    surfaceLine = ZNoteColor.SurfaceLine,
     textPrimary = ZNoteColor.TextPrimary,
     textSecondary = ZNoteColor.TextSecondary,
     textTertiary = ZNoteColor.TextTertiary,
@@ -556,7 +574,7 @@ val DarkPalette = ZNotePalette(
     brandDangerA48 = ZNoteColor.BrandDangerA48,
 )
 
-/** 浅色形态 —— 全部 83 个 token 的取值。 */
+/** 浅色形态 —— 全部 86 个 token 的取值。 */
 val LightPalette = ZNotePalette(
     brandAmber = ZNoteColor.BrandAmberLight,
     brandCyan = ZNoteColor.BrandCyanLight,
@@ -582,6 +600,9 @@ val LightPalette = ZNotePalette(
     surfaceBase = ZNoteColor.SurfaceBaseLight,
     surfaceRaise = ZNoteColor.SurfaceRaiseLight,
     surfaceRaiseStrong = ZNoteColor.SurfaceRaiseStrongLight,
+    surfaceSoft = ZNoteColor.SurfaceSoftLight,
+    surfaceTint = ZNoteColor.SurfaceTintLight,
+    surfaceLine = ZNoteColor.SurfaceLineLight,
     textPrimary = ZNoteColor.TextPrimaryLight,
     textSecondary = ZNoteColor.TextSecondaryLight,
     textTertiary = ZNoteColor.TextTertiaryLight,

@@ -20,6 +20,9 @@ object Space {
     /** 16dp —— 页面左右边距、卡片内边距（标准）。 */
     val lg = 16.dp
 
+    /** 18dp —— **页边距**（黑白墨稿 spec「页边距 18」· 2026-12-23 新增）。 */
+    val page = 18.dp
+
     /** 24dp —— 区块之间的间隔。 */
     val xl = 24.dp
 
@@ -45,14 +48,14 @@ object IconSize {
  * M3 有形状层级，但 D35 已放弃 M3 视觉规范，因此圆角改由本项目自己定义。
  */
 object Radius {
-    /** 16dp —— 输入框、按钮等控件（V2.63：原 12，并入卡片档 → 圆角只剩 16 / 28 两个值）。 */
+    /** 16dp —— 输入框、按钮等控件（V2.63：原 12，并入卡片档 → 圆角只剩 16 / 30 两个值）。 */
     val control = 16.dp
 
     /** 16dp —— 玻璃卡片、列表条。 */
     val card = 16.dp
 
-    /** 28dp —— 底部弹层。 */
-    val sheet = 28.dp
+    /** 30dp —— 底部弹层（黑白墨稿 `.sheet{border-radius:30px 30px 0 0}` · 2026-12-23）。 */
+    val sheet = 30.dp
 
     /** 34dp —— 底部悬浮药丸（= 高 68dp 的一半，即完全胶囊）。 */
     val pill = 34.dp
@@ -65,17 +68,17 @@ object Radius {
  * 滑块 20dp + 两侧 3dp 内缩 → 视觉上滑块「浮」在轨道里，不贴边。
  */
 object SwitchMetrics {
-    /** 44dp —— 轨道宽。 */
-    val trackWidth = 44.dp
+    /** 38dp —— 轨道宽（黑白墨稿 `.switch{width:38px}` · 2026-12-23 由 44 改）。 */
+    val trackWidth = 38.dp
 
-    /** 26dp —— 轨道高（= 圆角半径 13dp 的两倍 → 全胶囊）。 */
-    val trackHeight = 26.dp
+    /** 22dp —— 轨道高（= 圆角半径 11dp 的两倍 → 全胶囊）。 */
+    val trackHeight = 22.dp
 
-    /** 20dp —— 滑块直径。 */
-    val thumbSize = 20.dp
+    /** 18dp —— 滑块直径。 */
+    val thumbSize = 18.dp
 
-    /** 3dp —— 滑块与轨道边缘的间隙。 */
-    val thumbInset = 3.dp
+    /** 2dp —— 滑块与轨道边缘的间隙（`.switch::after{top:2px;left:2px;width:18px}`）。 */
+    val thumbInset = 2.dp
 }
 
 /**

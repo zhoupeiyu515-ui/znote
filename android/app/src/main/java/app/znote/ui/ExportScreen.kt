@@ -32,12 +32,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.sp
 import app.znote.core.ExportBridge
 import app.znote.data.BackupStore
 import app.znote.data.ImportArchive
 import app.znote.data.ImportPlan
 import app.znote.data.NoteStore
 import app.znote.theme.GlassBackdrop
+import app.znote.theme.ListCard
+import app.znote.theme.ListRow
+import app.znote.theme.ListSectionLabel
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Space
 import app.znote.theme.SegmentedControl
@@ -230,38 +234,37 @@ fun ExportScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = Space.lg)
+                .padding(horizontal = Space.page)
                 .verticalScroll(rememberScrollState()),
         ) {
             ZNoteTopBar(title = "导出", onBack = onBack)
 
-            Spacer(Modifier.height(Space.md))
-
+            // 黑白墨稿 19 副标题：上次导出 · …
             Text(
-                text = "格式",
-                style = ZNoteType.Label,
+                text = if (lastBackupAt > 0) {
+                    "上次导出 · ${exportTimeLabel(lastBackupAt)}"
+                } else {
+                    "还没有导出过"
+                },
+                style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                 color = palette.textSecondary,
             )
+
+            ListSectionLabel("格式")
             // ⚠️ **收编到 `SegmentedControl`**（T-P1-20）—— 原来是手写的 chip 行，
             //    与 `StateBar` / `InboxScreen` 的实现各写各的。
             SegmentedControl(
                 items = ExportFormat.entries.map { it.label },
                 selectedIndex = ExportFormat.entries.indexOf(format),
-                modifier = Modifier.padding(top = Space.sm),
+                modifier = Modifier.padding(top = Space.xs),
                 onSelect = { format = ExportFormat.entries[it] },
             )
 
-            Spacer(Modifier.height(Space.md))
-
-            Text(
-                text = "范围",
-                style = ZNoteType.Label,
-                color = palette.textSecondary,
-            )
+            ListSectionLabel("范围")
             SegmentedControl(
                 items = ExportScope.entries.map { it.label },
                 selectedIndex = ExportScope.entries.indexOf(scope),
-                modifier = Modifier.padding(top = Space.sm),
+                modifier = Modifier.padding(top = Space.xs),
                 onSelect = { scope = ExportScope.entries[it] },
             )
 
@@ -320,14 +323,7 @@ fun ExportScreen(
                         style = ZNoteType.Body,
                         color = palette.textSecondary,
                     )
-                    if (lastBackupAt > 0) {
-                        Text(
-                            text = "上次导出：${exportTimeLabel(lastBackupAt)}",
-                            style = ZNoteType.Body,
-                            color = palette.textTertiary,
-                            modifier = Modifier.padding(top = Space.xs),
-                        )
-                    }
+                    // 上次导出时间已挪到页首副标题（黑白墨稿 19）→ 这里不再重复
                     Spacer(Modifier.height(Space.md))
                     ZNoteButton(
                         text = "导出 ${format.label}",
@@ -390,32 +386,27 @@ fun ExportScreen(
             Spacer(Modifier.height(Space.lg))
 
             // ---- 导入（D65）—— **只支持 JSON**（Markdown 是单向的人类可读格式）
+            ListSectionLabel("导入")
+            ListCard {
+                ListRow(
+                    label = if (importing) "读取中…" else "从 JSON 回填",
+                    meta = "只增不改",
+                    chevron = !importing,
+                    onClick = if (importing) {
+                        null
+                    } else {
+                        {
+                            // ⚠️ 只挑 `application/json` —— Markdown 是单向格式，不在导入范围（D65）
+                            jsonPicker.launch(arrayOf("application/json"))
+                        }
+                    },
+                )
+            }
             Text(
-                text = "导入",
-                style = ZNoteType.Label,
-                color = palette.textSecondary,
-            )
-            Text(
-                text = "选一个之前导出的 JSON 文件，把条目与类型定义回填进来。",
-                style = ZNoteType.Body,
+                text = "选一个之前导出的 JSON 文件，把条目与类型定义回填进来 —— 已存在的条目与类型一律跳过，不覆盖本地内容；导入前会先给你看摘要。",
+                style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 20.sp),
                 color = palette.textTertiary,
-                modifier = Modifier.padding(top = Space.xs),
-            )
-            Text(
-                text = "只增不改：已存在的条目与类型一律跳过，不覆盖本地内容；导入前会先给你看摘要。",
-                style = ZNoteType.Body,
-                color = palette.textTertiary,
-                modifier = Modifier.padding(top = Space.xs),
-            )
-            Spacer(Modifier.height(Space.md))
-            ZNoteButton(
-                text = if (importing) "读取中…" else "导入 JSON…",
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !importing,
-                onClick = {
-                    // ⚠️ 只挑 `application/json` —— Markdown 是单向格式，不在导入范围（D65）
-                    jsonPicker.launch(arrayOf("application/json"))
-                },
+                modifier = Modifier.padding(top = Space.sm),
             )
 
             Spacer(Modifier.height(Space.lg))

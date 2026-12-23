@@ -102,6 +102,18 @@
       "dark": "#2C2921FF",
       "light": "#FFFFFFFF"
     },
+    "Surface.Soft": {
+      "dark": "#33302AFF",
+      "light": "#E8E3D6FF"
+    },
+    "Surface.Tint": {
+      "dark": "#2E2B24FF",
+      "light": "#EFEBDFFF"
+    },
+    "Surface.Line": {
+      "dark": "#F2EFE61A",
+      "light": "#EDE9DEFF"
+    },
     "Text.Primary": {
       "dark": "#F2EFE6FF",
       "light": "#1A1915FF"
@@ -413,17 +425,18 @@
     "Space.lg": 16,
     "Space.xl": 24,
     "Space.xxl": 32,
+    "Space.page": 18,
     "IconSize.small": 20,
     "IconSize.medium": 24,
     "IconSize.large": 48,
     "Radius.control": 16,
     "Radius.card": 16,
-    "Radius.sheet": 28,
+    "Radius.sheet": 30,
     "Radius.pill": 34,
-    "SwitchMetrics.trackWidth": 44,
-    "SwitchMetrics.trackHeight": 26,
-    "SwitchMetrics.thumbSize": 20,
-    "SwitchMetrics.thumbInset": 3,
+    "SwitchMetrics.trackWidth": 38,
+    "SwitchMetrics.trackHeight": 22,
+    "SwitchMetrics.thumbSize": 18,
+    "SwitchMetrics.thumbInset": 2,
     "PropRow.labelWidth": 76,
     "BottomBar.verticalPadding": 10,
     "BottomBar.gap": 10,

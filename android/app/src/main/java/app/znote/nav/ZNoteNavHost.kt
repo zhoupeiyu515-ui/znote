@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.navigation.NamedNavArgument
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -113,8 +115,30 @@ fun ZNoteNavHost(
         exitTransition = { Motion.pageExit() },
         popEnterTransition = { Motion.pagePopEnter() },
         popExitTransition = { Motion.pagePopExit() },
+        // 预测性返回（手指从屏幕边缘滑返回、还没松手）—— **保留库默认的「整页缩小 → 消失」**
+        //   （scaleOut 到 0.7），只把缩小时页面的四角换成设备屏幕圆角（V2.109）。
+        //   圆角在页面根做（`PageClip`），不在这里 —— 见 `Motion.predictiveBackExit()`。
+        predictivePopExitTransition = { Motion.predictiveBackExit() },
         builder = builder,
     )
+}
+
+/**
+ * 注册一个**整页**目的地 —— 和 [androidx.navigation.compose.composable] 一样，区别是给页面内容
+ * 套一层 [PageClip]：四角裁成**设备屏幕的圆角**（预测性返回把整页缩小时，缩小的卡片
+ * 四角跟手机屏幕同样的弧度 —— V2.109）。
+ *
+ * ⚠️ **所有整页路由都必须用 `page(...)` 注册**（不要直接调 `composable(...)`）——
+ *    漏一个，那一屏缩小时就还是硬直角。
+ */
+private fun NavGraphBuilder.page(
+    route: String,
+    arguments: List<NamedNavArgument> = emptyList(),
+    content: @Composable (NavBackStackEntry) -> Unit,
+) {
+    composable(route, arguments) { entry ->
+        PageClip { content(entry) }
+    }
 }
 
 /**
@@ -157,7 +181,7 @@ private fun navGraphBuilder(
     //
     // ⚠️ **完成时 `popUpTo(ONBOARDING) { inclusive = true }`** —— 把向导本身从栈里
     //    弹掉：否则返回键会退回向导（已经设完了，再看到它是死路）。
-    composable(
+    page(
         route = Routes.ONBOARDING,
     ) {
         OnboardingScreen(
@@ -171,7 +195,7 @@ private fun navGraphBuilder(
     }
 
     // ------------------------------------------------------------- S01 首屏
-    composable(
+    page(
         route = Routes.HOME,
     ) {
         HomeScreen(
@@ -200,7 +224,7 @@ private fun navGraphBuilder(
     }
 
     // ------------------------------------- S29 待整理（底栏一级页 · v1.3）
-    composable(
+    page(
         route = Routes.INBOX,
     ) {
         InboxScreen(
@@ -227,7 +251,7 @@ private fun navGraphBuilder(
     //
     //    `launchSingleTop` 对**同一 destination（忽略参数）**复用现有 entry、只更新参数
     //    → composition **不重建** → 屏内转场正常播，且**不压栈**（返回键一次就退出）。
-    composable(
+    page(
         route = Routes.ALL,
         arguments = listOf(
             navArgument("viewId") {
@@ -256,7 +280,7 @@ private fun navGraphBuilder(
     //
     // `SPEC-screens.md` §3.1.1 要求保留别名一个版本：旧返回栈 / 深链带 `timeline`
     // 时仍落在同一屏（时间线视图），而不是变成死页面。
-    composable(
+    page(
         route = Routes.TIMELINE,
     ) {
         AllScreen(
@@ -275,7 +299,7 @@ private fun navGraphBuilder(
     }
 
     // ------------------------------------------------- 类型（底栏一级页）
-    composable(
+    page(
         route = Routes.TYPES,
     ) {
         TypesScreen(
@@ -290,7 +314,7 @@ private fun navGraphBuilder(
     }
 
     // ------------------------------------------------- 我的（底栏一级页）
-    composable(
+    page(
         route = Routes.ME,
     ) {
         MeScreen(
@@ -322,7 +346,7 @@ private fun navGraphBuilder(
     //    （违反全局导航硬性要求 #5）。
     //
     // ⚠️ 渲染的是**同一个 `AllScreen`**，只是**预填了搜索词** → 旧深链落地即搜索模式。
-    composable(
+    page(
         route = Routes.SEARCH,
         arguments = listOf(
             navArgument("q") {
@@ -349,7 +373,7 @@ private fun navGraphBuilder(
     }
 
     // ------------------------------------------------------------- S05 详情
-    composable(
+    page(
         route = Routes.BLOCK,
         arguments = listOf(navArgument("id") { type = NavType.StringType }),
     ) { entry ->
@@ -377,7 +401,7 @@ private fun navGraphBuilder(
     }
 
     // ------------------------------------------------------------- S12 回收站
-    composable(
+    page(
         route = Routes.TRASH,
     ) {
         TrashScreen(
@@ -388,7 +412,7 @@ private fun navGraphBuilder(
     }
 
     // ------------------------------------------------------------- S04 视图页
-    composable(
+    page(
         route = Routes.VIEW,
         arguments = listOf(navArgument("viewId") { type = NavType.StringType }),
     ) { entry ->
@@ -410,7 +434,7 @@ private fun navGraphBuilder(
     }
 
     // ------------------------------------------------------- S14 捕获入口设置
-    composable(
+    page(
         route = Routes.SETTINGS_CAPTURE,
     ) {
         CaptureSettingsScreen(onBack = { navController.popBackStack() })
@@ -420,21 +444,21 @@ private fun navGraphBuilder(
     //
     // ⚠️ 本屏**只写本机偏好**（`data/PrivacyStore`）—— 真正的 AI 出设备行为属阶段 D，
     //    敏感数据模式（按类型标记）也未落地（屏上是不可点的占位行，不是死按钮）。
-    composable(
+    page(
         route = Routes.SETTINGS_PRIVACY,
     ) {
         PrivacyScreen(onBack = { navController.popBackStack() })
     }
 
     // --------------------------------------------- S15 唤醒与提醒（最小版 · 本地到期提醒）
-    composable(
+    page(
         route = Routes.SETTINGS_REMINDER,
     ) {
         ReminderScreen(onBack = { navController.popBackStack() })
     }
 
     // ------------------------------------------------------------- S18 导出
-    composable(
+    page(
         route = Routes.SETTINGS_EXPORT,
     ) {
         ExportScreen(
@@ -445,7 +469,7 @@ private fun navGraphBuilder(
     }
 
     // ------------------------------------------------------------- S20 关于与更新
-    composable(
+    page(
         route = Routes.SETTINGS_ABOUT,
     ) {
         AboutUpdateScreen(onBack = { navController.popBackStack() })

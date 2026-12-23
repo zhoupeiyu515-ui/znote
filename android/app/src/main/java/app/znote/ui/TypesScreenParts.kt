@@ -40,7 +40,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.znote.data.NoteStore
 import app.znote.data.TypeOrderStore
 import app.znote.model.PropDef
@@ -65,6 +67,7 @@ import app.znote.theme.ZNoteDialogTextAction
 import app.znote.theme.ZNoteDivider
 import app.znote.theme.ZNoteEmptyState
 import app.znote.theme.ZNoteIcon
+import app.znote.theme.ZNoteIconView
 import app.znote.theme.ZNoteSheet
 import app.znote.theme.ZNoteTextField
 import app.znote.theme.ZNoteTopBar
@@ -74,11 +77,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * 类型页的一行 —— 色点 + 名称 + 「N 个属性 · M 条 · P%」+ type_id 标签 + 占比条。
+ * 类型页的一行 —— **黑白墨稿 08 `.trow`**：
+ * 色点（10dp）+ 名称（14/600）+ 「N 个属性 · M 条 · P%」（11.5 辅灰）+ 14dp chevron，行高 48。
  *
  * ⚠️ **展示类型名 + 属性数 + 条目数**（`SPEC-screens.md:327` 的硬性要求）。
  * ⚠️ **grip 是排序 / 删除的入口**（原型 `index.html:3162` 的 `typeGrip`）——
  *    它是**点按入口**，不是拖拽（全库无手势基础设施，与 `PlanCard` 同一口径）。
+ * ⚠️ 旧的 type_id 第二行 + 占比条已删（设计稿 08 没有）—— 占比仍在右侧百分数里。
  */
 @Composable
 internal fun TypeRowCard(
@@ -90,70 +95,49 @@ internal fun TypeRowCard(
 ) {
     val p = LocalZNotePalette.current
     GlassSurface(modifier = Modifier.fillMaxWidth()) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 // V2.70：点行本体 = 编辑类型（grip 的 clickable 在子节点，点击优先消费）
                 .clickable(onClick = onEdit)
-                .padding(Space.md),
+                .height(48.dp)
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // ⚠️ **grip「⣿」** —— 与 `PlanCard` 的 grip 同一形态（原型 `.prop-row` 的 `⣿`）
-                Text(
-                    text = "⣿",
-                    style = ZNoteType.Body,
-                    color = p.textTertiary,
-                    modifier = Modifier
-                        .width(IconSize.small)
-                        .clickable(onClick = onGrip)
-                        .semantics { contentDescription = "排序或删除" }
-                        .padding(vertical = Space.xs),
-                )
-                Spacer(Modifier.width(Space.sm))
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .background(color, CircleShape),
-                )
-                Spacer(Modifier.width(Space.sm))
-                Text(
-                    text = row.label,
-                    style = ZNoteType.Body,
-                    color = p.textPrimary,
-                    modifier = Modifier.weight(1f),
-                )
-                Text(
-                    text = "${row.propCount} 个属性 · ${row.count} 条 · $percent%",
-                    style = ZNoteType.Label,
-                    color = p.textSecondary,
-                )
-            }
-            Spacer(Modifier.height(Space.xs))
-            Row(
-                modifier = Modifier.padding(start = IconSize.small + Space.sm),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = row.typeId,
-                    style = ZNoteType.Caption,
-                    color = p.textTertiary,
-                )
-            }
-            Spacer(Modifier.height(Space.sm))
+            // ⚠️ **grip「⣿」** —— 与 `PlanCard` 的 grip 同一形态（原型 `.prop-row` 的 `⣿`）
+            Text(
+                text = "⣿",
+                style = ZNoteType.Body,
+                color = p.textTertiary,
+                modifier = Modifier
+                    .clickable(onClick = onGrip)
+                    .semantics { contentDescription = "排序或删除" }
+                    .padding(vertical = Space.xs),
+            )
+            Spacer(Modifier.width(10.dp))
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(p.fillWeak2),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(percent.coerceIn(0, 100) / 100f)
-                        .fillMaxHeight()
-                        .background(color),
-                )
-            }
+                    .size(10.dp)
+                    .background(color, CircleShape),
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = row.label,
+                style = ZNoteType.Body.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+                color = p.textPrimary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = "${row.propCount} 个属性 · ${row.count} 条 · $percent%",
+                style = ZNoteType.Caption.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
+                color = p.textTertiary,
+            )
+            Spacer(Modifier.width(2.dp))
+            ZNoteIconView(
+                icon = ZNoteIcon.CHEVRON,
+                size = 14.dp,
+                tint = p.textTertiary,
+            )
         }
     }
 }

@@ -1,17 +1,22 @@
 package app.znote.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,8 +29,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.znote.data.DEFAULT_TRASH_VISIBLE_DAYS
 import app.znote.data.NoteStore
 import app.znote.data.TrashEntry
@@ -33,6 +42,7 @@ import app.znote.data.TrashKind
 import app.znote.data.TrashListing
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
+import app.znote.theme.GlassSurface
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Space
 import app.znote.theme.ZNoteEmptyState
@@ -90,15 +100,16 @@ fun TrashScreen(
                 //    底部的 LazyColumn 也避让导航栏，最后一条不会被三键导航盖住。
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = Space.lg),
+                .padding(horizontal = Space.page),
         ) {
             ZNoteTopBar(title = "回收站", onBack = onBack)
 
             Text(
                 // ⚠️ 2026-12-22 · B3：原写「在这里保留 N 天」→ 与实现不符（墓碑永不物理删除，
                 //    超期只是淡出、仍可恢复）。文案如实说：N 天内高亮，过期变淡但仍可恢复。
-                text = "删除的内容会留在回收站：$visibleDays 天内高亮显示；过期后变淡，但仍可恢复。",
-                style = ZNoteType.Body,
+                // 黑白墨稿 10：副标题带条数（「3 条 · …」）
+                text = "${listing.all.size} 条 · 删除的内容 $visibleDays 天内高亮显示；过期后变淡，但仍可恢复。",
+                style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                 color = palette.textSecondary,
                 modifier = Modifier.padding(vertical = Space.sm),
             )
@@ -163,34 +174,66 @@ fun TrashScreen(
 @Composable
 private fun TrashRow(entry: TrashEntry, onRestore: () -> Unit) {
     val palette = LocalZNotePalette.current
-    GlassStrip(
-        title = entry.title,
-        meta = trashMetaLabel(entry),
+    // 黑白墨稿 10 `.rcard`：左 标题+元信息，右 [还剩 N 天] + 小胶囊动作
+    // ⚠️ **整卡不可点** —— 只有「恢复」胶囊可点（恢复是唯一动作）。
+    GlassSurface(
         modifier = Modifier
+            .fillMaxWidth()
             .testTag("trash-${entry.kind}-${entry.blockId}")
             .alpha(if (entry.expired) 0.38f else 1f),
-        // ⚠️ **整行不可点** —— 只有「恢复」按钮可点。恢复是唯一动作，
-        //    整行可点会让人误以为点标题是「查看」→ 结果直接恢复（不可逆的副作用）。
-        onClick = null,
-        trailing = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.sm),
-            ) {
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
                 Text(
-                    text = if (entry.expired) "已过可见期" else "还剩 ${entry.remainingDays} 天",
-                    style = ZNoteType.Label,
+                    text = entry.title,
+                    style = ZNoteType.Body.copy(
+                        fontSize = 15.5.sp,
+                        lineHeight = 21.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
+                    color = palette.textPrimary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = trashMetaLabel(entry),
+                    style = ZNoteType.Caption.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
                     color = palette.textTertiary,
                 )
+            }
+            Spacer(Modifier.width(Space.sm))
+            Text(
+                text = if (entry.expired) "已过可见期" else "还剩 ${entry.remainingDays} 天",
+                style = ZNoteType.Caption.copy(fontSize = 11.sp, lineHeight = 16.sp),
+                color = palette.textTertiary,
+            )
+            Spacer(Modifier.width(Space.sm))
+            // `.pill.main`：浅灰底 + 墨字 SemiBold（不是黑底白字）
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(palette.surfaceSoft)
+                    .clickable { onRestore() }
+                    .padding(horizontal = 11.dp, vertical = 5.dp),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
                     text = "恢复",
-                    style = ZNoteType.Label,
+                    style = ZNoteType.BodySmall.copy(
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
                     color = palette.brandCyanInk,
-                    modifier = Modifier.clickable { onRestore() },
                 )
             }
-        },
-    )
+        }
+    }
 }
 
 /** 副标题 —— 「删除于 N 天前 · 属性名」这类信息。 */

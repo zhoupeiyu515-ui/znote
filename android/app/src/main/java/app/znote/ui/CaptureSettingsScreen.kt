@@ -28,14 +28,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.znote.capture.CapsuleNotifier
 import app.znote.capture.CaptureEntries
 import app.znote.capture.CaptureShortcut
 import app.znote.capture.CaptureWidgetProvider
+import app.znote.theme.FootNote
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
+import app.znote.theme.ListCard
+import app.znote.theme.ListRow
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Space
 import app.znote.theme.StatusDot
@@ -98,56 +102,54 @@ fun CaptureSettingsScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Space.lg),
+                .padding(horizontal = Space.page),
         ) {
             Spacer(Modifier.height(Space.md))
 
             ZNoteTopBar(title = "捕获入口", onBack = onBack)
 
-            Spacer(Modifier.height(Space.sm))
-
+            // 黑白墨稿 16 的副标题：已启用 N / 6
             Text(
-                text = "6 个入口都能在 2 次交互内记一条",
-                style = ZNoteType.Body,
-                color = palette.textPrimary,
-            )
-            Text(
-                text = "这里只显示状态与快速开启 —— 系统入口不做关闭开关（会让已添加的小部件 / 快捷方式一起失效）；通知胶囊可在通知上随时关掉。",
-                style = ZNoteType.Body,
+                text = "已启用 ${entries.count { it.state == CaptureEntries.State.READY }} / ${entries.size}",
+                style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                 color = palette.textSecondary,
-                modifier = Modifier.padding(top = Space.xs),
             )
 
-            Spacer(Modifier.height(Space.lg))
+            Spacer(Modifier.height(14.dp))
 
-            entries.forEach { entry ->
-                GlassStrip(
-                    title = entry.title,
-                    meta = entry.detail,
-                    trailing = {
-                        StatusDot(
-                            label = stateLabel(entry.state),
-                            color = stateColor(entry.state),
-                        )
-                    },
-                )
-                if (entry.fix != CaptureEntries.Fix.NONE) {
-                    Spacer(Modifier.height(Space.xs))
-                    ZNoteButton(
-                        text = fixLabel(entry.fix),
-                        primary = false,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = {
-                            if (entry.fix == CaptureEntries.Fix.ENABLE_CAPSULE) {
-                                enableCapsule()
-                            } else {
-                                runFix(context, entry.fix)
+            // 黑白墨稿 16：一张 listcard 装 6 行；可快速开启的行带 chevron（点行 = 执行开启）
+            ListCard {
+                entries.forEachIndexed { index, entry ->
+                    val canAct = entry.fix != CaptureEntries.Fix.NONE
+                    ListRow(
+                        label = entry.title,
+                        meta = stateLabel(entry.state),
+                        chevron = canAct,
+                        showDivider = index > 0,
+                        onClick = if (canAct) {
+                            {
+                                if (entry.fix == CaptureEntries.Fix.ENABLE_CAPSULE) {
+                                    enableCapsule()
+                                } else {
+                                    runFix(context, entry.fix)
+                                }
+                                entries = CaptureEntries.detect(context)
                             }
+                        } else {
+                            null
                         },
                     )
                 }
-                Spacer(Modifier.height(Space.md))
             }
+
+            Spacer(Modifier.height(Space.sm))
+            Text(
+                text = "点一行可快速开启对应入口。系统入口不做关闭开关（会让已添加的小部件 / 快捷方式一起失效）；通知胶囊可在通知上随时关掉。",
+                style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 20.sp),
+                color = palette.textSecondary,
+            )
+
+            FootNote("入口越多，记一条越顺手")
 
             // V2.67：本页是从「我的」进入的二级页（底栏不显示）→ 不再预留底栏高度，
             //        只留普通底部余量（原来有一整条 Dock 高度的空白）

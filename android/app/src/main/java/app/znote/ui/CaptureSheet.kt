@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -18,8 +19,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.znote.R
 import app.znote.data.CaptureResult
 import app.znote.data.NoteStore
@@ -88,27 +94,51 @@ fun QuickCaptureSheet(
     //    误伤只想收键盘的用户，故撤回。
     ZNoteSheet(
         onDismiss = onDismiss,
-        title = "记一条",
-        description = "随手记一条，之后再整理",
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = Space.xl),
+                .padding(horizontal = 20.dp),
         ) {
-            ZNoteTextField(
+            // 黑白墨稿 06 `.sheet .txt`：输入最大（19 / 行高 1.55 / 500），直接写在白面板上 ——
+            // 不再套一层白卡输入框（旧 ZNoteTextField）。
+            BasicTextField(
                 value = text,
                 onValueChange = { text = it; tooLong = null },
+                textStyle = ZNoteType.Body.copy(
+                    fontSize = 19.sp,
+                    lineHeight = 29.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = palette.textPrimary,
+                ),
+                cursorBrush = SolidColor(palette.brandCyan),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-                placeholder = "此刻想写什么？",
-                singleLine = false,
-                errorText = tooLong,
-                focusRequester = focusRequester,
-                // V2.67：输入框撑满 weight 给的高度（此前只有一行高、下面空一大片）
-                fillHeight = true,
+                    .weight(1f)
+                    .focusRequester(focusRequester),
+                decorationBox = { inner ->
+                    if (text.isEmpty()) {
+                        Text(
+                            text = "此刻想写什么？",
+                            style = ZNoteType.Body.copy(
+                                fontSize = 19.sp,
+                                lineHeight = 29.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = palette.textTertiary,
+                        )
+                    }
+                    inner()
+                },
             )
+            if (tooLong != null) {
+                Text(
+                    text = tooLong.orEmpty(),
+                    style = ZNoteType.Caption,
+                    color = palette.brandDanger,
+                    modifier = Modifier.padding(top = Space.xs),
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -117,8 +147,8 @@ fun QuickCaptureSheet(
                 horizontalArrangement = Arrangement.spacedBy(Space.sm),
             ) {
                 Text(
-                    text = "不选类型、不选标签，写完直接存",
-                    style = ZNoteType.BodySmall,
+                    text = "记下来就行，之后再整理",
+                    style = ZNoteType.Caption,
                     color = palette.textTertiary,
                     modifier = Modifier.weight(1f),
                 )

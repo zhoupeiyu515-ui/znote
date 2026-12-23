@@ -40,6 +40,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -47,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import app.znote.data.BlockSummary
 import app.znote.data.NoteStore
 import app.znote.model.Value
+import app.znote.theme.BarAccent
 import app.znote.theme.DockBar
 import app.znote.theme.SegmentedControl
 import app.znote.theme.GlassBackdrop
@@ -293,7 +296,7 @@ fun InboxScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = Space.lg)
+                .padding(horizontal = Space.page)
                 .padding(bottom = DockBar.containerHeight + DockBar.bottomMargin + Space.md),
         ) {
             Spacer(Modifier.height(Space.md))
@@ -381,6 +384,7 @@ fun InboxScreen(
                 items(shown, key = { it.id }) { item ->
                     InboxCard(
                         item = item,
+                        overdue = isOverdue(item),
                         selected = item.id in selected,
                         // 批量模式或已有选中 → 点卡片 = 切换多选；否则 = 打开详情
                         selectionMode = selectionMode,
@@ -406,7 +410,7 @@ fun InboxScreen(
                 // ⚠️ 必须与 Column 同样避让系统导航栏 —— 漏了 navigationBarsPadding 时浮层落在
                 //    dock 上方 32px 左右、压住底栏 tab 区（实测点「取消」会点到「我的」）
                 .navigationBarsPadding()
-                .padding(horizontal = Space.lg)
+                .padding(horizontal = Space.page)
                 .padding(bottom = DockBar.containerHeight + DockBar.bottomMargin + Space.md),
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
@@ -504,7 +508,7 @@ private fun InboxFilterPill(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(if (selected) p.brandCyanWash3 else Color.Transparent)
+            .background(if (selected) p.surfaceSoft else Color.Transparent)
             .border(1.dp, if (selected) Color.Transparent else p.glassHair, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 11.dp, vertical = 5.dp),
@@ -527,6 +531,8 @@ private fun InboxFilterPill(
 @Composable
 private fun InboxCard(
     item: BlockSummary,
+    /** 超过 3 天（左缘色条深灰 · 黑白墨稿 `.card.bar.amber`）。 */
+    overdue: Boolean,
     selected: Boolean,
     /** 多选模式（批量模式或已有选中）→ 点卡片 = 切换选中；否则 = 打开详情。 */
     selectionMode: Boolean,
@@ -540,6 +546,13 @@ private fun InboxCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                // 黑白墨稿 `.card.bar::before`：左缘 5dp 色条（浅灰 / 超 3 天深灰）
+                .drawBehind {
+                    drawRect(
+                        color = if (overdue) p.brandAmberInk else p.surfaceSoft,
+                        size = Size(5.dp.toPx(), size.height),
+                    )
+                }
                 // V2.67：点卡片本体 = 打开详情（此前只能多选，条目打不开详情）；
                 //        已有多选 → 点卡片 = 切换选中（保持原多选流）
                 .clickable(onClick = if (selectionMode) onToggle else onOpen)
@@ -575,13 +588,19 @@ private fun InboxCard(
             Spacer(Modifier.height(6.dp))
             Text(
                 text = item.title.ifBlank { item.body.ifBlank { "（空内容）" } },
-                style = ZNoteType.Body.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                // 黑白墨稿 `.card-title`：15.5 / 600
+                style = ZNoteType.Body.copy(
+                    fontSize = 15.5.sp,
+                    lineHeight = 21.sp,
+                    fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold,
+                ),
                 color = p.textPrimary,
             )
-            Spacer(Modifier.height(9.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
                 text = relativeTime(item.updatedAt),
-                style = ZNoteType.Caption.copy(fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, fontSize = 11.sp),
+                // 黑白墨稿 `.card-meta`：11.5 / 辅灰
+                style = ZNoteType.Caption.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
                 color = p.textTertiary,
             )
             Spacer(Modifier.height(9.dp))
@@ -617,7 +636,15 @@ private fun SelectionRing(selected: Boolean) {
     }
 }
 
-/** 待整理动作按钮 —— 原型 `.tidystrip .acts button`（12.5sp / 500 / 圆角 8 / 内距 5×12）。 */
+/**
+ * 待整理动作胶囊 —— 黑白墨稿 `.pill`（02 待整理）：
+ *
+ * - 主（→ 待办）= 浅灰底 + 墨字 SemiBold（`.pill.main`，**不是**黑底白字）
+ * - 丢弃 = 红字 + 浅红描边（`.pill.danger`）
+ * - 其余 = 白底 + 描边 + 中灰字
+ *
+ * ⚠️ 触控高度仍保底 40dp（V2.67 真机实测：27dp 容易点偏）—— 视觉是胶囊，热区更高。
+ */
 @Composable
 private fun InboxActionButton(
     text: String,
@@ -626,28 +653,29 @@ private fun InboxActionButton(
     onClick: () -> Unit,
 ) {
     val p = LocalZNotePalette.current
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(percent = 50)
     val ink = when {
-        primary -> p.brandOnCyan
+        primary -> p.brandCyanInk
         danger -> p.brandDanger
         else -> p.textSecondary
     }
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(if (primary) p.brandCyan else Color.Transparent)
-            .border(1.dp, if (primary) Color.Transparent else p.glassHair, shape)
+            .background(if (primary) p.surfaceSoft else p.surfaceRaise)
+            .border(1.dp, if (primary) Color.Transparent else if (danger) p.brandDangerA30 else p.glassHair, shape)
             .clickable(onClick = onClick)
             // V2.67：触控高度 27dp → 40dp（原 5dp 竖内距太矮，手指容易点偏）
             .heightIn(min = 40.dp)
-            .padding(horizontal = Space.md),
+            .padding(horizontal = 11.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
             style = ZNoteType.BodySmall.copy(
-                fontSize = 12.5.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Medium,
+                fontSize = 11.sp,
+                fontWeight = if (primary) androidx.compose.ui.text.font.FontWeight.SemiBold
+                else androidx.compose.ui.text.font.FontWeight.Medium,
             ),
             color = ink,
         )

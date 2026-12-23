@@ -15,8 +15,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * 分段控件 —— **T-P1-20**（原型 `prototype/legacy/index.html:574-588`）。
@@ -74,7 +76,7 @@ fun SegmentedControl(
                     .then(if (fillWidth) Modifier.weight(1f) else Modifier)
                     .clip(RoundedCornerShape(percent = 50))
                     // 选中块 = 浅灰底（墨 9% wash）→ 白轨道上能读出来，又不抢
-                    .background(if (active) p.brandCyanWash3 else Color.Transparent)
+                    .background(if (active) p.surfaceSoft else Color.Transparent)
                     .clickable { onSelect(index) }
                     // ⚠️ **上下内距 12dp** —— 原型 2026-11-19 从 7 改到 12：
                     //    原来整块只有 32dp 高，低于 40dp 触控基线。
@@ -83,7 +85,11 @@ fun SegmentedControl(
             ) {
                 Text(
                     text = label,
-                    style = ZNoteType.BodySmall,
+                    // 黑白墨稿 `.seg span`：12.5px / 500（未选）· 600（选中 `.seg span.on`）
+                    style = ZNoteType.BodySmall.copy(
+                        fontSize = 12.5.sp,
+                        fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                    ),
                     // 选中态文字 = 墨（brandCyanInk）
                     color = if (active) p.brandCyanInk else p.textSecondary,
                     textAlign = TextAlign.Center,

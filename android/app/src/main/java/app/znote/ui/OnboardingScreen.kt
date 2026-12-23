@@ -1,6 +1,7 @@
 package app.znote.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.znote.core.RecoveryBridge
 import app.znote.data.NoteStore
@@ -46,6 +49,7 @@ import app.znote.theme.GlassStrip
 import app.znote.theme.GlassSurface
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Radius
+import app.znote.theme.RoundIconButton
 import app.znote.theme.Space
 import app.znote.theme.ZNoteButton
 import app.znote.theme.ZNoteChip
@@ -242,11 +246,32 @@ fun OnboardingScreen(
                 //    上方看不到主按钮）→ 必须给 IME 让位，按钮跟到键盘上方。
                 .imePadding(),
         ) {
-            // 第 0 步不给返回箭头 —— 它前面没有屏（栈底），点了只会让人以为坏了
-            ZNoteTopBar(
-                title = STEP_TITLES[step],
-                onBack = if (step > STEP_WELCOME) ({ back() }) else null,
-            )
+            // ---- 黑白墨稿 23：步骤点 + 大标题（无 topbar）----
+            // 第 0 步不给返回钮 —— 它前面没有屏（栈底），点了只会让人以为坏了
+            Column(modifier = Modifier.padding(horizontal = Space.page)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = Space.sm),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (step > STEP_WELCOME) {
+                        RoundIconButton(
+                            icon = ZNoteIcon.BACK,
+                            onClick = { back() },
+                            contentDescription = "上一步",
+                        )
+                        Spacer(Modifier.width(Space.sm))
+                    }
+                    StepDots(current = step, total = STEP_TITLES.size)
+                }
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = STEP_TITLES[step],
+                    style = ZNoteType.Display.copy(fontSize = 26.sp, lineHeight = 35.sp),
+                    color = LocalZNotePalette.current.textPrimary,
+                )
+            }
 
             Box(
                 modifier = Modifier
@@ -257,7 +282,7 @@ fun OnboardingScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .verticalScroll(rememberScrollState())
-                        .padding(horizontal = Space.lg)
+                        .padding(horizontal = Space.page)
                         .padding(bottom = Space.lg),
                 ) {
                     when (step) {
@@ -328,6 +353,28 @@ fun OnboardingScreen(
                     onClick = { primary() },
                 )
             }
+        }
+    }
+}
+
+/** 步骤点 —— 黑白墨稿 23 `.dots`（未选 6dp 圆点 · 当前 18dp 墨色小胶囊）。 */
+@Composable
+private fun StepDots(current: Int, total: Int, modifier: Modifier = Modifier) {
+    val p = LocalZNotePalette.current
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        repeat(total) { i ->
+            val on = i == current
+            Box(
+                modifier = Modifier
+                    .height(6.dp)
+                    .width(if (on) 18.dp else 6.dp)
+                    .clip(RoundedCornerShape(percent = 50))
+                    .background(if (on) p.textPrimary else p.surfaceSoft),
+            )
         }
     }
 }

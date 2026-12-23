@@ -161,16 +161,29 @@ def true_screen_count():
 
 
 def true_route_count():
-    """NavHost 实际注册的 composable 数。
+    """NavHost 实际注册的整页路由数。
 
-    注意：路由参数写的是**常量引用**（`composable(Routes.HOME, …)`）而不是字符串字面量，
-    所以只能数 `composable(` 的调用次数 —— 并且要排除 `import …composable` 那一行。
+    注意：路由参数写的是**常量引用**（`page(Routes.HOME, …)`）而不是字符串字面量。
+    ⚠️ V2.107 起整页路由统一经 `page(...)` 注册（NavHost 里的私有包装：套一层
+    `PageClip` 再调 `composable(...)`，见 `nav/PageClip.kt`）→ 数 `page(` 的**调用行**
+    （排除 `fun NavGraphBuilder.page` 定义行）。旧写法（直接 `composable(`）仍兼容。
+    注释行 / import 行不算。
     """
     p = "android/app/src/main/java/app/znote/nav/ZNoteNavHost.kt"
     src = read(p)
     if src is None:
         return None
-    calls = [ln for ln in src.split("\n") if "composable(" in ln and "import" not in ln]
+    code = [
+        ln for ln in src.split("\n")
+        if not ln.strip().startswith(("//", "*", "/*", "import "))
+    ]
+    page_calls = [
+        ln for ln in code
+        if re.search(r"(?<!NavGraphBuilder\.)\bpage\(", ln) and "fun " not in ln
+    ]
+    if page_calls:
+        return len(page_calls)
+    calls = [ln for ln in code if "composable(" in ln]
     return len(calls) or None
 
 

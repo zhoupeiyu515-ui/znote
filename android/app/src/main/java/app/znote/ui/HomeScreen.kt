@@ -359,7 +359,7 @@ fun HomeScreen(
                     .fillMaxSize()
                     .statusBarsPadding()
                     .navigationBarsPadding()
-                    .padding(horizontal = Space.lg)
+                    .padding(horizontal = Space.page)
                     // 底栏是浮层 —— 列表最后一条必须能滚到它上面（不被药丸压住）
                     .padding(bottom = DockBar.containerHeight + DockBar.bottomMargin + Space.md),
             ) {

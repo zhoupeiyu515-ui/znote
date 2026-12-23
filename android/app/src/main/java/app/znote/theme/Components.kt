@@ -74,7 +74,7 @@ fun SectionLabel(
     ) {
         Text(
             text = text,
-            style = ZNoteType.Body.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium),
+            style = ZNoteType.Body.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.Bold),
             color = palette.textPrimary,
         )
         if (trailing != null) {

@@ -7,6 +7,10 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +32,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,13 +43,16 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.znote.data.ReminderPrefs
 import app.znote.data.ReminderScheduler
+import app.znote.theme.FootNote
 import app.znote.theme.GlassBackdrop
-import app.znote.theme.GlassSurface
+import app.znote.theme.ListCard
+import app.znote.theme.ListRow
+import app.znote.theme.ListSectionLabel
 import app.znote.theme.LocalZNotePalette
-import app.znote.theme.Radius
-import app.znote.theme.SectionLabel
 import app.znote.theme.Space
 import app.znote.theme.ZNoteButton
+import app.znote.theme.ZNoteDialog
+import app.znote.theme.ZNoteDialogTextAction
 import app.znote.theme.ZNoteSwitch
 import app.znote.theme.ZNoteTopBar
 import app.znote.theme.ZNoteType
@@ -69,6 +78,8 @@ fun ReminderScreen(
     // 2026-12-22 · C1/C2：每日提醒时刻（本地小时 0–23，默认 9）—— 用户可 ±1 小时调整
     var hour by remember { mutableStateOf(ReminderPrefs.hour(context)) }
     var canNotify by remember { mutableStateOf(notificationsAllowed(context)) }
+    // 黑白墨稿 17：「每日汇总时间」行可点 → 弹 0–23 的小时选择
+    var showHourPicker by remember { mutableStateOf(false) }
     val hourLabel = "%02d:00".format(hour)
 
     // 打开提醒但通知权限没给 → 先申请（API 33+）；拒绝后页面上给「去开通知权限」按钮
@@ -127,84 +138,36 @@ fun ReminderScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Space.lg),
+                .padding(horizontal = Space.page),
         ) {
             Spacer(Modifier.height(Space.md))
 
             ZNoteTopBar(title = "唤醒与提醒", onBack = onBack)
 
-            Spacer(Modifier.height(Space.md))
+            // 设计稿 17 的副标题：每天 09:00 汇总一条 · 不承诺准点
+            Text(
+                text = "每天 $hourLabel 汇总一条 · 不承诺准点",
+                style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
+                color = palette.textSecondary,
+            )
 
-            SectionLabel("本地到期提醒")
+            Spacer(Modifier.height(14.dp))
 
-            Spacer(Modifier.height(Space.sm))
-
-            GlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(Radius.card),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Space.lg, vertical = Space.md),
-                    verticalAlignment = Alignment.Top,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "到期提醒",
-                            style = ZNoteType.Body.copy(fontSize = 15.sp, lineHeight = 21.sp),
-                            color = palette.textPrimary,
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = "每天 $hourLabel 左右汇总一条：有几项到期未完成。当天没有到期条目就不打扰。",
-                            style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
-                            color = palette.textSecondary,
-                        )
-                    }
-                    Spacer(Modifier.width(Space.md))
-                    ZNoteSwitch(checked = enabled, onCheckedChange = { toggle(it) })
-                }
-            }
-
-            // 2026-12-22 · C2：提醒时间可调（±1 小时，0–23 循环）—— 原来写死 9:00 不能改
-            Spacer(Modifier.height(Space.sm))
-            GlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(Radius.card),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Space.lg, vertical = Space.sm),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            text = "提醒时间",
-                            style = ZNoteType.Body.copy(fontSize = 15.sp, lineHeight = 21.sp),
-                            color = palette.textPrimary,
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = "每天 $hourLabel 左右（本地时间）",
-                            style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
-                            color = palette.textSecondary,
-                        )
-                    }
-                    Spacer(Modifier.width(Space.md))
-                    ZNoteButton(
-                        text = "−",
-                        primary = false,
-                        onClick = { setHour(hour - 1) },
-                    )
-                    Spacer(Modifier.width(Space.xs))
-                    ZNoteButton(
-                        text = "＋",
-                        primary = false,
-                        onClick = { setHour(hour + 1) },
-                    )
-                }
+            // 黑白墨稿 `.listcard`：开关行 + 时间行（点行 → 弹小时选择）
+            ListCard {
+                ListRow(
+                    label = "到期提醒",
+                    trailing = {
+                        ZNoteSwitch(checked = enabled, onCheckedChange = { toggle(it) })
+                    },
+                )
+                ListRow(
+                    label = "每日汇总时间",
+                    meta = hourLabel,
+                    chevron = true,
+                    showDivider = true,
+                    onClick = { showHourPicker = true },
+                )
             }
 
             if (enabled && !canNotify) {
@@ -233,23 +196,65 @@ fun ReminderScreen(
                 )
             }
 
-            Spacer(Modifier.height(Space.xl))
+            // 设计稿 17「云端」段：未落地的占位行（不可点 · 0.55 降权）
+            ListSectionLabel("云端")
+            ListCard {
+                ListRow(
+                    label = "云端唤醒",
+                    meta = "规划中",
+                    trailing = {
+                        ZNoteSwitch(checked = false, onCheckedChange = {}, enabled = false)
+                    },
+                    // 占位行视觉降权 0.55（同「我的」页 PLACEHOLDER_ROW_ALPHA 的口径）
+                    modifier = Modifier.alpha(0.55f),
+                )
+            }
 
-            SectionLabel("说明")
-
-            Spacer(Modifier.height(Space.sm))
-
-            Text(
-                text = "· 提醒只在本机生成 —— 不联网、不上传。\n" +
-                    "· 系统省电策略可能让提醒晚一点到：它不保证准点。\n" +
-                    "· 改了截止日或把条目完成后，下次提醒按最新数据算。\n" +
-                    "· 云端唤醒（AI 推送）还没做 —— 目前只有这一种本地提醒。",
-                style = ZNoteType.BodySmall.copy(lineHeight = 22.sp),
-                color = palette.textSecondary,
-            )
+            FootNote("提醒只在本地计算，不联网 · 系统省电策略可能让提醒晚一点到")
 
             Spacer(Modifier.height(Space.xxl))
         }
+    }
+
+    // 「每日汇总时间」的小时选择（0–23 · 6×4 网格）
+    if (showHourPicker) {
+        ZNoteDialog(
+            title = "每日汇总时间",
+            onDismiss = { showHourPicker = false },
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (row in 0 until 4) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            for (col in 0 until 6) {
+                                val h = row * 6 + col
+                                val selected = h == hour
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(percent = 50))
+                                        .background(if (selected) palette.surfaceSoft else Color.Transparent)
+                                        .clickable {
+                                            setHour(h)
+                                            showHourPicker = false
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "%02d".format(h),
+                                        style = ZNoteType.BodySmall.copy(fontSize = 12.sp),
+                                        color = if (selected) palette.brandCyanInk else palette.textSecondary,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            actions = {
+                ZNoteDialogTextAction(text = "取消", onClick = { showHourPicker = false })
+            },
+        )
     }
 }
 

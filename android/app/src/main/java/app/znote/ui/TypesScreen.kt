@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.znote.data.NoteStore
 import app.znote.data.TypeOrderStore
 import app.znote.model.PropDef
@@ -55,6 +56,7 @@ import app.znote.theme.GlassSurface
 import app.znote.theme.IconSize
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.PropChip
+import app.znote.theme.RoundIconButton
 import app.znote.theme.SectionLabel
 import app.znote.theme.Sheet
 import app.znote.theme.Space
@@ -183,18 +185,30 @@ fun TypesScreen(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
-                .padding(horizontal = Space.lg)
+                .padding(horizontal = Space.page)
                 // ⚠️ 本页是二级页（底栏不在）→ 不预留底栏高度（原 Dock 高度留白 = 一条空带）
                 .padding(bottom = Space.xxl),
         ) {
             // ⚠️ 二级页 → 顶栏带返回（此前用 Masthead 无返回键，只能按系统返回；V2.67 修）
-            ZNoteTopBar(title = "类型管理", onBack = onBack)
+            ZNoteTopBar(
+                title = "类型管理",
+                onBack = onBack,
+                trailing = {
+                    // 黑白墨稿 08：右上角墨色圆钮「＋」= 新建类型
+                    RoundIconButton(
+                        icon = ZNoteIcon.PLUS,
+                        onClick = { creating = true },
+                        contentDescription = "新建类型",
+                        primary = true,
+                    )
+                },
+            )
 
-            Spacer(Modifier.height(Space.sm))
+            Spacer(Modifier.height(Space.xs))
             Text(
-                // ⚠️ 文案如实：当前能力是 新建 / 删除 / 本机排序（原写「可增删改排序」但无「改」的入口）
-                text = "类型即数据 · 新建 / 删除 / 本机排序 · 零发版",
-                style = ZNoteType.BodySmall,
+                // 黑白墨稿 08 的副标题：N 个类型 · M 条记录（数字是真实统计）
+                text = "${rows.size} 个类型 · $total 条记录",
+                style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                 color = LocalZNotePalette.current.textSecondary,
             )
 
@@ -215,13 +229,6 @@ fun TypesScreen(
                 )
 
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                    item(key = "types-head") {
-                        SectionLabel(
-                            text = "类型分布",
-                            trailing = "$total 条",
-                            modifier = Modifier.padding(bottom = Space.xs),
-                        )
-                    }
                     itemsIndexed(rows, key = { _, row -> row.typeId }) { index, row ->
                         TypeRowCard(
                             row = row,
@@ -238,9 +245,10 @@ fun TypesScreen(
                     }
                     item(key = "types-new") {
                         Spacer(Modifier.height(Space.xs))
+                        // 黑白墨稿 08：每屏一枚实心墨主按钮（`.primarybtn`）
                         ZNoteButton(
-                            text = "新建类型",
-                            primary = false,
+                            text = "＋ 新建类型",
+                            primary = true,
                             modifier = Modifier.fillMaxWidth(),
                             onClick = { creating = true },
                         )

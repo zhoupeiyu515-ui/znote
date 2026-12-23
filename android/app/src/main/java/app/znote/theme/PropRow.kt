@@ -16,8 +16,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 /**
  * 属性行 —— **T-P0-24**（原型 `prototype/legacy/index.html:1547-1553` + `:2918-2928`）。
@@ -56,13 +58,13 @@ fun PropRow(
         modifier = modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            // ⚠️ **上下内距 12dp** —— 原型 `.prop{padding:12px 0}`（行高靠内距撑开，不是靠固定高度）。
-            .padding(vertical = Space.md),
+            // ⚠️ **黑白墨稿 05 `.arow`**：行高 36（13sp 字 + 上下 9dp）；旧值 12dp 上下内距 → 45 高。
+            .padding(vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
-            style = ZNoteType.Body,
+            style = ZNoteType.Body.copy(fontSize = 13.sp, lineHeight = 18.sp),
             color = p.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -77,9 +79,14 @@ fun PropRow(
             leading?.invoke()
             Text(
                 text = value,
-                style = ZNoteType.Body,
+                // 设计稿 `.arow .v{font-weight:500}` · 13px
+                style = ZNoteType.Body.copy(
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
                 // ⚠️ **空值用弱化色** —— 原型 `.prop .v.emptyv{color:var(--outline)}`。
-                color = if (empty) p.edgePill else p.textPrimary,
+                color = if (empty) p.textTertiary else p.textPrimary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -88,8 +95,9 @@ fun PropRow(
             Spacer(Modifier.width(Space.sm))
             ZNoteIconView(
                 icon = ZNoteIcon.CHEVRON,
-                size = IconSize.small,
-                tint = p.edgePill,
+                // 设计稿 `.lrow .chev` 14px · 辅灰
+                size = 14.dp,
+                tint = p.textTertiary,
             )
         }
     }
@@ -108,7 +116,7 @@ fun PropRowDivider(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(LocalZNotePalette.current.glassHair),
+            .background(LocalZNotePalette.current.surfaceLine),
     )
 }
 
@@ -131,7 +139,7 @@ fun PropChip(
     Box(
         modifier = modifier
             .clip(shape)
-            .background(if (selected) p.brandCyanWash3 else p.fillWeak3)
+            .background(if (selected) p.surfaceSoft else p.fillWeak3)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = Space.md, vertical = Space.xs),
     ) {

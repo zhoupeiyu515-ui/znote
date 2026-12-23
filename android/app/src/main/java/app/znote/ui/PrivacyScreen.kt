@@ -27,6 +27,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
@@ -40,6 +41,9 @@ import app.znote.data.PrivacyStore
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
 import app.znote.theme.GlassSurface
+import app.znote.theme.ListCard
+import app.znote.theme.ListRow
+import app.znote.theme.ListSectionLabel
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.PropChip
 import app.znote.theme.Radius
@@ -107,57 +111,78 @@ fun PrivacyScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Space.lg),
+                .padding(horizontal = Space.page),
         ) {
             Spacer(Modifier.height(Space.md))
 
             ZNoteTopBar(title = "隐私与明文窗口", onBack = onBack)
 
-            Spacer(Modifier.height(Space.sm))
+            // 黑白墨稿 18 的副标题
+            Text(
+                text = "默认全程加密；明文只在你打开时短暂存在",
+                style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
+                color = palette.textSecondary,
+            )
 
-            // ---------------------------------------------------- 明文出设备 · 两档
-            SectionLabel("明文出设备 · 两档")
+            Spacer(Modifier.height(14.dp))
 
-            Spacer(Modifier.height(Space.sm))
+            // 黑白墨稿 18 `.listcard`：两档明文窗口各一行开关（行内只有开关可点）
+            ListCard {
+                ListRow(
+                    label = "A 档 · 后台自动",
+                    trailing = {
+                        ZNoteSwitch(checked = aiA, onCheckedChange = { next ->
+                            aiA = next
+                            store.aiA = next
+                        })
+                    },
+                )
+                ListRow(
+                    label = "B 档 · 用户主动批量",
+                    trailing = {
+                        ZNoteSwitch(checked = aiB, onCheckedChange = { next ->
+                            aiB = next
+                            store.aiB = next
+                        })
+                    },
+                    showDivider = true,
+                )
+            }
 
-            TierCard(
-                title = "A 档 · 后台自动",
-                desc = buildAnnotatedString {
-                    append("自动分类时")
+            Spacer(Modifier.height(Space.md))
+
+            // 正文说明（`.bodytxt`：13.5 / 行高 1.7 / 中灰）
+            Note(
+                text = buildAnnotatedString {
+                    append("A 档：自动分类时")
                     strong("恒为单条", palette)
                     append("「待分类文本」出设备。默认")
                     strong("关闭", palette)
-                    append("。")
-                },
-                // 三要素：发什么 / 何时 / 怎么关（`SPEC-screens.md` S17 关键规则）
-                tags = listOf("发什么：1 条文本", "何时：打开 App 后台", "怎么关：关闭此开关"),
-                checked = aiA,
-                onCheckedChange = { next ->
-                    aiA = next
-                    store.aiA = next
-                },
-            )
-
-            Spacer(Modifier.height(Space.sm))
-
-            TierCard(
-                title = "B 档 · 用户主动批量",
-                desc = buildAnnotatedString {
-                    append("当场勾选 ≤10 条、正文合计 ≤32KB、")
+                    append("。\n")
+                    append("B 档：当场勾选 ≤10 条、正文合计 ≤32KB、")
                     strong("逐次确认", palette)
                     append("、")
                     strong("不记忆授权", palette)
                     append("。")
                 },
-                tags = listOf("发什么：≤10 条", "何时：每次确认", "怎么关：关闭此开关"),
-                checked = aiB,
-                onCheckedChange = { next ->
-                    aiB = next
-                    store.aiB = next
-                },
             )
 
-            Spacer(Modifier.height(Space.md))
+            Spacer(Modifier.height(Space.sm))
+
+            // 三要素：发什么 / 何时 / 怎么关（`SPEC-screens.md` S17 关键规则）—— 两档各一组
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(Space.xs),
+                verticalArrangement = Arrangement.spacedBy(Space.xs),
+            ) {
+                for (tag in listOf(
+                    "A 发什么：1 条文本", "A 何时：打开 App 后台", "A 怎么关：关闭此开关",
+                    "B 发什么：≤10 条", "B 何时：每次确认", "B 怎么关：关闭此开关",
+                )) {
+                    PropChip(text = tag)
+                }
+            }
+
+            Spacer(Modifier.height(Space.sm))
 
             Note(
                 text = buildAnnotatedString {
@@ -189,17 +214,17 @@ fun PrivacyScreen(
             Spacer(Modifier.height(Space.xl))
 
             // ---------------------------------------------------- 敏感类型
-            SectionLabel("敏感类型")
-
-            Spacer(Modifier.height(Space.sm))
-
-            // ⚠️ **不可点的占位行**（与 S13「我的」的未落地行同一处理）：
-            //    敏感数据模式（按类型标记）是整个 S05 的工程（不进 FTS 索引 /
-            //    不落明文缓存 / 打开需设备认证）→ **本屏只写说明，不放死按钮**。
-            GlassStrip(
-                title = "敏感数据模式（按类型标记）",
-                meta = "即将推出",
-            )
+            ListSectionLabel("敏感类型")
+            ListCard {
+                // ⚠️ **不可点的占位行**（与 S13「我的」的未落地行同一处理）：
+                //    敏感数据模式（按类型标记）是整个 S05 的工程（不进 FTS 索引 /
+                //    不落明文缓存 / 打开需设备认证）→ **本屏只写说明，不放死按钮**。
+                ListRow(
+                    label = "敏感数据模式（按类型标记）",
+                    meta = "即将推出",
+                    modifier = Modifier.alpha(0.55f),
+                )
+            }
 
             Spacer(Modifier.height(Space.xl))
 

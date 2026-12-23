@@ -6,8 +6,10 @@ import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -17,9 +19,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.znote.ZNoteApp
 import app.znote.data.sqliteEngineVersion
 import app.znote.theme.GlassSurface
@@ -79,77 +85,73 @@ fun ErrorScreen(
             .verticalScroll(rememberScrollState())
             .padding(Space.lg),
     ) {
+        Spacer(Modifier.height(8.dp))
+        // 黑白墨稿 26：标题 26/800 墨色（原 22/红）
         Text(
             text = title,
-            style = ZNoteType.Title,
-            color = palette.brandDanger,
+            style = ZNoteType.Title.copy(fontSize = 26.sp, lineHeight = 34.sp),
+            color = palette.textPrimary,
         )
         Text(
-            text = "Z-Note 无法继续启动。下面是诊断信息 —— 截图给开发者即可定位。",
-            style = ZNoteType.Body,
-            color = palette.textTertiary,
-            modifier = Modifier.padding(top = Space.sm, bottom = Space.md),
+            text = "重新打开还不行，就把下面这段发给我",
+            style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
+            color = palette.textSecondary,
+            modifier = Modifier.padding(top = 5.dp),
         )
 
-        // ⚠️ **行动按钮放顶部**（2026-11-12 真机踩中）——
-        //    崩溃堆栈有几十行，行动按钮原本在**最底部** → 用户要滚很久才够得到；
-        //    够不到 = **App 永久卡在错误页**（每次启动都挡）。
-        //    → 按钮提到标题下方，第一眼就能看到；诊断信息照旧完整保留在下方。
-        if (action != null) {
-            Box(modifier = Modifier.padding(bottom = Space.md)) {
-                action()
-            }
-        }
+        Spacer(Modifier.height(16.dp))
 
+        // 黑白墨稿 26 `.mono`：一块白卡装诊断信息（等宽 10.5 / 行高 1.75）
         GlassSurface(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(Space.lg)) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 Text(
-                    text = "运行环境",
-                    style = ZNoteType.Label,
-                    color = palette.textTertiary,
+                    text = title,
+                    style = ZNoteType.Caption.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold),
+                    color = palette.textPrimary,
                 )
-                Text(
-                    text = environmentInfo(sqliteVersion) + (extraInfo?.let { "\n$it" } ?: ""),
-                    style = ZNoteType.Body,
-                    fontFamily = FontFamily.Monospace,
-                    color = palette.textSecondary,
-                    modifier = Modifier.padding(top = Space.sm),
-                )
-            }
-        }
-
-        if (!detail.isNullOrBlank()) {
-            GlassSurface(modifier = Modifier.fillMaxWidth().padding(top = Space.md)) {
-                Column(modifier = Modifier.padding(Space.lg)) {
+                SelectionContainer {
                     Text(
-                        text = "错误详情",
-                        style = ZNoteType.Label,
-                        color = palette.textTertiary,
-                    )
-                    SelectionContainer {
-                        Text(
-                            text = detail,
-                            style = ZNoteType.Body,
+                        text = buildString {
+                            append(environmentInfo(sqliteVersion))
+                            if (!extraInfo.isNullOrBlank()) append(extraInfo).append('\n')
+                            if (!detail.isNullOrBlank()) append(detail)
+                        }.trimEnd(),
+                        style = ZNoteType.Caption.copy(
                             fontFamily = FontFamily.Monospace,
-                            color = palette.textSecondary,
-                            modifier = Modifier.padding(top = Space.sm),
-                        )
-                    }
+                            fontSize = 10.5.sp,
+                            lineHeight = 18.sp,
+                        ),
+                        color = palette.textSecondary,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
                 }
             }
         }
 
-        // 「复制诊断信息」—— **用户零工具就能把堆栈交给开发者**。
-        // 放在最下面：先看错误详情，看完再复制。
-        Box(modifier = Modifier.padding(top = Space.md)) {
+        // 「复制错误信息」—— **用户零工具就能把堆栈交给开发者**（实心墨主按钮）。
+        Box(modifier = Modifier.padding(top = 16.dp)) {
             ZNoteButton(
-                text = "复制诊断信息",
+                text = "复制错误信息",
                 modifier = Modifier.fillMaxWidth(),
                 onClick = {
                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                     cm?.setPrimaryClip(ClipData.newPlainText("Z-Note 诊断信息", report))
                 },
             )
+        }
+
+        // 次要文字动作（「忽略并继续」等）—— 设计稿 26 的居中文字按钮。
+        // ⚠️ 有 action 的只有「上次启动时崩溃了」诊断页（用户从「我的」主动点进来的，
+        //    返回键可用）；启动被挡的数据库错误页 action = null，不会出现要靠滚屏才能点的按钮。
+        if (action != null) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                action()
+            }
         }
     }
 }

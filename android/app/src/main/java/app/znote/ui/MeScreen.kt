@@ -42,8 +42,10 @@ import app.znote.data.PrivacyStore
 import app.znote.data.ReminderPrefs
 import app.znote.theme.DockBar
 import app.znote.theme.GlassBackdrop
-import app.znote.theme.GlassStrip
-import app.znote.theme.GlassSurface
+import app.znote.theme.IdentityCard
+import app.znote.theme.ListCard
+import app.znote.theme.ListRow
+import app.znote.theme.ListSectionLabel
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Masthead
 import app.znote.theme.Radius
@@ -145,7 +147,7 @@ fun MeScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Space.lg)
+                .padding(horizontal = Space.page)
                 .padding(bottom = DockBar.containerHeight + DockBar.bottomMargin + Space.md),
         ) {
             Spacer(Modifier.height(Space.md))
@@ -171,128 +173,113 @@ fun MeScreen(
                 },
             )
 
-            // ---- 身份卡（D44）：单张玻璃卡，不是多行 ----
-            Spacer(Modifier.height(Space.sm))
-            GlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(Radius.card),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = Space.lg, vertical = Space.md),
-                ) {
-                    Text(
-                        text = "本地优先 · 单人 · 无账号",
-                        style = ZNoteType.Body.copy(fontSize = 15.sp, lineHeight = 22.sp),
-                        color = palette.textPrimary,
-                    )
-                    Spacer(Modifier.height(3.dp))
-                    Text(
-                        // ⚠️ 2026-12-22 · B3：原来写「端到端加密」——与实现不符（本地库是明文 SQLite、
-                        //    同步还没接）。文案必须与用户拿到的真实状态一致，不做未兑现的安全承诺。
-                        text = "数据只在本机 · 加密与同步尚未开放",
-                        style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
-                        color = palette.textSecondary,
-                    )
-                }
-            }
-
-            // ---- 捕获 ----
-            SectionLabel("捕获", modifier = Modifier.padding(top = Space.xl, bottom = Space.sm))
-            GlassStrip(
-                title = "捕获入口",
-                meta = "已启用 $captureReady / 6",
-                chevron = true,
-                onClick = onOpenCapture,
+            // ---- 身份卡（黑白墨稿 04：白卡 + 盾牌徽标 + 两行字）----
+            Spacer(Modifier.height(Space.md))
+            IdentityCard(
+                title = "本地优先 · 单人 · 无账号",
+                // ⚠️ 2026-12-22 · B3：原来写「端到端加密」——与实现不符（本地库是明文 SQLite、
+                //    同步还没接）。文案必须与用户拿到的真实状态一致，不做未兑现的安全承诺。
+                subtitle = "数据只在本机 · 加密与同步尚未开放",
             )
+
+            // ---- 捕获（设计稿 04：小标签 + 一张 listcard 装多行）----
+            ListSectionLabel("捕获")
+            ListCard {
+                ListRow(
+                    label = "捕获入口",
+                    meta = "已启用 $captureReady / 6",
+                    chevron = true,
+                    onClick = onOpenCapture,
+                )
+            }
 
             // ---- 数据 ----
-            SectionLabel("数据", modifier = Modifier.padding(top = Space.xl, bottom = Space.sm))
-            GlassStrip(
-                title = "类型管理",
-                meta = "$typeCount 个类型 · 改属性不需发版",
-                chevron = true,
-                onClick = onOpenTypes,
-            )
-            Spacer(Modifier.height(Space.sm))
-            GlassStrip(
-                title = "回收站",
-                meta = "$trashCount 条待清理",
-                chevron = true,
-                onClick = onOpenTrash,
-            )
-            Spacer(Modifier.height(Space.sm))
-            GlassStrip(
-                title = "导出",
-                meta = "JSON 双向 · Markdown 单向",
-                chevron = true,
-                onClick = onOpenExport,
-            )
-            Spacer(Modifier.height(Space.sm))
-            // V2.68：未落地的 3 行 = 不可点的占位（meta 标「即将推出」，无 chevron）
-            //        —— 原来可点 → 弹 Snackbar「尚未落地（S26）」的技术提示（新手反馈像坏按钮）
-            //        ⚠️ V2.73 起 S17 隐私与明文窗口已落地 → 不在占位行之列（见下方「系统」段）
-            // V2.76：占位行**视觉降权**（alpha 0.55）—— 它们仍与真实入口同款玻璃条，
-            //        走查里被当成可点的入口（点了没反应 = 「像坏了」）→ 弱化后一眼看得出是未开放的。
-            GlassStrip(
-                title = "存储管理",
-                meta = "应用占用 · 可清理缓存 · 即将推出",
-                modifier = Modifier.alpha(PLACEHOLDER_ROW_ALPHA),
-            )
+            ListSectionLabel("数据")
+            ListCard {
+                ListRow(
+                    label = "类型管理",
+                    meta = "$typeCount 个类型",
+                    chevron = true,
+                    onClick = onOpenTypes,
+                )
+                ListRow(
+                    label = "回收站",
+                    meta = "$trashCount 条待清理",
+                    chevron = true,
+                    showDivider = true,
+                    onClick = onOpenTrash,
+                )
+                ListRow(
+                    label = "导出",
+                    meta = "JSON 双向 · Markdown 单向",
+                    chevron = true,
+                    showDivider = true,
+                    onClick = onOpenExport,
+                )
+                // V2.68：未落地的行 = 不可点的占位（meta 标「即将推出」，无 chevron）
+                // V2.76：占位行**视觉降权**（alpha 0.55）—— 走了走查「像坏了」的反馈
+                ListRow(
+                    label = "存储管理",
+                    meta = "即将推出",
+                    showDivider = true,
+                    modifier = Modifier.alpha(PLACEHOLDER_ROW_ALPHA),
+                )
+            }
 
             // ---- 系统 ----
-            SectionLabel("系统", modifier = Modifier.padding(top = Space.xl, bottom = Space.sm))
-            // 2026-12-22 · B2：上次启动时崩溃过 → 只在有记录时显示这一行（点开看堆栈 / 忽略并继续）
-            if (crashReport != null) {
-                GlassStrip(
-                    title = "上次启动时崩溃了",
-                    meta = "点按查看诊断信息",
+            ListSectionLabel("系统")
+            ListCard {
+                // 2026-12-22 · B2：上次启动时崩溃过 → 只在有记录时显示这一行（点开看堆栈 / 忽略并继续）
+                if (crashReport != null) {
+                    ListRow(
+                        label = "上次启动时崩溃了",
+                        meta = "点按查看诊断信息",
+                        chevron = true,
+                        onClick = onOpenCrash,
+                    )
+                }
+                ListRow(
+                    label = "外观与动效",
+                    meta = themeMode.label,
                     chevron = true,
-                    onClick = onOpenCrash,
+                    showDivider = crashReport != null,
+                    onClick = { showAppearance = true },
                 )
-                Spacer(Modifier.height(Space.sm))
+                // V2.89：S15 落地 → 可点行（本地到期提醒）
+                ListRow(
+                    label = "唤醒与提醒",
+                    meta = if (reminderOn) {
+                        // 2026-12-22 · C2：摘要带上可调的提醒时刻（与 S15 屏一致）
+                        "每天 ${reminderHour.toString().padStart(2, '0')}:00 汇总"
+                    } else {
+                        "到期提醒已关闭"
+                    },
+                    chevron = true,
+                    showDivider = true,
+                    onClick = onOpenReminder,
+                )
+                // V2.73：S17 落地 → 可点行；meta = 两档开关摘要
+                ListRow(
+                    label = "隐私与明文窗口",
+                    meta = privacySummary,
+                    chevron = true,
+                    showDivider = true,
+                    onClick = onOpenPrivacy,
+                )
+                ListRow(
+                    label = "同步与加密",
+                    meta = "即将推出",
+                    showDivider = true,
+                    modifier = Modifier.alpha(PLACEHOLDER_ROW_ALPHA),
+                )
+                ListRow(
+                    label = "关于与更新",
+                    meta = "版本 ${BuildConfig.VERSION_NAME}",
+                    chevron = true,
+                    showDivider = true,
+                    onClick = onOpenAbout,
+                )
             }
-            GlassStrip(
-                title = "外观与动效",
-                meta = themeMode.label,
-                chevron = true,
-                onClick = { showAppearance = true },
-            )
-            Spacer(Modifier.height(Space.sm))
-            // V2.89：S15 落地 → 从「即将推出」占位行改为可点行（本地到期提醒）
-            GlassStrip(
-                title = "唤醒与提醒",
-                meta = if (reminderOn) {
-                    // 2026-12-22 · C2：摘要带上可调的提醒时刻（与 S15 屏一致）
-                    "到期提醒 · 每天 ${reminderHour.toString().padStart(2, '0')}:00 汇总"
-                } else {
-                    "到期提醒已关闭"
-                },
-                chevron = true,
-                onClick = onOpenReminder,
-            )
-            Spacer(Modifier.height(Space.sm))
-            // V2.73：S17 落地 → 从「即将推出」占位行改为可点行；meta = 两档开关摘要
-            GlassStrip(
-                title = "隐私与明文窗口",
-                meta = privacySummary,
-                chevron = true,
-                onClick = onOpenPrivacy,
-            )
-            Spacer(Modifier.height(Space.sm))
-            GlassStrip(
-                title = "同步与加密",
-                meta = "即将推出",
-                modifier = Modifier.alpha(PLACEHOLDER_ROW_ALPHA),
-            )
-            Spacer(Modifier.height(Space.sm))
-            GlassStrip(
-                title = "关于与更新",
-                meta = "版本 ${BuildConfig.VERSION_NAME}",
-                chevron = true,
-                onClick = onOpenAbout,
-            )
 
             Spacer(Modifier.height(Space.xxl))
         }

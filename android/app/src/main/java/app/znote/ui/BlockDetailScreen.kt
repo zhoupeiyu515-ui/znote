@@ -70,10 +70,13 @@ import app.znote.theme.BottomBarSecondaryButton
 import app.znote.theme.ZNoteEmptyState
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
+import app.znote.theme.GlassSurface
 import app.znote.theme.IconSize
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.PropChip
 import app.znote.theme.PropRow
+import app.znote.theme.PropRowDivider
+import app.znote.theme.RoundIconButton
 import app.znote.theme.SearchSlot
 import app.znote.theme.SectionLabel
 import app.znote.theme.Space
@@ -356,7 +359,11 @@ fun BlockDetailScreen(
     if (uiState is BlockDetailUiState.Missing) {
         GlassBackdrop(modifier = Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                ZNoteTopBar(title = "条目", onBack = onBack)
+                ZNoteTopBar(
+                    title = "条目",
+                    onBack = onBack,
+                    modifier = Modifier.padding(horizontal = Space.page),
+                )
                 ZNoteEmptyState(
                     title = "内容不存在",
                     description = "它可能在回收站里",
@@ -371,7 +378,11 @@ fun BlockDetailScreen(
     if (d == null) {
         GlassBackdrop(modifier = Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                ZNoteTopBar(title = "条目", onBack = onBack)
+                ZNoteTopBar(
+                    title = "条目",
+                    onBack = onBack,
+                    modifier = Modifier.padding(horizontal = Space.page),
+                )
                 // 加载态不再是一片空白（V2.67）
                 Text(
                     text = "加载中…",
@@ -407,17 +418,14 @@ fun BlockDetailScreen(
             ZNoteTopBar(
                 title = def?.label ?: "条目",
                 onBack = onBack,
+                modifier = Modifier.padding(horizontal = Space.page),
                 trailing = {
-                    Box {
-                        ZNoteIconView(
-                            icon = ZNoteIcon.MORE,
-                            size = IconSize.medium,
-                            tint = palette.textSecondary,
-                            modifier = Modifier
-                                .clickable { sheet = DetailSheet.Menu }
-                                .padding(Space.sm),
-                        )
-                    }
+                    // 黑白墨稿 05：更多收进白圆钮（`.roundbtn`）
+                    RoundIconButton(
+                        icon = ZNoteIcon.MORE,
+                        onClick = { sheet = DetailSheet.Menu },
+                        contentDescription = "更多",
+                    )
                 },
             )
 
@@ -434,7 +442,7 @@ fun BlockDetailScreen(
                     style = ZNoteType.BodySmall,
                     color = palette.textSecondary,
                     // ⚠️ 此前没有水平内边距 → 文字贴屏幕左缘（V2.67 修）
-                    modifier = Modifier.padding(horizontal = Space.lg),
+                    modifier = Modifier.padding(horizontal = Space.page),
                 )
             }
 
@@ -443,7 +451,7 @@ fun BlockDetailScreen(
                 modifier = Modifier
                     .weight(1f)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = Space.lg),
+                    .padding(horizontal = Space.page),
             ) {
                 // ================================================ 标题区
                 // ⚠️ **标题下方不放任何元信息**（原型 D43 结论）。
@@ -546,11 +554,15 @@ fun BlockDetailScreen(
                 val badgeOrChip = badgeProps + chipProps
                 if (badgeOrChip.isNotEmpty() || rowProps.isNotEmpty()) {
                     Spacer(Modifier.height(Space.lg))
-                    ZNoteDivider()
-                    Spacer(Modifier.height(Space.xs))
+
+                    // 黑白墨稿 05 `.attr`：属性区 = 一张白卡（行间 1dp 发丝线）
+                    GlassSurface(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)) {
+                    var emitted = 0
 
                     // ---- 胶囊区：Badge（状态）· Chip（标签）----
                     for (prop in badgeProps) {
+                        if (emitted++ > 0) PropRowDivider()
                         val current = values[prop.key]
                         val label = prop.displayLabel(current)
                         PropRow(
@@ -574,6 +586,7 @@ fun BlockDetailScreen(
                         )
                     }
                     for (prop in chipProps) {
+                        if (emitted++ > 0) PropRowDivider()
                         val current = values[prop.key]
                         val tags = (current as? Value.Tags)?.v.orEmpty()
                         PropRow(
@@ -600,6 +613,7 @@ fun BlockDetailScreen(
 
                     // ---- 详情区：Row / Counter ----
                     for (prop in rowProps) {
+                        if (emitted++ > 0) PropRowDivider()
                         // ⚠️ **`Ref` 属性单独渲染**（T-P0-07）——
                         //    原始值是**块 id 列表**，对人类无意义（`core-model/src/export.rs:650`）
                         //    → 显示**实时解析**的标题（`SPEC-editor.md` §3.6.5）。
@@ -629,6 +643,8 @@ fun BlockDetailScreen(
                             onClick = { sheet = DetailSheet.ValueEditor(prop, current) },
                         )
                     }
+                    } // Column
+                    } // GlassSurface
                 }
 
                 // ================================================ 关联区（**真反向链接** · T-P0-07）

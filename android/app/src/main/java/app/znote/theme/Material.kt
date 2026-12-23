@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -167,9 +168,19 @@ fun TextLabel(
     )
 }
 /**
+ * 卡片左缘色条 —— 黑白墨稿 `.card.bar::before`（5dp 宽 · 撑满整高）。
+ *
+ * - [Soft] = 浅灰（默认编码：待整理卡片）；
+ * - [Strong] = 深灰（超 3 天 / 超期）。
+ */
+enum class BarAccent { Soft, Strong }
+
+/**
  * 玻璃条 —— 列表项（`GlassSurface` 的变体）。
  *
  * 结构：类型大写标签 + 标题 + 元信息。
+ *
+ * 黑白墨稿：可带**左缘 5dp 色条**（设计稿 `.card.bar::before` · 见 [BarAccent]）。
  */
 @Composable
 fun GlassStrip(
@@ -181,6 +192,8 @@ fun GlassStrip(
     trailing: @Composable (() -> Unit)? = null,
     /** 右侧进入箭头（原型 `.listrow .chev`）—— 列表行可点的提示。 */
     chevron: Boolean = false,
+    /** 左缘 5dp 色条（null = 不画）—— `null` 是大多数卡片。 */
+    accentBar: BarAccent? = null,
     onClick: (() -> Unit)? = null,
 ) {
     val p = LocalZNotePalette.current
@@ -190,8 +203,18 @@ fun GlassStrip(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    // 黑白墨稿 `.card.bar::before`：左缘 5dp 色条（GlassSurface 已按圆角裁切）
+                    .then(
+                        if (accentBar != null) Modifier.drawBehind {
+                            drawRect(
+                                color = if (accentBar == BarAccent.Strong) p.brandAmberInk else p.surfaceSoft,
+                                size = Size(5.dp.toPx(), size.height),
+                            )
+                        } else Modifier,
+                    )
                     .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                    .padding(horizontal = Space.lg, vertical = Space.md),
+                    // 黑白墨稿 `.card{padding:13px 14px}`
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
@@ -199,20 +222,24 @@ fun GlassStrip(
                         TextLabel(text = typeLabel, color = typeColor ?: p.brandCyan)
                         Spacer(Modifier.height(Space.xs))
                     }
-                    // 原型 `.listrow .t1` = 15px；`.t2` = 12.5px 无衬线
+                    // 黑白墨稿 `.card-title`：15.5 / 600；`.card-meta`：11.5 / 辅灰
                     Text(
                         text = title,
-                        style = ZNoteType.Body.copy(fontSize = 15.sp, lineHeight = 21.sp),
+                        style = ZNoteType.Body.copy(
+                            fontSize = 15.5.sp,
+                            lineHeight = 21.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
                         color = p.textPrimary,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (meta != null) {
-                        Spacer(Modifier.height(3.dp))
+                        Spacer(Modifier.height(4.dp))
                         Text(
                             text = meta,
-                            style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
-                            color = p.textSecondary,
+                            style = ZNoteType.Caption.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
+                            color = p.textTertiary,
                         )
                     }
                 }
@@ -249,7 +276,7 @@ fun ZNoteChip(
     // 原型 `.chip`：圆角 12px（--shape-sm）· 高 32px · 字号 13px
     // 未选 = 描边（--outline）+ 无底；选 = --secondary-container 底 + 无描边 + 品牌青字
     val shape = RoundedCornerShape(Radius.control)
-    val bg = if (selected) p.brandCyanWash3 else Color.Transparent
+    val bg = if (selected) p.surfaceSoft else Color.Transparent
     val border = if (selected) Color.Transparent else p.textTertiary
     val ink = if (selected) p.brandCyan else p.textSecondary
     Row(
@@ -296,7 +323,7 @@ fun StateBar(
                 modifier = Modifier
                     .weight(1f)
                     .clip(itemShape)
-                    .background(if (active) p.brandCyanWash3 else Color.Transparent)
+                    .background(if (active) p.surfaceSoft else Color.Transparent)
                     .border(
                         width = 1.dp,
                         color = if (active) p.brandCyanEdge2 else Color.Transparent,
@@ -472,12 +499,14 @@ fun ZNoteButton(
                 shape,
             )
             .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = Space.xl, vertical = 10.dp),
+            // 黑白墨稿 `.primarybtn`：高 48 · 14/600 · 全胶囊
+            .heightIn(min = 48.dp)
+            .padding(horizontal = Space.xl, vertical = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
-            style = ZNoteType.Body.copy(fontWeight = FontWeight.Medium),
+            style = ZNoteType.Body.copy(fontWeight = FontWeight.SemiBold),
             color = if (primary) p.brandOnCyan else p.textPrimary,
         )
     }
@@ -494,15 +523,18 @@ fun SearchSlot(
     onQueryChange: (String) -> Unit,
 ) {
     val p = LocalZNotePalette.current
-    GlassSurface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(Radius.control)) {
+    // 黑白墨稿 `.searchbar`：全胶囊（999）· 左右 14
+    GlassSurface(modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(percent = 50)) {
         Row(
-            modifier = Modifier.padding(horizontal = Space.md, vertical = Space.md),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = Space.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                Modifier
-                    .size(14.dp)
-                    .border(1.5.dp, p.textTertiary, CircleShape),
+            // 黑白墨稿：细线放大镜（设计稿 `.searchbar .ic` 18px · 1.8px 描边）——
+            // 原来这里用 border 画了个空心圆当图标，没有手柄。
+            ZNoteIconView(
+                icon = ZNoteIcon.SEARCH,
+                size = 18.dp,
+                tint = p.textSecondary,
             )
             Spacer(Modifier.width(Space.sm))
             BasicTextField(
@@ -543,10 +575,56 @@ fun SearchSlot(
     }
 }
 /**
- * 自建顶栏 —— **D35**，替代 M3 `TopAppBar`。
+ * 圆形图标按钮 —— 黑白墨稿 `.roundbtn`（子页顶栏的返回 / 更多 / 主操作）。
  *
- * 视觉：返回箭头（可选）+ 衬线标题 + 可选右侧操作 + 底部发丝线。
- * ⚠️ M3 `TopAppBar` 的标题用 `titleMedium`（无衬线）—— D35 一律用自建字阶。
+ * ```
+ * .roundbtn{width:36px;height:36px;border-radius:50%;background:var(--card);color:var(--ink)}
+ * .roundbtn .ic{width:20px;height:20px}
+ * .roundbtn.teal-btn{background:var(--teal);color:#fff}
+ * ```
+ *
+ * @param primary 主操作变体（`.roundbtn.teal-btn`）—— 墨底反白图标
+ */
+@Composable
+fun RoundIconButton(
+    icon: ZNoteIcon,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    primary: Boolean = false,
+) {
+    val p = LocalZNotePalette.current
+    Box(
+        modifier = modifier
+            .size(36.dp)
+            .shadow(
+                elevation = if (primary) 6.dp else 3.dp,
+                shape = CircleShape,
+                clip = false,
+                ambientColor = p.shadowLevel1,
+                spotColor = p.shadowLevel2,
+            )
+            .clip(CircleShape)
+            .background(if (primary) p.brandCyan else p.surfaceRaise)
+            .clickable(onClick = onClick)
+            .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
+        contentAlignment = Alignment.Center,
+    ) {
+        ZNoteIconView(
+            icon = icon,
+            size = 20.dp,
+            tint = if (primary) p.brandOnCyan else p.textPrimary,
+        )
+    }
+}
+/**
+ * 自建顶栏 —— **黑白墨稿 子页顶栏**（2026-12-23；替代 D35 的「← 字符 + 发丝线」）。
+ *
+ * 设计稿 `.topbar`：圆形返回钮（[RoundIconButton] · 36dp 白圆）+ 22/800 小标题 + 右侧单个动作。
+ * **没有底部发丝线** —— 旧实现底部那条线已删。
+ *
+ * ⚠️ 组件自身**不带水平内距**（页面 Column 已有 `padding(horizontal = Space.lg)`）；
+ *    外层没加 padding 的屏（引导页 / 捕获页 / 详情页）传 `modifier = Modifier.padding(horizontal = Space.lg)`。
  */
 @Composable
 fun ZNoteTopBar(
@@ -554,46 +632,35 @@ fun ZNoteTopBar(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     backLabel: String = "返回",
-    backGlyph: String = "←",
+    /** 返回钮里的图标 —— 默认返回箭头；捕获页用 [ZNoteIcon.CLOSE]。 */
+    backIcon: ZNoteIcon = ZNoteIcon.BACK,
     trailing: @Composable (() -> Unit)? = null,
 ) {
     val p = LocalZNotePalette.current
-    Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(TOP_BAR_HEIGHT)
-                .padding(horizontal = Space.lg),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (onBack != null) {
-                // ⚠️ 用文字箭头而不是 M3 图标 —— D35 的图标一律自绘，
-                // 而箭头这种极简图形用字符更省一个 drawable。
-                Text(
-                    text = backGlyph,
-                    style = ZNoteType.Title,
-                    color = p.textSecondary,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(Radius.control))
-                        .clickable(onClick = onBack)
-                        .padding(horizontal = Space.sm, vertical = Space.xs)
-                        .semantics { contentDescription = backLabel },
-                )
-                Spacer(Modifier.width(Space.sm))
-            }
-            Text(
-                text = title,
-                style = ZNoteType.Title,
-                color = p.textPrimary,
-                modifier = Modifier.weight(1f),
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(bottom = 14.dp)
+            .height(44.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            RoundIconButton(
+                icon = backIcon,
+                onClick = onBack,
+                contentDescription = backLabel,
             )
-            trailing?.invoke()
+            Spacer(Modifier.width(10.dp))
         }
-        ZNoteDivider()
+        Text(
+            text = title,
+            style = ZNoteType.Title.copy(letterSpacing = 0.2.sp),
+            color = p.textPrimary,
+            modifier = Modifier.weight(1f),
+        )
+        trailing?.invoke()
     }
 }
-/** 顶栏高度。 */
-private val TOP_BAR_HEIGHT = 56.dp
 /**
  * 发丝线 —— **D35**，替代 M3 `HorizontalDivider`。
  *
@@ -605,7 +672,7 @@ fun ZNoteDivider(modifier: Modifier = Modifier) {
         modifier = modifier
             .fillMaxWidth()
             .height(1.dp)
-            .background(LocalZNotePalette.current.glassHair),
+            .background(LocalZNotePalette.current.surfaceLine),
     )
 }
 

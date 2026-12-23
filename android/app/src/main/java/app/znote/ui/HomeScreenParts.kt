@@ -45,10 +45,12 @@ import app.znote.model.PlanItem
 import app.znote.nav.Motion
 import app.znote.model.PlanText
 import app.znote.model.Value
+import app.znote.theme.BarAccent
 import app.znote.theme.Dock
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
 import app.znote.theme.IconSize
+import app.znote.theme.ListSectionLabel
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Masthead
 import app.znote.theme.PlanCard
@@ -141,7 +143,7 @@ internal fun LazyListScope.queueItems(
                     modifier = Modifier.weight(1f),
                 )
                 Text(
-                    text = "去整理 →",
+                    text = "去整理 ›",
                     style = ZNoteType.BodySmall,
                     color = palette.brandCyan,
                     modifier = Modifier
@@ -153,7 +155,7 @@ internal fun LazyListScope.queueItems(
         }
         // 待整理组不画状态点（状态恒为「收集箱」，与分组名同义 —— V2.68 去冗余）
         items(tidyOnly.take(TIDY_PREVIEW_LIMIT), key = { "tidy-${it.id}" }) { summary ->
-            BlockCard(summary, onOpen, showStatus = false)
+            BlockCard(summary, onOpen, showStatus = false, accentBar = BarAccent.Soft)
         }
         if (tidyOnly.size > TIDY_PREVIEW_LIMIT) {
             item(key = "tidy-more") {
@@ -222,10 +224,17 @@ internal fun CountLink(text: String, onClick: () -> Unit) {
  *    两者都空才显示占位。
  */
 @Composable
-internal fun BlockCard(item: BlockSummary, onOpen: (String) -> Unit, showStatus: Boolean = true) {
+internal fun BlockCard(
+    item: BlockSummary,
+    onOpen: (String) -> Unit,
+    showStatus: Boolean = true,
+    /** 左缘 5dp 色条（黑白墨稿 `.card.bar`）—— 待整理卡默认浅灰。 */
+    accentBar: BarAccent? = null,
+) {
     GlassStrip(
         title = item.title.ifBlank { item.body.ifBlank { "（无内容）" } },
         meta = relativeTime(item.updatedAt),
+        accentBar = accentBar,
         onClick = { onOpen(item.id) },
         trailing = {
             if (showStatus && item.status != null) {
@@ -260,39 +269,24 @@ internal fun AppearanceDialog(
             ZNoteDialogTextAction(text = "关闭", onClick = onDismiss)
         },
         content = {
+            // 黑白墨稿 09：主题 = 一条全宽三段（跟随系统 / 浅色 / 深色）
+            val modes = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
             Column(modifier = Modifier.fillMaxWidth()) {
-                Text(
-                    text = "深色是玻璃材质的主场；浅色版是另一套材质，不是反色。",
-                    style = ZNoteType.Body,
-                    color = palette.textSecondary,
-                    modifier = Modifier.padding(bottom = Space.md),
+                ListSectionLabel("主题")
+                SegmentedControl(
+                    items = modes.map { it.label },
+                    selectedIndex = modes.indexOf(current),
+                    onSelect = { idx ->
+                        onSelect(modes[idx])
+                        onDismiss()
+                    },
                 )
-                for (mode in ThemeMode.entries) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onSelect(mode)
-                                onDismiss()
-                            }
-                            .padding(vertical = Space.sm),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = mode.label,
-                            style = ZNoteType.Body,
-                            color = if (mode == current) palette.brandCyan else palette.textPrimary,
-                        )
-                        if (mode == current) {
-                            Spacer(Modifier.weight(1f))
-                            Text(
-                                text = "当前",
-                                style = ZNoteType.Caption,
-                                color = palette.brandCyan,
-                            )
-                        }
-                    }
-                }
+                Text(
+                    text = "深色只换明度，不换材质。",
+                    style = ZNoteType.Caption,
+                    color = palette.textTertiary,
+                    modifier = Modifier.padding(top = Space.sm),
+                )
             }
         },
     )

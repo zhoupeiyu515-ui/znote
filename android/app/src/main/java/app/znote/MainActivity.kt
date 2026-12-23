@@ -17,11 +17,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +40,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import app.znote.capture.CapsuleNotifier
@@ -55,6 +56,7 @@ import app.znote.theme.DockBar
 import app.znote.theme.DockTab
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.LastTouch
+import app.znote.theme.LocalZNotePalette
 import app.znote.theme.SheetOverlay
 import app.znote.theme.Space
 import app.znote.theme.ThemeMode
@@ -62,6 +64,7 @@ import app.znote.theme.ThemeStore
 import app.znote.theme.ZNoteDock
 import app.znote.theme.ZNoteSnackbarHost
 import app.znote.theme.ZNoteTheme
+import app.znote.theme.ZNoteType
 import app.znote.ui.AnimatedSheetHost
 import app.znote.ui.OverlayPortal
 import app.znote.ui.SheetBackdropBlur
@@ -244,15 +247,20 @@ private fun MainContent(
             detail = lastCrash,
             extraInfo = bootStage + (trigramInfo?.let { "\n$it" } ?: ""),
             action = {
-                Button(
-                    onClick = {
-                        CrashReporter.clearLastCrash(context)
-                        crashDismissed = true
-                        crashDetailOpen = false
-                    },
-                ) {
-                    Text("忽略并继续")
-                }
+                // 黑白墨稿 26：次要动作 = 居中文字按钮（原为 M3 Button —— 也顺手清掉一处 M3 控件）
+                val palette = LocalZNotePalette.current
+                Text(
+                    text = "忽略并继续",
+                    style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp),
+                    color = palette.textSecondary,
+                    modifier = Modifier
+                        .clickable {
+                            CrashReporter.clearLastCrash(context)
+                            crashDismissed = true
+                            crashDetailOpen = false
+                        }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                )
             },
         )
         return
