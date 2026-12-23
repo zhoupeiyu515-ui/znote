@@ -1,10 +1,10 @@
 {
-  "versionCode": 22,
-  "versionName": "0.21.1",
+  "versionCode": 23,
+  "versionName": "0.22.0",
   "url": "app-release.apk",
-  "size": 8058236,
-  "sha256": "df2a644857c99adca219c169cbac0f1c6d424bef19bae21472ea56a362daff5d",
+  "size": 8107388,
+  "sha256": "6abea0c8459de9cd86e649441fa1aab01eaf5e20f60ab63e2e4704f23e42a9b4",
   "certSha256": "c46219877a1e3cafdb1843f7caf24fb0f128952f4ab91a446d9979ee0fa8911f",
-  "publishedAt": "2026-12-23T05:17:42Z",
-  "notes": "修底栏未选中图标变实心块的问题（描边被放大 3.8 倍）—— 恢复细线框\n修「我的」页 listcard 偏挤的问题：行高 34→44、字大一号、分组间距放宽"
+  "publishedAt": "2026-12-23T16:23:37Z",
+  "notes": "新增「存储管理」—— 看占用、一键清缓存\n详情底部改为「待整理 / 进行中 / 完成」状态分段\n属性可改值类型与枚举选项；类型可选颜色\n待整理多了「笔记」动作；回收站可删除 / 清空\n新增提前提醒、窗口时长、剪贴板建议\n底栏四个页面切换统一左右平移"
 }
