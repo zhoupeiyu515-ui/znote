@@ -7,7 +7,9 @@ import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalDensity
@@ -144,4 +146,31 @@ object Motion {
     fun sheetOut(): ExitTransition =
         fadeOut(tween(durationMillis = MEDIUM, easing = Accelerate)) +
             slideOutVertically(tween(durationMillis = MEDIUM, easing = Accelerate)) { it }
+
+    // ---------------------------------------------------------- 常规整页 · 左右平移（V2.98）
+    //
+    // 用户要求：整页转场从「交叉淡入 + 8dp」改成 **Alma 手机端那种左右平移**。
+    //   前进：新页整屏从右滑入，旧页向左让位 1/3 屏（叠在新页下面）
+    //   返回：上一页从左侧 1/3 屏外滑回原位，当前页整屏向右滑出（与前进互逆）
+    //
+    // ⚠️ **纯位移，不叠 fadeIn** —— V2.80 踩过的「深色切页顶部闪灰白」根因是
+    //    两页 alpha 同时 < 1 的中间帧透出窗口底色（近白）；左右平移两端始终满不透明、
+    //    屏幕被两页拼接盖满 → 背景恒定不露底。
+    // ⚠️ 时长 / 缓动：`STANDARD`(300ms) + `Standard` 曲线 —— iOS/Alma 手机端 push 的手感。
+
+    /** 常规整页 · **前进**（新页进入）—— 从屏幕右侧整屏滑入。 */
+    fun pageEnter(): EnterTransition =
+        slideInHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { it }
+
+    /** 常规整页 · **前进**（旧页让位）—— 向左退 1/3 屏（新页从右侧盖过来）。 */
+    fun pageExit(): ExitTransition =
+        slideOutHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { -it / 3 }
+
+    /** 常规整页 · **返回**（上一页回来）—— 从左侧 1/3 屏外滑回原位（与 [pageExit] 互逆）。 */
+    fun pagePopEnter(): EnterTransition =
+        slideInHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { -it / 3 }
+
+    /** 常规整页 · **返回**（当前页退出）—— 整屏向右滑出（与 [pageEnter] 互逆）。 */
+    fun pagePopExit(): ExitTransition =
+        slideOutHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { it }
 }

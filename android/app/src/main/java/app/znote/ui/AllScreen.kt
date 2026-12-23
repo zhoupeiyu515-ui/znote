@@ -1,5 +1,7 @@
 package app.znote.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SizeTransform
@@ -50,7 +52,10 @@ import app.znote.data.NoteStore
 import app.znote.model.PlanText
 import app.znote.nav.Motion
 import app.znote.nav.PresetViews
-import app.znote.theme.Dock
+import app.znote.theme.DockBar
+import app.znote.theme.SegmentedControl
+import app.znote.theme.ZNoteIconView
+import app.znote.theme.IconSize
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
 import app.znote.theme.LocalZNotePalette
@@ -149,6 +154,8 @@ fun AllScreen(
     initialQuery: String? = null,
     /** 未落地的入口（按类型 →「画布 →」）要能明说 —— 不做死按钮。 */
     snackbar: SnackbarController,
+    /** 右上铃铛 → 提醒（黑白墨稿：一级页统一刊头）。 */
+    onOpenReminder: () -> Unit = {},
 ) {
     var blocks by remember { mutableStateOf<List<BlockSummary>>(emptyList()) }
     /**
@@ -291,7 +298,7 @@ fun AllScreen(
                 .navigationBarsPadding()
                 .padding(horizontal = Space.lg)
                 // 底栏是浮层 —— 内容必须让出它的高度，否则最后几条被压住
-                .padding(bottom = Dock.height + Dock.bottomMargin + Space.md),
+                .padding(bottom = DockBar.containerHeight + DockBar.bottomMargin + Space.md),
         ) {
             Spacer(Modifier.height(Space.md))
 
@@ -329,6 +336,21 @@ fun AllScreen(
                     else -> "「${PresetViews.labelOf(currentViewId)}」· ${blocks.size} 条" +
                         (if (recentViewTruncated) " · 仅显示最近 $RECENT_VIEW_LIMIT 条" else "")
                 },
+                trailing = {
+                    // 黑白墨稿：右上一颗裸细线铃铛（提醒入口，同今日 / 待整理）
+                    Box(
+                        modifier = Modifier
+                            .clickable { onOpenReminder() }
+                            .semantics { contentDescription = "提醒" }
+                            .padding(Space.xs),
+                    ) {
+                        ZNoteIconView(
+                            icon = ZNoteIcon.BELL,
+                            size = IconSize.medium,
+                            tint = palette.textPrimary,
+                        )
+                    }
+                },
             )
 
             Spacer(Modifier.height(Space.md))
@@ -352,28 +374,24 @@ fun AllScreen(
             // ⚠️ V2.67：**搜索态下隐藏视图 chips** —— 搜索态优先渲染（见下方 AnimatedContent），
             //    此前 chips 仍可点 → 点了重播转场 + 重查库，但画面不变（空点一下）。
             if (!searching) {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-                    item(key = "tab-timeline") {
-                        ZNoteChip(
-                            text = "时间线",
-                            selected = activeTab == "timeline",
-                            onClick = { selectView(TIMELINE_VIEW) },
-                        )
-                    }
-                    item(key = "tab-by-type") {
-                        ZNoteChip(
-                            text = "按类型",
-                            selected = activeTab == BY_TYPE_VIEW,
-                            onClick = { selectView(BY_TYPE_VIEW) },
-                        )
-                    }
-                    item(key = "tab-filter") {
-                        ZNoteChip(
-                            text = "筛选 ▾",
-                            selected = activeTab == "filter",
-                            onClick = { selectView(lastFilterView) },
-                        )
-                    }
+                // 黑白墨稿 03：三视图 = 居中窄分段（原 ZNoteChip 行）
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    SegmentedControl(
+                        items = listOf("时间线", "按类型", "筛选"),
+                        selectedIndex = when (activeTab) {
+                            "timeline" -> 0
+                            BY_TYPE_VIEW -> 1
+                            else -> 2
+                        },
+                        fillWidth = false,
+                        onSelect = { idx ->
+                            when (idx) {
+                                0 -> selectView(TIMELINE_VIEW)
+                                1 -> selectView(BY_TYPE_VIEW)
+                                else -> selectView(lastFilterView)
+                            }
+                        },
+                    )
                 }
 
                 // ---- 「筛选」tab 下的预置视图 chips（原型：进 filter 才显示 presets）----

@@ -1,5 +1,13 @@
 package app.znote.ui
 
+import app.znote.theme.ZNoteIconView
+import app.znote.theme.ZNoteIcon
+import app.znote.theme.IconSize
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,7 +40,7 @@ import app.znote.data.DEFAULT_TRASH_VISIBLE_DAYS
 import app.znote.data.NoteStore
 import app.znote.data.PrivacyStore
 import app.znote.data.ReminderPrefs
-import app.znote.theme.Dock
+import app.znote.theme.DockBar
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
 import app.znote.theme.GlassSurface
@@ -138,13 +146,30 @@ fun MeScreen(
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Space.lg)
-                .padding(bottom = Dock.height + Dock.bottomMargin + Space.md),
+                .padding(bottom = DockBar.containerHeight + DockBar.bottomMargin + Space.md),
         ) {
             Spacer(Modifier.height(Space.md))
 
             // 原型 `.mast`：h1「我的」（D44：副标整行删掉 → 身份卡承载）
             // V2.62：与今日屏同款 —— 眉标 + 编号已去掉
-            Masthead(title = "我的")
+            Masthead(
+                title = "我的",
+                trailing = {
+                    // 黑白墨稿：右上一颗裸细线铃铛（提醒入口，与今日 / 待整理 / 全部一致）
+                    Box(
+                        modifier = Modifier
+                            .clickable { onOpenReminder() }
+                            .semantics { contentDescription = "提醒" }
+                            .padding(Space.xs),
+                    ) {
+                        ZNoteIconView(
+                            icon = ZNoteIcon.BELL,
+                            size = IconSize.medium,
+                            tint = palette.textPrimary,
+                        )
+                    }
+                },
+            )
 
             // ---- 身份卡（D44）：单张玻璃卡，不是多行 ----
             Spacer(Modifier.height(Space.sm))

@@ -159,12 +159,24 @@ internal fun TypeRowCard(
 }
 
 /**
- * 类型色 —— 按**显示顺序**循环取色（青 / 绿 —— V2.63：琥珀已回收）。
+ * 类型色（**数据色**）—— 6 个固定彩点（取自 `prototype/redesign-v2/black-white.html` 的数据色板）。
+ *
+ * ⚠️ 黑白墨稿里界面色全是墨 / 灰，**彩色只留两处**：危险红 + 这里的类型数据色（只做小圆点）。
+ *    它是「数据」不是 UI 配色 → **不随主题明暗变化**（原先是 brandCyan/brandGreen 循环，
+ *    色板变灰阶后只剩墨和灰两色，数据色就没了）。
  */
+internal val TypeDataColors = listOf(
+    Color(0xFF1E7A6C), // 青
+    Color(0xFFD08F3C), // 橙
+    Color(0xFF8C7BB8), // 紫
+    Color(0xFF6E9E7E), // 绿
+    Color(0xFF6B8DB8), // 蓝
+    Color(0xFFC78A9A), // 粉
+)
+
 @Composable
 internal fun typeColor(index: Int): Color {
-    val p = LocalZNotePalette.current
-    val palette = listOf(p.brandCyan, p.brandGreen)
+    val palette = TypeDataColors
     return palette[index % palette.size]
 }
 

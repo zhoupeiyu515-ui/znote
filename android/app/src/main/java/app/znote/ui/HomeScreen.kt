@@ -46,7 +46,7 @@ import app.znote.model.PlanStatus
 import app.znote.nav.Motion
 import app.znote.model.PlanText
 import app.znote.model.Value
-import app.znote.theme.Dock
+import app.znote.theme.DockBar
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
 import app.znote.theme.IconSize
@@ -361,7 +361,7 @@ fun HomeScreen(
                     .navigationBarsPadding()
                     .padding(horizontal = Space.lg)
                     // 底栏是浮层 —— 列表最后一条必须能滚到它上面（不被药丸压住）
-                    .padding(bottom = Dock.height + Dock.bottomMargin + Space.md),
+                    .padding(bottom = DockBar.containerHeight + DockBar.bottomMargin + Space.md),
             ) {
                 Spacer(Modifier.height(Space.md))
 
@@ -401,20 +401,18 @@ fun HomeScreen(
                         }
                     },
                     trailing = {
-                        // 铃铛 = 提醒入口（原型 `:2646`）。功能未落地 → 明说，不做死按钮。
+                        // 铃铛 = 提醒入口；黑白墨稿：裸细线铃铛（无圆底）、墨色
                         Box(
                             modifier = Modifier
-                                .clip(CircleShape)
-                                .background(palette.fillWeak3)
-                                // V2.89：S15 落地 —— 铃铛不再弹「即将推出」，直接进「唤醒与提醒」
+                                // V2.89：S15 落地 —— 直接进「唤醒与提醒」
                                 .clickable { onOpenReminder() }
                                 .semantics { contentDescription = "提醒" }
-                                .padding(Space.sm),
+                                .padding(Space.xs),
                         ) {
                             ZNoteIconView(
                                 icon = ZNoteIcon.BELL,
-                                size = IconSize.small,
-                                tint = palette.textSecondary,
+                                size = IconSize.medium,
+                                tint = palette.textPrimary,
                             )
                         }
                     },
@@ -436,35 +434,31 @@ fun HomeScreen(
                     //    ⚠️ **只改 UI 文案**：`type_def` 里 `inbox` 的 label「收集箱」（数据层）
                     //    与 `statusLabel("inbox")`（状态值显示名）**不动** —— 改数据层 label 会牵动
                     //    老库迁移 / 测试 / 导出格式（成本远大于收益）。
+                    // 黑白墨稿（2026-12-23）：四格数字统一主色（墨）—— 原来的「完成 = 绿」在灰阶
+                    //    色板里会变成深灰，和另外三格的墨黑不一致 → 统一走 brandCyan。
                     StatTile(capturedToday.toString(), "今日捕获", palette.brandCyan, Modifier.weight(1f))
                     StatTile(counts.first.toString(), "待整理", palette.brandCyan, Modifier.weight(1f))
                     StatTile(counts.second.toString(), "进行中", palette.brandCyan, Modifier.weight(1f))
-                    StatTile(counts.third.toString(), "完成", palette.brandGreen, Modifier.weight(1f))
+                    StatTile(counts.third.toString(), "完成", palette.brandCyan, Modifier.weight(1f))
                 }
 
-                Spacer(Modifier.height(Space.xs))
-
-                // 7 日滚动日均（原型 `:1961`）—— 用固定 Locale，避免不同区域的小数点变形
-                Text(
-                    text = "近 7 日 $capturedLast7Days 条 · 日均 ${
-                        String.format(Locale.US, "%.1f", capturedLast7Days / 7.0)
-                    }",
-                    style = ZNoteType.Caption,
-                    color = palette.textTertiary,
-                )
-
+                // 黑白墨稿（2026-12-23）：设计稿没有「近 7 日 · 日均」这行 → 移除（页面更干净）
                 Spacer(Modifier.height(Space.lg))
 
                 // -------------------------------------------------- 分段控件
-                SegmentedControl(
-                    items = TodayTab.entries.map { it.label },
-                    selectedIndex = tab.ordinal,
-                    // V2.77：手动切过 → 记下来（智能默认页签只在这一位为 false 时才可能改）
-                    onSelect = {
-                        tab = TodayTab.entries[it]
-                        tabChosen = true
-                    },
-                )
+                // 黑白墨稿：分段控件居中、只包内容宽（不是全宽）
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    SegmentedControl(
+                        items = TodayTab.entries.map { it.label },
+                        selectedIndex = tab.ordinal,
+                        fillWidth = false,
+                        // V2.77：手动切过 → 记下来（智能默认页签只在这一位为 false 时才可能改）
+                        onSelect = {
+                            tab = TodayTab.entries[it]
+                            tabChosen = true
+                        },
+                    )
+                }
 
                 Spacer(Modifier.height(Space.md))
 

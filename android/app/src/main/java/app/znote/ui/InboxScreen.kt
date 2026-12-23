@@ -47,7 +47,8 @@ import androidx.compose.ui.unit.sp
 import app.znote.data.BlockSummary
 import app.znote.data.NoteStore
 import app.znote.model.Value
-import app.znote.theme.Dock
+import app.znote.theme.DockBar
+import app.znote.theme.SegmentedControl
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
 import app.znote.theme.GlassSurface
@@ -293,7 +294,7 @@ fun InboxScreen(
                 .statusBarsPadding()
                 .navigationBarsPadding()
                 .padding(horizontal = Space.lg)
-                .padding(bottom = Dock.height + Dock.bottomMargin + Space.md),
+                .padding(bottom = DockBar.containerHeight + DockBar.bottomMargin + Space.md),
         ) {
             Spacer(Modifier.height(Space.md))
 
@@ -311,17 +312,16 @@ fun InboxScreen(
                         if (oldest != null) " · 最早的 $oldest" else ""
                 },
                 trailing = {
+                    // 黑白墨稿：裸细线铃铛（无圆底）、墨色（与今日屏同一处理）
                     Box(
                         modifier = Modifier
-                            .clip(CircleShape)
-                            .background(palette.fillWeak3)
                             .clickable { onOpenReminder() }
-                            .padding(Space.sm),
+                            .padding(Space.xs),
                     ) {
                         ZNoteIconView(
                             icon = ZNoteIcon.BELL,
-                            size = IconSize.small,
-                            tint = palette.textSecondary,
+                            size = IconSize.medium,
+                            tint = palette.textPrimary,
                         )
                     }
                 },
@@ -332,37 +332,22 @@ fun InboxScreen(
                 return@Column
             }
 
-            // ---- 筛选行：全部 N / 超过 3 天 · M（原型 `.tidyfilters`）+ 右端「批量」（V2.76）----
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Space.sm),
-            ) {
-                LazyRow(
-                    modifier = Modifier.weight(1f),
-                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
-                ) {
-                    item(key = "filter-all") {
-                        InboxFilterPill(
-                            text = "全部 ${items.size}",
-                            selected = !onlyOverdue,
-                            onClick = { onlyOverdue = false },
-                        )
-                    }
-                    item(key = "filter-over") {
-                        InboxFilterPill(
-                            text = "超过 3 天 · $overdueCount",
-                            selected = onlyOverdue,
-                            onClick = { onlyOverdue = true },
-                        )
-                    }
+            // ---- 筛选：居中窄分段（黑白墨稿 02：全部 N | 超过 3 天 · M）+ 右端「批量」----
+            // 「批量」是设计稿之外的既有功能入口（V2.76 多选），保留在右端不滚。
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Box(modifier = Modifier.align(Alignment.Center)) {
+                    SegmentedControl(
+                        items = listOf("全部 ${items.size}", "超过 3 天 · $overdueCount"),
+                        selectedIndex = if (onlyOverdue) 1 else 0,
+                        fillWidth = false,
+                        onSelect = { onlyOverdue = it == 1 },
+                    )
                 }
-                // ⚠️ 筛选 chip 横滑、这一颗**钉在右端不滚** —— 它是多选的唯一显式入口
-                //    （V2.67 只留了卡片右上的选择圈 → 走查里没找到多选）。
                 InboxFilterPill(
                     text = "批量",
                     selected = batchMode,
                     onClick = { if (batchMode) exitSelection() else batchMode = true },
+                    modifier = Modifier.align(Alignment.CenterEnd),
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -422,7 +407,7 @@ fun InboxScreen(
                 //    dock 上方 32px 左右、压住底栏 tab 区（实测点「取消」会点到「我的」）
                 .navigationBarsPadding()
                 .padding(horizontal = Space.lg)
-                .padding(bottom = Dock.height + Dock.bottomMargin + Space.md),
+                .padding(bottom = DockBar.containerHeight + DockBar.bottomMargin + Space.md),
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut(),
         ) {
@@ -512,11 +497,12 @@ private fun InboxFilterPill(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val p = LocalZNotePalette.current
     val shape = RoundedCornerShape(percent = 50)
     Box(
-        modifier = Modifier
+        modifier = modifier
             .clip(shape)
             .background(if (selected) p.brandCyanWash3 else Color.Transparent)
             .border(1.dp, if (selected) Color.Transparent else p.glassHair, shape)

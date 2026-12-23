@@ -1,6 +1,6 @@
 # Z-Note · 设计系统（DESIGN-ui）
 
-> **状态**：v3.0，2026-11-08
+> **状态**：v4.0，2026-12-23（**D70 黑白墨稿 · 现行**；§0–§4 里「玻璃 / 彩色品牌色 / 衬线标题 / 等宽数字」的表述是 D35 时代的历史）
 > **性质**：**视觉与交互层**规范 —— 定义"用什么组件、哪些地方自己定"
 > **边界**：不涉及架构与数据模型（见 [`SPEC-core-model.md`](SPEC-core-model.md) / [`SPEC-core-crypto.md`](SPEC-core-crypto.md)），
 > 也不涉及产品定位与取舍（见 [`PRODUCT-plan.md`](PRODUCT-plan.md)）
@@ -10,6 +10,16 @@
 > **原型**：`archive/design-2026-11/dir-16.html`（深色）· `archive/design-2026-11/dir-17.html`（浅色）
 
 ---
+
+> ## ⚠️ 2026-12-23 · D70 黑白墨稿（**现行**）
+>
+> D35 的「玻璃材质 + 彩色品牌色板 + 衬线标题 + 等宽数字」已被 **D70** 取代。现行：
+> - **材质**：纸感 —— 暖米白底 `Surface.Base`（浅 `#F5F1E8` / 深 `#16150F`）+ 纯白卡 + 轻影；玻璃配方（渐变舞台 / 光斑 / 玻璃面 / 噪点）已删。
+> - **颜色**：界面只剩墨色明度阶梯（墨 `#1A1915` / 中灰 `#6A665C` / 辅灰 `#7E7A6E` / 浅灰 `#D9D4C6` / 浅底 `#E8E3D6`）；彩色只留两处 —— **危险红**（浅 `#AD3B28` / 深 `#E8806A`）与**类型数据色**（6 彩点 `TypeDataColors`，不随主题变）。
+> - **字阶**：`Display` 30/800 · `Title` 22/800 · `Numeral` 23/800 改无衬线粗体（其余 5 级不变）。
+> - **底栏**：D 款 —— 整条胶囊 56 + 顶部压痕（fillet 17 · 起弧 s=38）+ 嵌圆 ⌀42（`DockBar.*` 几何 token）；选中态 v2 = 30dp 墨黑圆角块内反白图标 + 文字墨黑。
+> - 27 屏设计稿：`prototype/redesign-v2/black-white.html`；改动记录：`CHANGELOG.md` **V2.100**；决策：`DESIGN-decisions.md` **D70**。
+
 
 ## 0 · 设计体系（**D35**）
 
@@ -405,3 +415,4 @@ docs/design-motion.json                           ← 动效 token（与 token �
 | v1 | 2026-11-05 | 初版。**浅色纸质感**基调；颜色 / 排版 / 间距 / 圆角四类 token；6 个基础组件；8 个自绘图标；深色"夜间纸张"策略；无障碍基线 |
 | v2.0 | 2026-11-05 | **D30 反转**：全面改为 **Material Design 3 + Material You 动态取色**。放弃纸质感全套。保留三样：间距 token、状态语义色、`StatusDot` / `SectionLabel`。`design-tokens.json` 简化为「状态色 + 尺寸」 |
 | **v3.0** | 2026-11-08 | **D35 反转（视觉层）**：改为**固定品牌色板 + 全自建组件 + 自建字阶 + 玻璃材质**，深浅两套并行。撤销 Material You 与 M3 视觉规范（交互层保留）。`design-tokens.json` 升 v3.0.0（67 token × 2 套 + 5 级字阶 + 16 个尺寸）；新增 `tools/gen_color_kt.py` 生成器；门禁扩展到颜色 / 字阶 / 尺寸三段双向断言。新增组件：`GlassSurface` / `GlassStrip` / `GlassBackdrop` / `Masthead` / `StatTile` / `SearchSlot` / `ZNoteChip` / `StateBar` / `ZNoteDock` / `CaptureFab`。新增 §4 平台限制说明与 §6 无障碍补齐清单 |
+| **v4.0** | **2026-12-23** | **D70 视觉换代：黑白墨稿** —— 纸感（`Surface.Base` + 白卡 + 轻影）取代玻璃材质；界面色改墨色明度阶梯，彩色只留危险红 + 类型数据色（6 彩点）；字阶 Display 30/800 · Title 22/800 · Numeral 23/800 改无衬线；底栏 D 款（胶囊 56 + 压痕 + 嵌圆 ⌀42 · `DockBar.*`）+ v2 选中（墨块反白图标）；`SegmentedControl` 白轨道 + 浅灰选中块；13 个色值受对比度门禁回写微调。完整设计稿 `prototype/redesign-v2/black-white.html`（27 屏） |

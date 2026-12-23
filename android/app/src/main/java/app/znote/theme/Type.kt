@@ -36,14 +36,14 @@ import androidx.compose.ui.unit.sp
  */
 object ZNoteType {
 
-    /** 刊头主标题 —— 34sp / 38sp / 600 / 衬线。 */
-    val Display = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold, fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = 0.em)
+    /** 刊头主标题 —— 30sp / 38sp / 800 / 无衬线（黑白墨稿 · 2026-12-23：原衬线 34）。 */
+    val Display = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, lineHeight = 38.sp, letterSpacing = 0.em)
 
-    /** 顶栏标题 —— 19sp / 28sp / 600 / 衬线。 */
-    val Title = TextStyle(fontFamily = FontFamily.Serif, fontWeight = FontWeight.SemiBold, fontSize = 19.sp, lineHeight = 28.sp, letterSpacing = 0.em)
+    /** 顶栏标题 —— 22sp / 30sp / 800 / 无衬线（黑白墨稿 · 2026-12-23：原衬线 19）。 */
+    val Title = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.ExtraBold, fontSize = 22.sp, lineHeight = 30.sp, letterSpacing = 0.em)
 
-    /** 数字与时间 —— 24sp / 26sp / 500 / 等宽（等宽保证列对齐）。 */
-    val Numeral = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Medium, fontSize = 24.sp, lineHeight = 26.sp, letterSpacing = 0.em)
+    /** 数字与时间 —— 23sp / 26sp / 800 / 无衬线（黑白墨稿：数字用粗黑，不再等宽）。 */
+    val Numeral = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.ExtraBold, fontSize = 23.sp, lineHeight = 26.sp, letterSpacing = 0.em)
 
     /** 次级标题 —— 15sp / 22sp / 600 / 无衬线。 */
     val Subtitle = TextStyle(fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, lineHeight = 22.sp, letterSpacing = 0.em)

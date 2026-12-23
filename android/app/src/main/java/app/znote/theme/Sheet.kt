@@ -82,15 +82,29 @@ fun ZNoteSheet(
     // ⚠️ **返回键关闭** —— 与 M3 `ModalBottomSheet` 的交互模型一致（D35 只管视觉层）。
     BackHandler(onBack = onDismiss)
 
+    // 宿主的进退场进度（V2.97 · 来自 {@link LocalSheetProgress}）：null = 无宿主 → 静止展开
+    val hostProgress = LocalSheetProgress.current
+    // 遮罩色：背景已被虚化（API 31+ 且由宿主驱动）时减淡
+    val scrim = sheetScrimColor()
+
     Box(
         modifier = modifier
             .fillMaxSize()
             // ⚠️ 键盘弹出时整块面板跟着顶上去（「记一条」半屏带输入框）
             .imePadding()
-            // ⚠️ **遮罩**：点外面 = 关闭（原型 `.scrim{...onclick="closeSheet()"}`）。
-            .background(p.overlayScrim)
+            // ⚠️ **点外面 = 关闭**（原型 `.scrim{...onclick="closeSheet()"}`）。
             .clickable(onClick = onDismiss),
     ) {
+        // ---- 遮罩层（独立一层）----
+        // ⚠️ **原地淡入淡出**（V2.96）—— 此前遮罩是根 Box 的 background，被宿主的
+        //    slide 动画一起带着上下滑：按返回时整块灰幕跟着面板往下走（用户反馈
+        //    「灰色背景跟着一起消失，很别扭」）。现在只有面板位移，遮罩只变 alpha。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = hostProgress?.value ?: 1f }
+                .background(scrim),
+        )
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -111,7 +125,10 @@ fun ZNoteSheet(
                 .navigationBarsPadding()
                 .graphicsLayer {
                     // ⚠️ **位移用 `translationY`** —— 不改 layout（否则内容每帧重新测量 → 卡顿）。
-                    translationY = dragOffset.value
+                    // 进退场：进度 0 → 1 从屏底滑上来（自身高度 = 完全藏在屏底之下）；
+                    // 无宿主（null）只剩拖拽位移，静止展开。
+                    val shown = hostProgress?.value ?: 1f
+                    translationY = dragOffset.value + (1f - shown) * size.height
                 }
                 .pointerInput(Unit) {
                     detectVerticalDragGestures(

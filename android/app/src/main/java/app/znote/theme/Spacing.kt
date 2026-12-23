@@ -191,3 +191,31 @@ object Dock {
     /** 24dp —— 药丸圆角（**切角胶囊**：小于高度一半 40dp，不是完全胶囊）。 */
     val pillRadius = 24.dp
 }
+
+
+/**
+ * 底栏 · 黑白墨稿 D 款几何（2026-12-23）——
+ *
+ * 设计稿 `prototype/redesign-v2/black-white.html`（320dp 基准）：
+ * - 整条完整胶囊 56 高（圆角 28 = 全圆角），在容器里下移 14（容器高 72）
+ * - 中央圆 ⌀42，圆顶在容器 y=12（只比胶囊顶高 2）；圆底 y=54，离胶囊底 16
+ * - 胶囊顶边在圆两侧被压出内凹弧（fillet 半径 17）→ 见 Dock.kt `dockBarOutline`
+ * - ⚠️ 旧的 `Dock.*` 仍服务 legacy 原型（HTML）的几何，**不要混用**
+ */
+object DockBar {
+    val height = 56.dp
+    val radius = 28.dp
+    val top = 14.dp
+    val fabDiameter = 42.dp
+    val fabTop = 12.dp
+    val pressRadius = 17.dp
+    val containerHeight = 72.dp
+    val sideMargin = 14.dp
+    val bottomMargin = 16.dp
+    val tabIconSize = 24.dp
+    val tabIconSelectedSize = 22.dp
+    val tabBadgeSize = 30.dp
+    val tabBadgeRadius = 10.dp
+    val tabLabelSize = 10.6.dp
+    val fabIconSize = 20.dp
+}

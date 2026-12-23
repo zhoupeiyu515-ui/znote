@@ -1757,12 +1757,15 @@ fn legacy_语义变量_已映射到品牌token() {
         }
     }
 
-    // ---- 2. --primary 必须是品牌青 ----
-    let primary = "--primary:#0E6B7EFF;";
+    // ---- 2. --primary 必须是主强调色（值随 design-tokens.json 的 Brand.Cyan.light 走）----
+    let (colors, _, _) = read_json_tokens();
+    let cyan = colors
+        .get("Brand.Cyan")
+        .expect("design-tokens.json 必须有 Brand.Cyan");
+    let primary = format!("--primary:#{};", argb_to_css_hex(&cyan.light));
     assert!(
-        html.contains(primary),
-        "legacy 的 --primary 应为品牌青 `{primary}` —— \
-         M3 语义变量保留命名但值必须来自 design-tokens.json"
+        html.contains(&primary),
+        "legacy 的 --primary 应等于 design-tokens.json 的 Brand.Cyan.light（`{primary}`）—— M3 语义变量保留命名但值必须来自 design-tokens.json"
     );
 
     // ---- 3. legacy 私有变量必须保留（设备框尺寸靠它们）----

@@ -83,45 +83,11 @@ import kotlin.random.Random
  * （API 31 上 `RenderEffect` 在部分设备/GPU 上会崩）。
  * 详见 `GlassBackdrop` 的 KDoc 与 `docs/DESIGN-ui.md` §4.1。
  */
-/** 噪点贴图 —— 程序化生成一次并缓存（避免每次重组重生成）。 */
-private fun noiseBitmap(size: Int = 180): ImageBitmap {
-    val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val canvas = android.graphics.Canvas(bmp)
-    val paint = android.graphics.Paint().apply {
-        color = android.graphics.Color.WHITE
-        strokeWidth = 1f
-    }
-    // 固定种子 → 每次启动噪点一致，不会因重组而"跳动"
-    val rnd = Random(20261108)
-    repeat(size * size / 6) {
-        paint.alpha = rnd.nextInt(60, 140)
-        canvas.drawPoint(rnd.nextFloat() * size, rnd.nextFloat() * size, paint)
-    }
-    return bmp.asImageBitmap()
-}
-/** 噪点着色器（remember 缓存一次）。 */
-@Composable
-private fun rememberNoiseBrush(): ShaderBrush {
-    val shader = remember { ImageShader(noiseBitmap(), TileMode.Repeated, TileMode.Repeated) }
-    return remember(shader) { ShaderBrush(shader) }
-}
 /**
- * 背景层 —— 玻璃面之下的**环境色光斑**。
+ * 背景层 —— **纸面底**（黑白墨稿 · 2026-12-23）。
  *
- * ## 为什么是渐变而不是模糊
- *
- * CSS 的 `backdrop-filter`（背后内容模糊）**在 Compose 里没有对应 API**：
- * `Modifier.blur` 模糊的是**它自己和子节点**，不是背后的兄弟节点。
- *
- * 把 `Modifier.blur` 放在这一层（页面最底）只会模糊**它自己的纯色底 + 自己的光斑**
- * —— 玻璃面在它**上面**，根本看不到被模糊的东西 → **既没有效果，又有 GPU 崩溃风险**
- * （API 31 上 `RenderEffect` 在部分设备/GPU 上会崩）。
- *
- * 所以改用**多层径向渐变光斑**：不依赖 GPU 特效，靠渐变本身的柔和过渡制造层次。
- * 这是 Solid Glass 配方 —— 观感与原型 `dir-16` 几乎一致，**零风险、零性能开销**。
- *
- * ⚠️ 若将来真要"背后内容被模糊"，需要自绘 backdrop（把背后内容画进离屏 Bitmap 再模糊）
- * 或引三方库 —— 那是另一个量级的工程，不在当前范围内。
+ * 铺一层 `Surface.Base` + 顶部一丝受光（`drawGlassStage`）。旧「玻璃舞台」的纵向三色 +
+ * 径向彩光斑已随玻璃材质淘汰 —— 不要加回来。
  */
 @Composable
 fun GlassBackdrop(
@@ -129,91 +95,35 @@ fun GlassBackdrop(
     content: @Composable () -> Unit = {},
 ) {
     val p = LocalZNotePalette.current
-    // 舞台底色 / 光斑不是 token —— 原型注释原话：「舞台底色不是 token（是屏幕底）→ 写死两档最直白」。
-    // 这里按原型 `html[data-glass] .device`（浅色 D49 / 深色 D44）的两套值照抄。
-    val dark = p.surfaceBase == DarkPalette.surfaceBase
     val density = LocalDensity.current
     val statusTopPx = with(density) { WindowInsets.statusBars.getTop(this).toFloat() }
-    Box(modifier = modifier.drawBehind { drawGlassStage(dark, statusTopPx) }) {
+    Box(modifier = modifier.drawBehind { drawGlassStage(p, statusTopPx) }) {
         content()
     }
 }
 
 /**
- * 玻璃舞台 —— 原型 `html[data-glass] .device` 的 6 层（D49 / D44）：
- * 纵向基调 + 5 团光斑（右上暖杏 / 左上冷青 / 右下暖玫瑰杏 / 左下暖棕 / 中部暖雾）。
+ * 纸面底 —— 黑白墨稿（2026-12-23）：**纯 `Surface.Base`** + 顶部一丝受光
+ * （对应设计稿 `radial-gradient(120% 70% at 50% 0%, #FBF8F1, transparent 70%), #F5F1E8`）。
  *
- * ⚠️ 与原型一致：**全部是静态渐变**，不引入模糊（D58）→ 零 GPU 成本。
- * ⚠️ 顶部状态条区不露光斑（D47）：先用基色压住 `--zn-safe-top` 高度，再向下淡出 30px。
+ * 旧「玻璃舞台」的纵向三色 + 5 团彩光斑已随玻璃材质一起淘汰 —— 不要加回来。
  */
-private fun DrawScope.drawGlassStage(dark: Boolean, statusTopPx: Float) {
-    val top = if (dark) Color(0xFF12141C) else Color(0xFFFBF9F5)
-    val mid = if (dark) Color(0xFF0D0F16) else Color(0xFFF5F2EB)
-    val bottom = if (dark) Color(0xFF090A10) else Color(0xFFEFEBE3)
-    // ⑥ 纵向基调
-    drawRect(Brush.verticalGradient(0f to top, 0.52f to mid, 1f to bottom))
-    // 【视觉减法实验 · 2026-12-19】光斑 5 团 → 2 团（只留暖杏 + 冷青）
-    // 原 ③ 右下暖玫瑰杏 / ④ 左下暖棕 / ⑤ 中部暖雾 已去掉（可 revert 找回）
-    // ① 右上暖杏光斑
-    drawRadialGlow(1.00f, 0.00f, 0.56f, 0.38f, Color(255, 178, 110), if (dark) 0.18f else 0.32f, 0.70f)
-    // ② 左上冷青光斑
-    drawRadialGlow(-0.04f, -0.02f, 0.52f, 0.34f, Color(14, 107, 126), if (dark) 0.26f else 0.22f, 0.72f)
-    // ⓪ 顶部安全区压底色 —— 别让光斑从状态条后面透出一条彩色横带（D47）
-    if (statusTopPx > 0f && size.height > 0f) {
-        val h = size.height
-        val fadeEnd = (statusTopPx + 30.dp.toPx()) / h
-        drawRect(
-            Brush.verticalGradient(
-                colorStops = arrayOf(
-                    0f to top,
-                    (statusTopPx / h).coerceIn(0f, 1f) to top,
-                    fadeEnd.coerceIn(0f, 1f) to top.copy(alpha = 0f),
-                ),
-            ),
-        )
-    }
+private fun DrawScope.drawGlassStage(p: ZNotePalette, statusTopPx: Float) {
+    drawRect(p.surfaceBase)
+    drawRect(
+        Brush.verticalGradient(
+            0f to p.surfaceRaise.copy(alpha = if (p.surfaceRaise == Color.White) 0.85f else 0.35f),
+            0.32f to p.surfaceRaise.copy(alpha = 0f),
+        ),
+    )
 }
 
 /**
- * 椭圆径向光斑 —— 对应原型 `radial-gradient(<rx>% <ry>% at <cx>% <cy>%, color 0%, transparent 70%)`。
+ * 卡片面 —— **承载绝大多数卡片**（黑白墨稿：纯白卡 + 轻投影，原玻璃配方已淘汰 · 2026-12-23）。
  *
- * Compose 的 `Brush.radialGradient` 只能画正圆 → 用 `withTransform(scale)` 把单位圆拉成椭圆。
- */
-private fun DrawScope.drawRadialGlow(
-    cx: Float,
-    cy: Float,
-    rx: Float,
-    ry: Float,
-    color: Color,
-    alpha: Float,
-    stop: Float,
-    endColor: Color = color,
-) {
-    withTransform({
-        translate(cx * size.width, cy * size.height)
-        scale(rx * size.width, ry * size.height, Offset.Zero)
-    }) {
-        drawCircle(
-            brush = Brush.radialGradient(
-                colorStops = arrayOf(0f to color.copy(alpha = alpha), stop to endColor.copy(alpha = 0f)),
-                center = Offset.Zero,
-                radius = 1f,
-            ),
-            center = Offset.Zero,
-            radius = 1f,
-        )
-    }
-}
-
-/**
- * 玻璃面 —— **承载绝大多数卡片**（D50 单一玻璃面 / D55 冷白玻璃 / D57 三层质感）。
- *
- * 配方（原型 `.idcard` / `.card` / `.listrow` 共用的 `--zn-face`，浅色档）：
- * 主面 160° 三段玻璃渐变 + 左上径向受光 + 右下冷折射 + 顶部柔光 + 100° 反光带
- * + 顶缘 / 左缘受光 + 底缘冷暗边 + 噪点。
- * 深色档走自己的 `--zn-face`（冷瓷底，无 D57 的白色受光层）。
- *
- * @param tint 半透明底色。默认走原型 `--zn-face` 的整套渐变层。
+ * - 浅色 = `Surface.Raise`（#FFFFFF）+ 轻影；深色 = `Surface.Raise`（炭黑）+ 影。
+ * - `tint` 给了就用它当底（有些调用传自己的半透明底）。
+ * - 不再有玻璃渐变 / 顶缘受光 / 底缘冷边 / 噪点 —— 不要加回来。
  */
 @Composable
 fun GlassSurface(
@@ -224,107 +134,21 @@ fun GlassSurface(
 ) {
     val p = LocalZNotePalette.current
     val dark = p.surfaceBase == DarkPalette.surfaceBase
-    // `--zn-glass` / `--zn-glass-2` 是原型本地变量（未进 design-tokens.json）→ 照原值取
-    val glass = if (dark) Color(0x0AFFFFFF) else Color(0x8CFFFFFF)
-    val glass2 = if (dark) Color(0x0DFFFFFF) else Color(0x9EFFFFFF)
-    // 外投影 ≈ 原型 `--zn-face-shadow`（浅色 0 1px 2px rgba(38,34,28,.05) + 0 6px 14px rgba(70,84,110,.13)；
-    // 深色 0 1px 2px rgba(0,0,0,.30) + 0 8px 20px rgba(0,0,0,.34)）
-    val shadowAmbient = if (dark) Color(0x4D000000) else Color(0x2146546E)
-    val shadowSpot = if (dark) Color(0x57000000) else Color(0x2146546E)
     Box(
         modifier = modifier
             .shadow(
-                elevation = if (dark) 8.dp else 6.dp,
+                elevation = if (dark) 4.dp else 3.dp,
                 shape = shape,
-                ambientColor = shadowAmbient,
-                spotColor = shadowSpot,
+                ambientColor = p.shadowLevel1,
+                spotColor = p.shadowLevel2,
             )
             .clip(shape)
-            .then(if (tint != null) Modifier.background(tint) else Modifier)
-            .drawBehind {
-                val w = size.width
-                val h = size.height
-                val cx = w / 2f
-                val cy = h / 2f
-
-                /** CSS `linear-gradient(<deg>deg, ...)` 的起止点（deg 从顶顺时针）。 */
-                fun linePoints(deg: Float): Pair<Offset, Offset> {
-                    val rad = Math.toRadians(deg.toDouble())
-                    val dx = kotlin.math.sin(rad).toFloat()
-                    val dy = -(kotlin.math.cos(rad)).toFloat()
-                    val len = kotlin.math.abs(w * dx) + kotlin.math.abs(h * dy)
-                    return Offset(cx - dx * len / 2f, cy - dy * len / 2f) to
-                        Offset(cx + dx * len / 2f, cy + dy * len / 2f)
-                }
-
-                if (tint == null) {
-                    if (dark) {
-                        // 深色档 --zn-face：168deg 冷瓷底（color-mix(edge-cool 26%→18%, #1A1F28)）+ 淡白面
-                        val baseTop = androidx.compose.ui.graphics.lerp(Color(0xFF1A1F28), p.edgeCool, 0.26f)
-                        val baseBottom = androidx.compose.ui.graphics.lerp(Color(0xFF1A1F28), p.edgeCool, 0.18f)
-                        val (s168, e168) = linePoints(168f)
-                        drawRect(Brush.linearGradient(0f to baseTop, 1f to baseBottom, start = s168, end = e168))
-                        drawRect(
-                            Brush.linearGradient(
-                                0f to Color.White.copy(alpha = 0.10f),
-                                1f to Color.White.copy(alpha = 0.05f),
-                                start = s168, end = e168,
-                            ),
-                        )
-                    } else {
-                        // ⑤ 主面：linear-gradient(160deg, --zn-glass 0%, glass@50% 46%, --zn-glass-2 100%)
-                        val (s160, e160) = linePoints(160f)
-                        drawRect(
-                            Brush.linearGradient(
-                                colorStops = arrayOf(
-                                    0f to glass,
-                                    0.46f to glass.copy(alpha = glass.alpha * 0.5f),
-                                    1f to glass2,
-                                ),
-                                start = s160, end = e160,
-                            ),
-                        )
-                        // 【视觉减法实验 · 2026-12-19】把 5 层砍到「主面 + 顶部柔光」两层 ——
-                        // 原 ⑦ 左上径向受光 / ⑥ 右下冷折射 / ④ 100° 反光带 已去掉（可 revert 找回）
-                        // ⑤ 顶部柔光：linear-gradient(180deg, rgba(255,255,255,.16) 0%, transparent 36%)
-                        drawRect(
-                            Brush.verticalGradient(
-                                0f to Color.White.copy(alpha = 0.16f),
-                                0.36f to Color.Transparent,
-                            ),
-                        )
-                    }
-                }
-
-                // 【视觉减法实验】噪点层已去掉（原本叠在材质上的 Overlay 颗粒）
-
-                // ③ 底缘：浅色 = --zn-glass 30%（1.5dp）；深色 = edge-cool 70%（2dp）
-                val bottomEdge = if (dark) 2.dp.toPx() else 1.5.dp.toPx()
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to Color.Transparent,
-                        1f to if (dark) p.edgeCool.copy(alpha = p.edgeCool.alpha * 0.70f) else glass.copy(alpha = glass.alpha * 0.30f),
-                    ),
-                    topLeft = Offset(0f, h - bottomEdge),
-                    size = Size(w, bottomEdge),
-                )
-                // ① 顶缘受光 1.5dp：--zn-glass-top
-                val topEdge = 1.5.dp.toPx()
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0f to p.glassTop,
-                        1f to Color.Transparent,
-                    ),
-                    topLeft = Offset(0f, 0f),
-                    size = Size(w, topEdge),
-                )
-                // 【视觉减法实验】左缘受光已去掉（只留顶缘 + 底缘）
-            }
-            .border(1.dp, p.glassLine, shape),
+            .background(tint ?: p.surfaceRaise),
     ) {
         content()
     }
 }
+
 /**
  * 全大写小标签 —— D35 字阶 `Label` 是全大写的
  * （Compose 没有 `text-transform`，由组件显式实现）。
@@ -548,14 +372,10 @@ fun Masthead(
                     }
                     Spacer(Modifier.height(6.dp))
                 }
-                // 标题 —— 衬线 22sp / 600（V2.63：26 → 22，视觉减法「字号收一档」）
+                // 标题 —— 黑白墨稿（2026-12-23）：Display 30/800 无衬线（不再 copy 到 22）
                 Text(
                     text = title,
-                    style = ZNoteType.Display.copy(
-                        fontSize = 22.sp,
-                        lineHeight = 27.sp,
-                        letterSpacing = (-0.2).sp,
-                    ),
+                    style = ZNoteType.Display,
                     color = p.textPrimary,
                 )
                 if (subtitleContent != null) {
@@ -579,14 +399,6 @@ fun Masthead(
             }
             trailing?.invoke()
         }
-        Spacer(Modifier.height(Space.md))
-        // 发丝线
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(p.glassHair),
-        )
     }
 }
 /**
@@ -600,10 +412,22 @@ fun StatTile(
     modifier: Modifier = Modifier,
 ) {
     val p = LocalZNotePalette.current
-    Column(modifier = modifier) {
-        Text(text = value, style = ZNoteType.Numeral, color = accent)
-        Spacer(Modifier.height(Space.xs))
-        TextLabel(text = label, color = p.textTertiary)
+    // 黑白墨稿：四宫格 = 四张小白卡（圆角 14 · 轻影）；数字 23/800 居上，标签 10sp 中灰居下。
+    GlassSurface(modifier = modifier, shape = RoundedCornerShape(14.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(text = value, style = ZNoteType.Numeral, color = accent)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                text = label,
+                style = ZNoteType.Caption.copy(fontSize = 10.sp, lineHeight = 13.sp),
+                color = p.textSecondary,
+            )
+        }
     }
 }
 /**

@@ -13,8 +13,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 
 /**
  * 分段控件 —— **T-P1-20**（原型 `prototype/legacy/index.html:574-588`）。
@@ -48,16 +50,20 @@ fun SegmentedControl(
     items: List<String>,
     selectedIndex: Int,
     modifier: Modifier = Modifier,
+    /** true = 撑满（设置页那种）；false = 包住内容的居中窄胶囊（墨稿 01/03 的形态）。 */
+    fillWidth: Boolean = true,
     onSelect: (Int) -> Unit,
 ) {
     val p = LocalZNotePalette.current
     Row(
         modifier = modifier
-            .fillMaxWidth()
-            // ⚠️ **轨道底色 = 弱化填充层**（原型的 `--sc-low`）—— 不是描边。
+            .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier)
+            // 黑白墨稿（2026-12-23）：白轨道 + 轻影 + 浅灰选中块（原「灰轨道 + 白凸块」在
+            // 新色板下 fillWeak3 与 surfaceRaiseStrong 都是纯白 → 选中态看不见，已换）
+            .shadow(elevation = 2.dp, shape = RoundedCornerShape(percent = 50), clip = false)
             .clip(RoundedCornerShape(percent = 50))
-            .background(p.fillWeak3)
-            // ⚠️ **内缩 2dp** —— 原型 `.seg{padding:2px}`：凸起块与轨道之间留一圈。
+            .background(p.surfaceRaise)
+            // 内缩 4dp —— 凸起块与轨道之间留一圈。
             .padding(Space.xs),
         horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
@@ -65,22 +71,21 @@ fun SegmentedControl(
             val active = index == selectedIndex
             Box(
                 modifier = Modifier
-                    .weight(1f)
+                    .then(if (fillWidth) Modifier.weight(1f) else Modifier)
                     .clip(RoundedCornerShape(percent = 50))
-                    // ⚠️ **选中块 = 最亮层**（原型的 `--sc-highest`）→ 凸起感。
-                    .background(if (active) p.surfaceRaiseStrong else Color.Transparent)
+                    // 选中块 = 浅灰底（墨 9% wash）→ 白轨道上能读出来，又不抢
+                    .background(if (active) p.brandCyanWash3 else Color.Transparent)
                     .clickable { onSelect(index) }
                     // ⚠️ **上下内距 12dp** —— 原型 2026-11-19 从 7 改到 12：
                     //    原来整块只有 32dp 高，低于 40dp 触控基线。
-                    .padding(vertical = Space.md),
+                    .padding(vertical = Space.md, horizontal = if (fillWidth) 0.dp else 20.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
                     text = label,
                     style = ZNoteType.BodySmall,
-                    // ⚠️ **选中态文字用品牌青**（原型的 `--primary`）——
-                    //    选中块底已是亮的，再叠容器色会糊成一片。
-                    color = if (active) p.brandCyan else p.textSecondary,
+                    // 选中态文字 = 墨（brandCyanInk）
+                    color = if (active) p.brandCyanInk else p.textSecondary,
                     textAlign = TextAlign.Center,
                 )
             }

@@ -1,130 +1,130 @@
 {
   "$comment": "Z-Note 跨端设计 token —— **唯一数据源**。D35 决策：固定品牌色板 + 自建组件 + 自建字阶，**放弃 Material You 动态取色**（动态取色与玻璃材质原理互斥，见 DESIGN-decisions.md D35.1）。因此这里登记的颜色**全部是固定值**，每个都必须有深浅两套 —— 浅色版不是反色，约一半 token 语义方向翻转（D35.5）。Android 侧由 `android/app/src/main/java/app/znote/theme/` 持有同值 Kotlin 实现（由 `core-cli/tests/tokens.rs` 断言）；阶段 E 的 Web 侧从本文件导出 CSS 变量。iOS 将来做，视觉另按 HIG 定，交互层另做。",
-  "version": "3.0.0",
+  "version": "4.1.0",
   "updated": "2026-11-08",
   "$note_colors": "颜色一律写成 `#RRGGBBAA`（8 位，末两位 = alpha，FF = 不透明）。深浅两套值来自 design-demos/dir-16.html（深）与 dir-17.html（浅）。",
   "$note_typography": "字阶 5 级：衬线 Display / Title、无衬线 Body、全大写 Label、等宽 Numeral。Android 的 `FontFamily.Serif` 映射到系统自带 Noto Serif CJK，**不打包字体**。",
   "$note_types": "**类型色码不在这里** —— 类型是用户可定义的数据（`type_def`），其默认色码随内置类型初始化数据走（D31：差异落数据层）。",
   "colors": {
     "Brand.Amber": {
-      "dark": "#E8B87AFF",
-      "light": "#8F5C1EFF"
+      "dark": "#B5B0A3FF",
+      "light": "#615D54FF"
     },
     "Brand.Cyan": {
-      "dark": "#7FD7E8FF",
-      "light": "#0E6B7EFF"
+      "dark": "#F2EFE6FF",
+      "light": "#1A1915FF"
     },
     "Brand.Green": {
-      "dark": "#9CD5AEFF",
-      "light": "#2E6B4FFF"
+      "dark": "#C9C4B5FF",
+      "light": "#615D54FF"
     },
     "Brand.Danger": {
-      "dark": "#E0705AFF",
-      "light": "#A63A22FF"
+      "dark": "#E8806AFF",
+      "light": "#AD3B28FF"
     },
     "Brand.AmberFillTop": {
-      "dark": "#F0C78EFF",
-      "light": "#F0C78EFF"
+      "dark": "#3B362EFF",
+      "light": "#2E2B25FF"
     },
     "Brand.AmberFillBottom": {
-      "dark": "#E0A765FF",
-      "light": "#E0A765FF"
+      "dark": "#2A2722FF",
+      "light": "#1A1915FF"
     },
     "Brand.OnAmber": {
-      "dark": "#201A10FF",
-      "light": "#201A10FF"
+      "dark": "#F2EFE6FF",
+      "light": "#FFFFFFFF"
     },
     "Brand.AmberInk": {
-      "dark": "#F0D0A8FF",
-      "light": "#7A4A12FF"
+      "dark": "#B5B0A3FF",
+      "light": "#6A665CFF"
     },
     "Brand.CyanInk": {
-      "dark": "#CDEBF2FF",
-      "light": "#0E6B7EFF"
+      "dark": "#F2EFE6FF",
+      "light": "#1A1915FF"
     },
     "Brand.OnCyan": {
-      "dark": "#06222AFF",
+      "dark": "#1A1915FF",
       "light": "#FFFFFFFF"
     },
     "Brand.CyanWash1": {
-      "dark": "#7FD7E812",
-      "light": "#0E6B7E12"
+      "dark": "#F2EFE60A",
+      "light": "#1A19150A"
     },
     "Brand.CyanWash2": {
-      "dark": "#7FD7E81A",
-      "light": "#0E6B7E1C"
+      "dark": "#F2EFE612",
+      "light": "#1A191512"
     },
     "Brand.CyanWash3": {
-      "dark": "#7FD7E821",
-      "light": "#0E6B7E21"
+      "dark": "#F2EFE618",
+      "light": "#1A191518"
     },
     "Brand.CyanWash4": {
-      "dark": "#7FD7E826",
-      "light": "#0E6B7E26"
+      "dark": "#F2EFE61F",
+      "light": "#1A19151F"
     },
     "Brand.CyanWash5": {
-      "dark": "#7FD7E829",
-      "light": "#0E6B7E2B"
+      "dark": "#F2EFE626",
+      "light": "#1A191526"
     },
     "Brand.CyanSwatch": {
-      "dark": "#7FD7E859",
-      "light": "#0E6B7E4C"
+      "dark": "#F2EFE659",
+      "light": "#1A19154C"
     },
     "Brand.CyanEdge1": {
-      "dark": "#7FD7E873",
-      "light": "#0E6B7E73"
+      "dark": "#F2EFE673",
+      "light": "#1A191573"
     },
     "Brand.CyanEdge2": {
-      "dark": "#7FD7E880",
-      "light": "#0E6B7E80"
+      "dark": "#F2EFE680",
+      "light": "#1A191580"
     },
     "Brand.CyanEdge3": {
-      "dark": "#7FD7E88C",
-      "light": "#0E6B7E8C"
+      "dark": "#F2EFE68C",
+      "light": "#1A19158C"
     },
     "Brand.AmberWash": {
-      "dark": "#E8B87A29",
-      "light": "#8F5C1E21"
+      "dark": "#B5B0A329",
+      "light": "#6A665C21"
     },
     "Brand.AmberGlow": {
-      "dark": "#E8B87A2E",
-      "light": "#8F5C1E2E"
+      "dark": "#B5B0A32E",
+      "light": "#6A665C2E"
     },
     "Surface.Base": {
-      "dark": "#07070AFF",
-      "light": "#F2F1EEFF"
+      "dark": "#16150FFF",
+      "light": "#F5F1E8FF"
     },
     "Surface.Raise": {
-      "dark": "#FFFFFF0F",
-      "light": "#FFFFFFB8"
+      "dark": "#24221BFF",
+      "light": "#FFFFFFFF"
     },
     "Surface.RaiseStrong": {
-      "dark": "#FFFFFF16",
-      "light": "#FFFFFFCC"
+      "dark": "#2C2921FF",
+      "light": "#FFFFFFFF"
     },
     "Text.Primary": {
-      "dark": "#F2F2F4FF",
-      "light": "#1A1A1CFF"
+      "dark": "#F2EFE6FF",
+      "light": "#1A1915FF"
     },
     "Text.Secondary": {
-      "dark": "#FFFFFFA8",
-      "light": "#000000A8"
+      "dark": "#B5B0A3FF",
+      "light": "#6A665CFF"
     },
     "Text.Tertiary": {
-      "dark": "#FFFFFF85",
-      "light": "#00000094"
+      "dark": "#8B877CFF",
+      "light": "#7E7A6EFF"
     },
     "Text.Strong": {
       "dark": "#FFFFFFFF",
-      "light": "#1A1A1CFF"
+      "light": "#1A1915FF"
     },
     "Text.Flow": {
-      "dark": "#FFFFFFFA",
-      "light": "#121218E0"
+      "dark": "#F2EFE6FA",
+      "light": "#1A1915E0"
     },
     "Glass.Line": {
-      "dark": "#FFFFFF24",
-      "light": "#12121821"
+      "dark": "#F2EFE624",
+      "light": "#1A191521"
     },
     "Glass.Top": {
       "dark": "#FFFFFF66",
@@ -132,127 +132,127 @@
     },
     "Glass.Bottom": {
       "dark": "#FFFFFF0D",
-      "light": "#12121814"
+      "light": "#1A19150F"
     },
     "Glass.Hair": {
-      "dark": "#FFFFFF17",
-      "light": "#1212181F"
+      "dark": "#F2EFE617",
+      "light": "#1A19151A"
     },
     "Glass.HairStrong": {
-      "dark": "#FFFFFF29",
-      "light": "#12121833"
+      "dark": "#F2EFE629",
+      "light": "#1A191533"
     },
     "Fill.Weak1": {
-      "dark": "#FFFFFF0A",
-      "light": "#FFFFFF8C"
+      "dark": "#F2EFE60A",
+      "light": "#FFFFFFF0"
     },
     "Fill.Weak2": {
-      "dark": "#FFFFFF0D",
-      "light": "#FFFFFF9E"
+      "dark": "#F2EFE60D",
+      "light": "#FFFFFFF5"
     },
     "Fill.Weak3": {
-      "dark": "#FFFFFF0F",
-      "light": "#FFFFFFB2"
+      "dark": "#F2EFE612",
+      "light": "#FFFFFFFF"
     },
     "Fill.Weak4": {
-      "dark": "#FFFFFF12",
-      "light": "#12121812"
+      "dark": "#F2EFE614",
+      "light": "#1A19150C"
     },
     "Fill.Weak5": {
-      "dark": "#FFFFFF1A",
-      "light": "#1212181A"
+      "dark": "#F2EFE61F",
+      "light": "#1A191514"
     },
     "Edge.Pill": {
-      "dark": "#FFFFFF1C",
-      "light": "#12121824"
+      "dark": "#F2EFE61F",
+      "light": "#1A19151F"
     },
     "Edge.Fab": {
-      "dark": "#FFFFFF33",
-      "light": "#1212182E"
+      "dark": "#F2EFE63D",
+      "light": "#1A19152E"
     },
     "Edge.Swatch": {
-      "dark": "#FFFFFF1F",
-      "light": "#12121824"
+      "dark": "#F2EFE624",
+      "light": "#1A191524"
     },
     "Edge.Dashed": {
-      "dark": "#FFFFFF4C",
-      "light": "#12121847"
+      "dark": "#F2EFE64C",
+      "light": "#1A191545"
     },
     "Edge.Rail": {
-      "dark": "#FFFFFF57",
-      "light": "#12121852"
+      "dark": "#F2EFE657",
+      "light": "#1A191540"
     },
     "Edge.FabInner": {
       "dark": "#FFFFFF52",
-      "light": "#FFFFFFEB"
+      "light": "#FFFFFFFF"
     },
     "Edge.Cool": {
-      "dark": "#8CC8FF38",
-      "light": "#5684BE3D"
+      "dark": "#F2EFE61F",
+      "light": "#1A19151F"
     },
     "Edge.Warm": {
-      "dark": "#FFBE962E",
-      "light": "#C68A6033"
+      "dark": "#F2EFE61F",
+      "light": "#1A19151F"
     },
     "Rail.SpecialTop": {
       "dark": "#FFFFFF47",
-      "light": "#FFFFFFCC"
-    },
-    "Dock.Pill": {
-      "dark": "#20232EFF",
-      "light": "#FBF0E2FF"
-    },
-    "Dock.PillLine": {
-      "dark": "#FFFFFF38",
-      "light": "#1212181A"
-    },
-    "Dock.PillSocket": {
-      "dark": "#14171FFF",
-      "light": "#EDEBE6FF"
-    },
-    "Dock.FabTop": {
-      "dark": "#7FD7E8FF",
-      "light": "#11798DFF"
-    },
-    "Dock.FabBottom": {
-      "dark": "#55B9CEFF",
-      "light": "#0A5566FF"
-    },
-    "Dock.FabLine": {
-      "dark": "#7FD7E84C",
-      "light": "#0A4A5A99"
-    },
-    "Dock.FabInk": {
-      "dark": "#06222AFF",
       "light": "#FFFFFFFF"
     },
+    "Dock.Pill": {
+      "dark": "#25231DFF",
+      "light": "#FFFFFFFF"
+    },
+    "Dock.PillLine": {
+      "dark": "#F2EFE61A",
+      "light": "#1A191512"
+    },
+    "Dock.PillSocket": {
+      "dark": "#1B1A14FF",
+      "light": "#F0EDE3FF"
+    },
+    "Dock.FabTop": {
+      "dark": "#2D2A23FF",
+      "light": "#FFFFFFFF"
+    },
+    "Dock.FabBottom": {
+      "dark": "#26241EFF",
+      "light": "#F1EEE6FF"
+    },
+    "Dock.FabLine": {
+      "dark": "#F2EFE61F",
+      "light": "#1A191512"
+    },
+    "Dock.FabInk": {
+      "dark": "#F2EFE6FF",
+      "light": "#1A1915FF"
+    },
     "Overlay.Scrim": {
-      "dark": "#030408A8",
-      "light": "#2E2A2466"
+      "dark": "#000000A8",
+      "light": "#1A191566"
     },
     "Overlay.Sheet": {
-      "dark": "#121218FF",
+      "dark": "#24221CFF",
       "light": "#FFFFFFFF"
     },
     "Overlay.Message": {
-      "dark": "#1B1B23FF",
+      "dark": "#2B2922FF",
       "light": "#FFFFFFFF"
     },
     "Overlay.Fade": {
-      "dark": "#0A0A10CC",
-      "light": "#F2F1EEDB"
+      "dark": "#16150FCC",
+      "light": "#F5F1E8DB"
     },
     "Overlay.FadeEdge": {
-      "dark": "#0A0A1000",
-      "light": "#F2F1EE00"
+      "dark": "#16150F00",
+      "light": "#F5F1E800"
     },
     "Overlay.Dock": {
-      "dark": "#0A0A10C7",
-      "light": "#FAF9F6D6"
+      "dark": "#16150FC7",
+      "light": "#F5F1E8D6"
     },
     "Input.Background": {
-      "dark": "#00000047",
-      "light": "#00000009"
+      "dark": "#F2EFE614",
+      "light": "#1A19150A"
     },
     "Shadow.Level1": {
       "dark": "#00000073",
@@ -271,97 +271,97 @@
       "light": "#26221C33"
     },
     "Brand.CyanA07": {
-      "dark": "#7FD7E812",
-      "light": "#0E6B7E12"
+      "dark": "#F2EFE612",
+      "light": "#1A191512"
     },
     "Brand.CyanA12": {
-      "dark": "#7FD7E81F",
-      "light": "#0E6B7E1F"
+      "dark": "#F2EFE61F",
+      "light": "#1A19151F"
     },
     "Brand.CyanA20": {
-      "dark": "#7FD7E833",
-      "light": "#0E6B7E33"
+      "dark": "#F2EFE633",
+      "light": "#1A191533"
     },
     "Brand.CyanA28": {
-      "dark": "#7FD7E847",
-      "light": "#0E6B7E47"
+      "dark": "#F2EFE647",
+      "light": "#1A191547"
     },
     "Brand.CyanA35": {
-      "dark": "#7FD7E859",
-      "light": "#0E6B7E59"
+      "dark": "#F2EFE659",
+      "light": "#1A191559"
     },
     "Brand.CyanA50": {
-      "dark": "#7FD7E880",
-      "light": "#0E6B7E80"
+      "dark": "#F2EFE680",
+      "light": "#1A191580"
     },
     "Brand.AmberA08": {
-      "dark": "#E8B87A14",
-      "light": "#8F5C1E14"
+      "dark": "#B5B0A314",
+      "light": "#6A665C14"
     },
     "Brand.AmberA22": {
-      "dark": "#E8B87A38",
-      "light": "#8F5C1E38"
+      "dark": "#B5B0A338",
+      "light": "#6A665C38"
     },
     "Brand.AmberA26": {
-      "dark": "#E8B87A42",
-      "light": "#8F5C1E42"
+      "dark": "#B5B0A342",
+      "light": "#6A665C42"
     },
     "Brand.AmberA38": {
-      "dark": "#E8B87A61",
-      "light": "#8F5C1E61"
+      "dark": "#B5B0A361",
+      "light": "#6A665C61"
     },
     "Brand.GreenA10": {
-      "dark": "#9CD5AE1A",
-      "light": "#2E6B4F1A"
+      "dark": "#C9C4B51A",
+      "light": "#6A665C1A"
     },
     "Brand.GreenA26": {
-      "dark": "#9CD5AE42",
-      "light": "#2E6B4F42"
+      "dark": "#C9C4B542",
+      "light": "#6A665C42"
     },
     "Brand.GreenA38": {
-      "dark": "#9CD5AE61",
-      "light": "#2E6B4F61"
+      "dark": "#C9C4B561",
+      "light": "#6A665C61"
     },
     "Brand.DangerA06": {
       "dark": "#E0705A0F",
-      "light": "#A63A220F"
+      "light": "#C24A360F"
     },
     "Brand.DangerA10": {
       "dark": "#E0705A1A",
-      "light": "#A63A221A"
+      "light": "#C24A361A"
     },
     "Brand.DangerA30": {
       "dark": "#E0705A4C",
-      "light": "#A63A224C"
+      "light": "#C24A364C"
     },
     "Brand.DangerA48": {
       "dark": "#E0705A7A",
-      "light": "#A63A227A"
+      "light": "#C24A367A"
     }
   },
   "typography": {
     "$note": "字阶 —— **8 级**。设计稿（HTML）原先散落 15 种裸字号，收敛到这 8 级：语义相同、视觉差异微小的字号合并（否则规范失去约束力）。Android 侧由 `theme/Type.kt` 持有同值实现（由 `core-cli/tests/tokens.rs` 双向全集断言）。",
     "Display": {
-      "sizeSp": 34,
+      "sizeSp": 30,
       "lineHeightSp": 38,
-      "weight": 600,
-      "family": "serif",
+      "weight": 800,
+      "family": "sans",
       "letterSpacingEm": 0.0,
       "uppercase": false
     },
     "Title": {
-      "sizeSp": 19,
-      "lineHeightSp": 28,
-      "weight": 600,
-      "family": "serif",
+      "sizeSp": 22,
+      "lineHeightSp": 30,
+      "weight": 800,
+      "family": "sans",
       "letterSpacingEm": 0.0,
       "uppercase": false
     },
     "Numeral": {
-      "sizeSp": 24,
+      "sizeSp": 23,
       "lineHeightSp": 26,
-      "weight": 500,
-      "family": "mono",
+      "weight": 800,
+      "family": "sans",
       "letterSpacingEm": 0.0,
       "uppercase": false
     },
@@ -442,7 +442,22 @@
     "Dock.tabLabelSize": 11,
     "Dock.tabDotSize": 3,
     "Dock.fabIconSize": 26,
-    "Dock.pillRadius": 24
+    "Dock.pillRadius": 24,
+    "DockBar.height": 56,
+    "DockBar.radius": 28,
+    "DockBar.top": 14,
+    "DockBar.fabDiameter": 42,
+    "DockBar.fabTop": 12,
+    "DockBar.pressRadius": 17,
+    "DockBar.containerHeight": 72,
+    "DockBar.sideMargin": 14,
+    "DockBar.bottomMargin": 16,
+    "DockBar.tabIconSize": 24,
+    "DockBar.tabIconSelectedSize": 22,
+    "DockBar.tabBadgeSize": 30,
+    "DockBar.tabBadgeRadius": 10,
+    "DockBar.tabLabelSize": 10.6,
+    "DockBar.fabIconSize": 20
   },
   "dockMetrics": {
     "$note": "Dock 的**非 dp 量** —— 单位各不相同（em / 无单位线宽），故不进 `dimensionsDp`（那一段全是 dp，门禁按 `.dp` 后缀解析）。这里用带单位的字符串表达，生成器按单位分派到 CSS / Kotlin。",

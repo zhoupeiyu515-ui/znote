@@ -36,6 +36,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -49,9 +51,11 @@ import app.znote.data.OnboardingStore
 import app.znote.nav.Motion
 import app.znote.nav.Routes
 import app.znote.nav.ZNoteNavHost
-import app.znote.theme.Dock
+import app.znote.theme.DockBar
 import app.znote.theme.DockTab
 import app.znote.theme.GlassBackdrop
+import app.znote.theme.LastTouch
+import app.znote.theme.SheetOverlay
 import app.znote.theme.Space
 import app.znote.theme.ThemeMode
 import app.znote.theme.ThemeStore
@@ -59,6 +63,8 @@ import app.znote.theme.ZNoteDock
 import app.znote.theme.ZNoteSnackbarHost
 import app.znote.theme.ZNoteTheme
 import app.znote.ui.AnimatedSheetHost
+import app.znote.ui.OverlayPortal
+import app.znote.ui.SheetBackdropBlur
 import app.znote.ui.ErrorScreen
 import app.znote.ui.QuickCaptureSheet
 import app.znote.ui.SnackbarController
@@ -298,7 +304,27 @@ private fun MainContent(
     //   深色模式下切 tab 就成了「顶部闪一下灰白」。这里在 NavHost 底下垫一层同样的舞台（静止不动），
     //   转场期间露出来的就是它 → 背景恒定，只有内容在换。
     GlassBackdrop(modifier = Modifier.fillMaxSize()) {
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            // 记录「最近一次触摸位置」—— ZNoteDialog（小窗口）退场缩回**入口**的锚点（V2.98）。
+            // 只在 Initial pass 观察、不消费 → 不影响任何点击 / 手势。
+            .pointerInput(Unit) {
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                        event.changes.firstOrNull()?.let { LastTouch.position = it.position }
+                    }
+                }
+            },
+    ) {
+        // 背景内容层 —— 任何弹层打开时整层虚化（API 31+，见 SheetBackdropBlur）。
+        // 进度来自全局 SheetOverlay（V2.97：所有 ZNoteSheet / ZNoteDialog 的宿主都会上报）。
+        // ⚠️ 弹层必须在它**外面**（兄弟节点，绘制在模糊层之上 → 不被模糊）。
+        SheetBackdropBlur(
+            progress = SheetOverlay.progress,
+            modifier = Modifier.fillMaxSize(),
+        ) {
         ZNoteNavHost(
             navController = navController,
             store = store,
@@ -335,8 +361,8 @@ private fun MainContent(
                 selectedIndex = dockSelected[0],
                 modifier = Modifier
                     .navigationBarsPadding()
-                    .padding(horizontal = Dock.sideMargin)
-                    .padding(bottom = Dock.bottomMargin),
+                    .padding(horizontal = DockBar.sideMargin)
+                    .padding(bottom = DockBar.bottomMargin),
                 onTabSelect = { index ->
                     // ⚠️ `TABS` 存的是 pattern（用于高亮匹配），导航要用 `tabTarget`
                     //    （`all?view=` 带参数，pattern 直接 navigate 会把 {viewId} 当字面值）。
@@ -388,7 +414,7 @@ private fun MainContent(
                     bottom = when {
                         // V2.82：Snackbar 自建卡片后变高 —— 再加 FAB 上探量（fabLift），
                         //        否则卡片会压住中央「＋」按钮的上沿（实测截图）。
-                        tabIndex >= 0 -> Dock.height + Dock.bottomMargin + Dock.fabLift + Space.sm
+                        tabIndex >= 0 -> DockBar.containerHeight + DockBar.bottomMargin + Space.sm
                         // V2.67：详情页底部有 BottomBar（标记完成 / 更多）—— Snackbar 抬到它上面，
                         //        否则「已更新状态 · 撤销」会盖住操作条（此前非 tab 页 bottom 一律为 0）
                         currentRoute == Routes.BLOCK -> 56.dp
@@ -396,10 +422,11 @@ private fun MainContent(
                     },
                 ),
         )
+        } // SheetBackdropBlur
 
         // ---- 「记一条」半屏（FAB / 空态「记一条」按钮的出口）----
         // 原型 `openCaptureSheet()`：弹半屏、不离开当前屏；保存后关面板 + 刷新 + 可撤销。
-        // V2.67：AnimatedSheetHost —— 半屏「记一条」有了上滑 / 下滑的进退场动画
+        // V2.97：和其它半屏一样走 AnimatedSheetHost —— 进度驱动（遮罩原地淡 + 面板滑 + 背景虚化）
         AnimatedSheetHost(state = if (showCaptureSheet) Unit else null) { _ ->
             QuickCaptureSheet(
                 store = store,
@@ -418,6 +445,11 @@ private fun MainContent(
                 },
             )
         }
+
+        // ⚠️ 所有弹层的**唯一渲染出口**（V2.97 · OverlayPortal）—— 必须放在 SheetBackdropBlur
+        //    之外（最上层）：各屏的 AnimatedSheetHost / AnimatedDialogHost 只在这里登记，由这里画。
+        //    否则屏内弹层会被背景虚化一起糊掉。
+        OverlayPortal.Host()
     }
     }
 

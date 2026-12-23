@@ -1,0 +1,878 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Z-Note · 设计语言延伸 · 黑白墨稿</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#F5F1E8; --card:#FFFFFF; --ink:#1A1915; --ink2:#6A665C; --ink3:#8D897E;
+  /* 黑白墨稿：原青绿强调改为一套墨色明度阶梯（变量名沿用，值全部转为灰阶） */
+  --teal:#1A1915; --teal-deep:#1A1915; --teal-soft:#E8E3D6; --teal-tint:#EFEBDF;
+  --amber:#6A665C; --amber-soft:#D9D4C6; --red:#C24A36; --line:#EDE9DE;
+  --shadow:0 1px 2px rgba(30,28,20,.04), 0 6px 18px -10px rgba(30,28,20,.14);
+}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","MiSans","Noto Sans SC","Microsoft YaHei",sans-serif;
+  background:#E8E4DA; color:var(--ink); font-size:14px; line-height:1.5;
+  padding:60px 44px 90px;
+}
+.ic{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ic-fill{fill:currentColor;stroke:none}
+
+/* ---------- page chrome ---------- */
+.page-head{max-width:1440px;margin:0 auto 46px}
+.eyebrow{font-size:12px;letter-spacing:2.4px;color:var(--teal);font-weight:700}
+.page-head h1{font-size:46px;font-weight:800;letter-spacing:.5px;margin-top:10px}
+.lede{font-size:15px;color:#4F5751;max-width:760px;margin-top:12px;line-height:1.7}
+.tokens{display:flex;flex-wrap:wrap;gap:10px 20px;margin-top:24px}
+.tk{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#4E564F;font-family:ui-monospace,Menlo,Consolas,monospace}
+.tk i{width:14px;height:14px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1)}
+
+.board{max-width:1440px;margin:0 auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(328px,1fr));gap:52px 30px;justify-items:center}
+.shot{display:flex;flex-direction:column;align-items:center;gap:16px;width:320px}
+.shot figcaption{font-size:12.5px;color:#5E665F;text-align:center;line-height:1.55;max-width:300px}
+.shot figcaption b{display:block;font-size:13.5px;color:var(--ink);font-weight:700;margin-bottom:2px}
+
+/* ---------- phone screen ---------- */
+.screen{
+  width:320px;height:694px;border-radius:36px;position:relative;overflow:hidden;
+  background:radial-gradient(120% 70% at 50% 0%, #FBF8F1, transparent 70%), var(--bg);
+  box-shadow:0 24px 48px -28px rgba(40,35,20,.4), 0 0 0 1px rgba(40,35,20,.06);
+  padding:26px 18px 0;display:flex;flex-direction:column;
+  font-size:13px;line-height:1.4;color:var(--ink);
+}
+.ttl{display:flex;align-items:center;justify-content:space-between}
+.ttl h1{font-size:30px;font-weight:800;letter-spacing:.6px;line-height:1.25}
+.bell{width:23px;height:23px;color:var(--ink)}
+.sub{font-size:12.5px;color:var(--ink2);margin-top:5px}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
+.stat{background:var(--card);border-radius:14px;padding:10px 3px 9px;text-align:center;box-shadow:var(--shadow)}
+.stat b{display:block;font-size:23px;line-height:1.15;color:var(--teal);font-weight:800;letter-spacing:-.3px}
+.stat span{display:block;margin-top:3px;font-size:10px;color:var(--ink2)}
+
+/* segmented */
+.seg-center{display:flex;justify-content:center;margin-top:16px}
+.seg{display:inline-flex;background:var(--card);border-radius:999px;padding:3px;box-shadow:var(--shadow)}
+.seg span{font-size:12.5px;color:var(--ink);padding:6px 20px;border-radius:999px;font-weight:500}
+.seg span.on{background:var(--teal-soft);color:var(--teal-deep);font-weight:600}
+.seg.seg3 span{padding:6px 15px}
+.seg.segfull{display:flex;width:100%}
+.seg.segfull span{flex:1;text-align:center;padding:7px 0;font-size:12.5px}
+
+/* section header */
+.sec{display:flex;justify-content:space-between;align-items:baseline;margin:20px 2px 9px}
+.sec h2{font-size:16px;font-weight:700}
+.sec span{font-size:12px;color:var(--ink2)}
+
+/* card */
+.card{background:var(--card);border-radius:16px;padding:13px 14px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.card+.card{margin-top:8px}
+.card.bar::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--teal-soft)}
+.card.bar.amber::before{background:var(--amber)}
+.card-title{font-size:15.5px;font-weight:600;line-height:1.35}
+.card-meta{margin-top:4px;font-size:11.5px;color:var(--ink3)}
+mark{background:var(--teal-soft);color:inherit;border-radius:4px;padding:0 2px}
+
+/* dock — 一整条完整胶囊；中央圆嵌在顶部的「压坑」里（圆 42 压进 56 高 dock，顶部仅高出 2px、底部距 dock 底 16px） */
+.dock{position:absolute;left:14px;right:14px;bottom:16px;height:72px;
+  filter:drop-shadow(0 14px 18px rgba(35,30,18,.14)) drop-shadow(0 2px 3px rgba(35,30,18,.09))}
+.dock-shape{position:absolute;left:0;top:0;width:100%;height:100%;display:block}
+.wing{position:absolute;top:14px;height:56px;display:flex;align-items:center;justify-content:space-evenly}
+.wing.left{left:2px;width:121px}
+.wing.right{right:2px;width:121px}
+.ditem{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:10.6px;line-height:1.1;font-weight:500;color:var(--ink2);height:44px;min-width:38px;padding:0 3px}
+.ditem .ic{width:24px;height:24px;stroke-width:2}
+.ditem.on{background:none;color:var(--ink);font-weight:600}
+.ditem.on .ic{width:22px;height:22px;padding:4px;box-sizing:content-box;background:var(--ink);color:#fff;border-radius:10px}
+.plus{position:absolute;left:50%;top:12px;transform:translateX(-50%);width:42px;height:42px;border-radius:50%;
+  background:linear-gradient(160deg,#FFFFFF 0%,#FFFFFF 50%,#F2EFE7 100%);
+  display:flex;align-items:center;justify-content:center;
+  box-shadow:0 1px 0 rgba(255,255,255,.95) inset, 0 -2px 5px rgba(70,60,40,.07) inset,
+    0 4px 7px rgba(40,34,20,.20), 0 1px 2px rgba(40,34,20,.12), 0 0 0 1px rgba(40,34,20,.04)}
+.plus .ic{width:20px;height:20px;color:var(--ink);stroke-width:2.7}
+
+/* topbar / sub pages */
+.topbar{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.roundbtn{width:36px;height:36px;border-radius:50%;background:var(--card);display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow);color:var(--ink);flex:none}
+.roundbtn .ic{width:20px;height:20px}
+.roundbtn.teal-btn{background:var(--teal);color:#fff;box-shadow:0 8px 16px -8px rgba(30,122,108,.55)}
+.spacer{flex:1}
+.ptitle{font-size:22px;font-weight:800;letter-spacing:.2px;line-height:1.3}
+.chips{display:flex;gap:6px;margin-top:12px}
+.chip{font-size:11px;padding:4px 10px;border-radius:999px;background:var(--card);box-shadow:0 1px 2px rgba(0,0,0,.05);color:var(--ink2)}
+.chip.teal{background:var(--teal-soft);color:var(--teal-deep);font-weight:600;box-shadow:none;display:inline-flex;align-items:center;gap:5px}
+.chipdot{width:7px;height:7px;border-radius:50%;display:inline-block;flex:none}
+.bodytxt{margin-top:16px;font-size:13.5px;line-height:1.7;color:var(--ink2)}
+
+/* detail attrs */
+.attr{background:var(--card);border-radius:16px;padding:4px 14px;box-shadow:var(--shadow)}
+.arow{display:flex;justify-content:space-between;align-items:center;height:36px;font-size:13px}
+.arow+.arow{border-top:1px solid var(--line)}
+.arow .k{color:var(--ink2)}
+.arow .v{font-weight:500;display:flex;align-items:center;gap:6px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--teal);display:inline-block}
+.dot.amber{background:var(--amber)}
+.bottomseg{position:absolute;left:18px;right:18px;bottom:18px;display:flex;background:var(--card);border-radius:999px;padding:4px;box-shadow:var(--shadow)}
+.bottomseg span{flex:1;text-align:center;font-size:12.5px;padding:8px 0;border-radius:999px;color:var(--ink2)}
+.bottomseg span.on{background:var(--teal-soft);color:var(--teal-deep);font-weight:600}
+
+/* tidy */
+.tidy{margin-top:16px}
+.tidy .quick{display:flex;gap:6px;margin-top:10px}
+.pill{font-size:11px;padding:5px 11px;border-radius:999px;border:1px solid #E7E4DB;color:var(--ink2);background:#fff;font-weight:500}
+.pill.main{background:var(--teal-soft);border-color:transparent;color:var(--teal-deep);font-weight:600}
+.pill.danger{color:var(--red);border-color:#EAD6D0}
+
+/* search bar */
+.searchbar{height:42px;width:100%;border-radius:999px;background:var(--card);box-shadow:var(--shadow);display:flex;align-items:center;gap:8px;padding:0 14px;font-size:13px;color:var(--ink)}
+.topbar .searchbar{flex:1;width:auto}
+.searchbar .ic{width:18px;height:18px;color:var(--ink2);flex:none}
+.cursor{display:inline-block;width:2px;height:20px;background:var(--teal);vertical-align:-3px;margin-left:2px;animation:blink 1.1s steps(2) infinite}
+.cursor.sm{height:16px}
+@keyframes blink{50%{opacity:0}}
+.resultn{font-size:11.5px;color:var(--ink3);margin:14px 4px 8px}
+
+/* me */
+.idcard{display:flex;align-items:center;gap:12px;background:var(--card);border-radius:16px;padding:14px;box-shadow:var(--shadow);margin-top:16px}
+.idcard .shield{width:40px;height:40px;border-radius:12px;background:var(--teal-tint);color:var(--teal);display:flex;align-items:center;justify-content:center;flex:none}
+.idcard .shield .ic{width:22px;height:22px}
+.idcard b{display:block;font-size:13.5px;font-weight:600}
+.idcard span{display:block;font-size:11.5px;color:var(--ink2);margin-top:2px}
+.slabel{font-size:11.5px;color:var(--ink3);margin:14px 4px 6px;letter-spacing:.4px;font-weight:600}
+.listcard{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:2px 14px}
+.lrow{display:flex;align-items:center;gap:8px;height:34px;font-size:13px}
+.lrow+.lrow{border-top:1px solid var(--line)}
+.lrow .lbl{font-weight:500}
+.lrow .meta{margin-left:auto;font-size:11.5px;color:var(--ink3)}
+.lrow .chev{width:14px;height:14px;color:var(--ink3);flex:none}
+.lrow .lbl+.chev{margin-left:auto}
+.lrow .meta+.chev{margin-left:2px}
+
+/* types */
+.trow{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px}
+.trow+.trow{margin-top:8px}
+.tdot{width:10px;height:10px;border-radius:50%;flex:none;box-shadow:inset 0 0 0 1px rgba(30,28,20,.08)}
+.tname{font-size:14px;font-weight:600}
+.tcount{margin-left:auto;font-size:11.5px;color:var(--ink3)}
+.trow .chev{width:14px;height:14px;color:var(--ink3)}
+.primarybtn{position:absolute;left:18px;right:18px;bottom:22px;height:48px;border-radius:999px;background:var(--teal);color:#fff;
+  display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;gap:6px;
+  box-shadow:0 10px 22px -10px rgba(30,122,108,.55)}
+.primarybtn .ic{width:18px;height:18px;stroke-width:2.2}
+
+/* appearance */
+.swrow{display:flex;gap:16px;align-items:center;padding:14px 18px}
+.sw{width:24px;height:24px;border-radius:50%;background:var(--c);position:relative;display:flex;align-items:center;justify-content:center;color:#fff}
+.sw.on{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--c)}
+.sw .ic{width:13px;height:13px;stroke-width:2.4}
+.switch{width:38px;height:22px;border-radius:99px;background:#DDDBD3;position:relative;flex:none;margin-left:auto}
+.switch::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:2px;left:2px;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.switch.on{background:var(--teal)}
+.switch.on::after{left:18px}
+
+/* trash */
+.textbtn{font-size:12.5px;font-weight:600}
+.textbtn.danger{color:var(--red)}
+.rcard{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ract{display:flex;gap:6px;flex:none}
+.foot-note{text-align:center;font-size:11px;color:var(--ink3);margin-top:16px}
+
+/* capture sheet */
+.screen.dim{background:#EDE9DF}
+.screen.dim::after{content:"";position:absolute;inset:0;background:rgba(22,24,20,.32);z-index:1}
+.ghosts{display:flex;flex-direction:column;gap:12px}
+.ghost{background:#fff;border-radius:14px;opacity:.75}
+.ghost-row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.ghost-row i{height:52px;border-radius:14px;background:#fff;opacity:.75;display:block}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:196px;z-index:2;background:var(--card);border-radius:30px 30px 0 0;
+  padding:10px 20px 22px;display:flex;flex-direction:column;box-shadow:0 -12px 40px rgba(0,0,0,.14)}
+.grab{width:40px;height:4px;border-radius:99px;background:#DAD8D0;margin:0 auto 20px}
+.sheet .txt{font-size:19px;line-height:1.55;font-weight:500;flex:1}
+.sheet-foot{display:flex;align-items:center;justify-content:space-between}
+.hint{font-size:11.5px;color:var(--ink3)}
+.savebtn{background:var(--teal);color:#fff;font-size:13px;font-weight:600;padding:9px 24px;border-radius:999px;box-shadow:0 8px 18px -8px rgba(30,122,108,.6)}
+
+/* notes */
+.notes{max-width:1440px;margin:80px auto 0;background:#F3F0E8;border-radius:24px;padding:36px 40px;box-shadow:inset 0 0 0 1px rgba(40,35,20,.06)}
+.notes h2{font-size:22px;font-weight:800;margin-bottom:18px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px 30px}
+.rule{display:flex;gap:12px;font-size:13.5px;line-height:1.65;color:#3E453F}
+.rule b{color:var(--ink)}
+.rule .num{flex:none;width:22px;height:22px;border-radius:50%;background:var(--teal-soft);color:var(--teal-deep);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:2px}
+.spec{margin-top:26px;display:flex;flex-wrap:wrap;gap:10px}
+.spec span{font-size:12px;padding:6px 12px;border-radius:999px;background:#fff;color:#4E564F;box-shadow:0 1px 2px rgba(0,0,0,.04);font-family:ui-monospace,Menlo,Consolas,monospace}
+
+/* ===== 11–27 屏补充组件：全部复用同一套 token / 组件类 ===== */
+.topbar.right{justify-content:flex-end}
+.screen.dark{background:#1A1915;color:#fff}
+.screen.dark .sub{color:#A8A294}
+.screen.dark .roundbtn{background:#2E2C26;color:#F2EFE6;box-shadow:none}
+.canvas{position:relative;margin-top:12px;height:424px;border-radius:18px;border:1px solid #E4DFD2;
+  background-image:radial-gradient(#D6D1C3 1px,transparent 1.2px);background-size:18px 18px}
+.cbox{position:absolute;background:#fff;border-radius:13px;padding:9px 12px;box-shadow:var(--shadow)}
+.cbox b{display:block;font-size:13px;font-weight:600}
+.cbox span{display:block;font-size:10.5px;color:var(--ink3);margin-top:2px}
+.cbox.dash{background:#F8F5EE;border:1.5px dashed #CFC9BA;box-shadow:none;display:flex;align-items:center;justify-content:center;color:var(--ink3);font-size:12.5px;padding:0}
+.zoombar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:16px;background:#fff;border-radius:999px;padding:7px 18px;box-shadow:var(--shadow);font-size:13px;color:var(--ink2)}
+.zoombar b{color:var(--ink);font-weight:600;font-size:12px}
+.biginput{margin-top:16px;font-size:20px;line-height:1.55;font-weight:500;flex:1}
+.att{flex:1;margin:4px 0 14px;border-radius:16px;background:#26241F;display:flex;align-items:center;justify-content:center;color:#5C584E}
+.att .ic{width:54px;height:54px}
+.field{background:#fff;border-radius:16px;box-shadow:var(--shadow);padding:2px 14px}
+.frow{display:flex;align-items:center;gap:10px;min-height:42px;font-size:13.5px}
+.frow+.frow{border-top:1px solid var(--line)}
+.frow .k{color:var(--ink2);font-size:12.5px;width:52px;flex:none}
+.frow .v{font-weight:500}
+.frow .chev{margin-left:auto;width:14px;height:14px;color:var(--ink3)}
+.frow .switch{margin-left:auto}
+.addrow{display:flex;align-items:center;justify-content:center;gap:6px;height:42px;border-radius:16px;background:#F8F5EE;border:1.5px dashed #D6D1C3;color:var(--ink2);font-size:12.5px;margin-top:8px}
+.dangerrow{display:flex;align-items:center;justify-content:center;height:42px;border-radius:16px;background:#fff;box-shadow:var(--shadow);color:var(--red);font-size:13px;font-weight:600;margin-top:8px}
+.qr{width:150px;height:150px;margin:14px auto 0;border-radius:12px;background:repeating-conic-gradient(#1A1915 0% 25%,#fff 0% 50%) 50%/15px 15px;box-shadow:0 0 0 7px #fff,var(--shadow)}
+.ring{width:96px;height:96px;border-radius:50%;margin:24px auto 0;background:conic-gradient(var(--ink) 0 64%,#E2DDD0 64% 100%);display:flex;align-items:center;justify-content:center}
+.ring i{width:72px;height:72px;border-radius:50%;background:var(--bg);display:flex;align-items:center;justify-content:center;font-style:normal;font-size:17px;font-weight:800}
+.pbar{height:6px;border-radius:99px;background:#E2DDD0;margin-top:14px;overflow:hidden}
+.pbar i{display:block;height:100%;width:64%;border-radius:99px;background:var(--ink)}
+.dots{display:flex;gap:6px;margin:0 0 18px}
+.dots i{width:6px;height:6px;border-radius:50%;background:#D6D1C3}
+.dots i.on{background:var(--ink);width:18px;border-radius:99px}
+.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10.5px;line-height:1.75;color:var(--ink2);background:#fff;border-radius:16px;box-shadow:var(--shadow);padding:12px 14px}
+.mono b{display:block;color:var(--ink);font-weight:600;font-size:11px;margin-bottom:2px}
+.sbar{display:flex;height:12px;border-radius:99px;overflow:hidden;margin-top:10px;background:#E8E3D6}
+.sbar i{display:block;height:100%}
+.optrow{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lrow .meta+.switch{margin-left:6px}
+.switchnote{margin-top:22px;font-size:13.5px;line-height:1.7;color:#3E453F;background:#fff;border-radius:16px;padding:14px 18px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.switchnote code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;background:#F1EEE5;padding:1px 5px;border-radius:5px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <linearGradient id="dockg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#FAF7F0"/></linearGradient>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M3.6 10.4 12 3.5l8.4 6.9v8.7a1.5 1.5 0 0 1-1.5 1.5h-4.5v-5.9a2.4 2.4 0 0 0-4.8 0v5.9H5.1a1.5 1.5 0 0 1-1.5-1.5z"/></symbol>
+  <symbol id="i-home-f" viewBox="0 0 24 24"><path d="M3.4 10.6 12 3.4l8.6 7.2v8.5a1.6 1.6 0 0 1-1.6 1.6h-4.4v-5.9a2.6 2.6 0 0 0-5.2 0v5.9H5a1.6 1.6 0 0 1-1.6-1.6z"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><rect x="3.2" y="8.7" width="17.6" height="11.3" rx="2.3"/><path d="M3.2 12.3h17.6"/><path d="M10.3 12.3v1.4a1.7 1.7 0 0 0 3.4 0v-1.4"/><path d="M8.6 8.7V7.3a1.9 1.9 0 0 1 1.9-1.9h3a1.9 1.9 0 0 1 1.9 1.9v1.4"/></symbol>
+  <symbol id="i-box-f" viewBox="0 0 24 24"><rect x="3.2" y="8.7" width="17.6" height="11.3" rx="2.3"/><path d="M8.6 8.7V7.3a1.9 1.9 0 0 1 1.9-1.9h3a1.9 1.9 0 0 1 1.9 1.9v1.4h-1.8V7.5a.4.4 0 0 0-.4-.4h-2.4a.4.4 0 0 0-.4.4v1.2z"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.8"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.8"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="1.8"/><circle cx="7.3" cy="7.3" r=".85" fill="currentColor" stroke="none"/><circle cx="16.7" cy="7.3" r=".85" fill="currentColor" stroke="none"/><circle cx="7.3" cy="16.7" r=".85" fill="currentColor" stroke="none"/><circle cx="16.7" cy="16.7" r=".85" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-grid-f" viewBox="0 0 24 24"><rect x="4" y="4" width="6.6" height="6.6" rx="1.6"/><rect x="13.4" y="4" width="6.6" height="6.6" rx="1.6"/><rect x="4" y="13.4" width="6.6" height="6.6" rx="1.6"/><rect x="13.4" y="13.4" width="6.6" height="6.6" rx="1.6"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.6 20.4c.6-3.9 3.7-6 7.4-6s6.8 2.1 7.4 6"/><circle cx="12" cy="8" r="1.1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-user-f" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8"/><path d="M4.4 20.6c.5-4 3.8-6.2 7.6-6.2s7.1 2.2 7.6 6.2z"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.2 9.4a5.8 5.8 0 0 1 11.6 0c0 3.6 1.4 4.8 1.4 4.8H4.8s1.4-1.2 1.4-4.8z"/><path d="M10 17.6a2.1 2.1 0 0 0 4 0"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.6v12.8M5.6 12h12.8"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M9.3 5.6 15.8 12l-6.5 6.4"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M19 12H5.2M11.2 5.6 4.8 12l6.4 6.4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.8"/><path d="m16.2 16.2 4.4 4.4"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5.3" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none"/><circle cx="12" cy="18.7" r="1.5" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3.2 19.6 6v5.6c0 4.7-3.2 7.6-7.6 8.9-4.4-1.3-7.6-4.2-7.6-8.9V6z"/><path d="m9 12 2.2 2.2L15.2 10"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5.5 12.6 4.2 4.2L18.6 7.8"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6.6 6.6l10.8 10.8M17.4 6.6 6.6 17.4"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="8.5" cy="10" r="1.4"/><path d="m5.5 16.5 4.3-3.8 3 2.5 3.4-3 3.3 3.6"/></symbol>
+</defs></svg>
+
+<header class="page-head">
+  <p class="eyebrow">Z-NOTE · DESIGN EXTENSION · 黑白墨稿（设计稿，非实现代码）</p>
+  <h1>从「今日页」长出来的一整套界面</h1>
+  <p class="lede">暖米白底 · 纯白卡片 · 墨色单一强调 · 明度分层 · 全胶囊圆角 · 细线图标 —— 27 屏全量：界面本身只用墨色，彩色只留给数据色小点和危险红。</p>
+  <div class="tokens">
+    <span class="tk"><i style="background:#F5F1E8"></i>底 #F5F1E8</span>
+    <span class="tk"><i style="background:#FFFFFF"></i>卡片 #FFFFFF</span>
+    <span class="tk"><i style="background:#1A1915"></i>墨 #1A1915</span>
+    <span class="tk"><i style="background:#6A665C"></i>中灰 #6A665C</span>
+    <span class="tk"><i style="background:#8D897E"></i>辅灰 #8D897E</span>
+    <span class="tk"><i style="background:#D9D4C6"></i>浅灰 #D9D4C6</span>
+    <span class="tk"><i style="background:#E8E3D6"></i>浅底 #E8E3D6</span>
+    <span class="tk"><i style="background:#C24A36"></i>危险红 #C24A36</span>
+    <span class="tk"><i style="background:#D08F3C"></i>+ 数据色（类型色，用户定义）</span>
+  </div>
+</header>
+
+<main class="board">
+
+  <!-- 01 今日 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="ttl"><h1>今日</h1><svg class="ic bell"><use href="#i-bell"/></svg></div>
+      <p class="sub">0 项到期未完成 · 1 条待整理</p>
+      <div class="stats">
+        <div class="stat"><b>1</b><span>今日捕获</span></div>
+        <div class="stat"><b>1</b><span>待整理</span></div>
+        <div class="stat"><b>0</b><span>进行中</span></div>
+        <div class="stat"><b>0</b><span>完成</span></div>
+      </div>
+      <div class="seg-center"><div class="seg"><span class="on">队列</span><span>计划</span></div></div>
+      <div class="sec"><h2>待整理 1</h2><span>去整理 ›</span></div>
+      <div class="card bar"><div class="card-title">明天休息</div><div class="card-meta">24 分钟前</div></div>
+      <div class="dock" data-active="today"></div>
+    </div>
+    <figcaption><b>01 · 今日（母版）</b>数字带 → 分段 → 区标题 → 条目卡 → 悬浮底栏</figcaption>
+  </figure>
+
+  <!-- 02 待整理 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="ttl"><h1>待整理</h1><svg class="ic bell"><use href="#i-bell"/></svg></div>
+      <p class="sub">6 条未分类 · 最早 3 天前</p>
+      <div class="seg-center"><div class="seg"><span class="on">全部 6</span><span>超过 3 天 · 2</span></div></div>
+      <div class="tidy">
+        <div class="card bar">
+          <div class="card-title">周末去趟超市</div>
+          <div class="card-meta">2 小时前</div>
+          <div class="quick"><span class="pill main">→ 待办</span><span class="pill">笔记</span><span class="pill">丢弃</span></div>
+        </div>
+        <div class="card bar">
+          <div class="card-title">看到一句话：慢就是快</div>
+          <div class="card-meta">昨天</div>
+          <div class="quick"><span class="pill main">→ 待办</span><span class="pill">笔记</span><span class="pill">丢弃</span></div>
+        </div>
+        <div class="card bar amber">
+          <div class="card-title">门诊预约 周四上午</div>
+          <div class="card-meta">3 天前</div>
+          <div class="quick"><span class="pill main">→ 待办</span><span class="pill">笔记</span><span class="pill">丢弃</span></div>
+        </div>
+      </div>
+      <div class="dock" data-active="tidy"></div>
+    </div>
+    <figcaption><b>02 · 待整理</b>数字带退成分段筛选；卡片长出三个快捷动作，深灰条 = 超 3 天</figcaption>
+  </figure>
+
+  <!-- 03 全部 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="ttl"><h1>全部</h1><svg class="ic bell"><use href="#i-bell"/></svg></div>
+      <p class="sub">42 条 · 最近更新 24 分钟前</p>
+      <div class="searchbar" style="margin-top:14px"><svg class="ic"><use href="#i-search"/></svg><span>搜索标题、正文、标签…</span></div>
+      <div class="seg-center" style="margin-top:12px"><div class="seg seg3"><span class="on">时间线</span><span>按类型</span><span>筛选</span></div></div>
+      <div class="sec"><h2>今天 3</h2></div>
+      <div class="card bar"><div class="card-title">明天休息</div><div class="card-meta">24 分钟前</div></div>
+      <div class="card"><div class="card-title">阶段 B 页面清单定稿</div><div class="card-meta">2 小时前</div></div>
+      <div class="sec"><h2>昨天 2</h2></div>
+      <div class="card"><div class="card-title">真机跑一遍捕获链路</div><div class="card-meta">昨天 21:04</div></div>
+      <div class="dock" data-active="all"></div>
+    </div>
+    <figcaption><b>03 · 全部</b>搜索槽 + 三视图分段；时间线分组沿用同一套区标题</figcaption>
+  </figure>
+
+  <!-- 04 我的 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="ttl"><h1>我的</h1><svg class="ic bell"><use href="#i-bell"/></svg></div>
+      <div class="idcard">
+        <div class="shield"><svg class="ic"><use href="#i-shield"/></svg></div>
+        <div><b>本地优先 · 单人 · 无账号</b><span>端到端加密 · 数据只在这台设备</span></div>
+      </div>
+      <div class="slabel">捕获</div>
+      <div class="listcard">
+        <div class="lrow"><span class="lbl">捕获入口</span><span class="meta">已启用 3 / 6</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+      </div>
+      <div class="slabel">数据</div>
+      <div class="listcard">
+        <div class="lrow"><span class="lbl">回收站</span><span class="meta">3 条</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">导出</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">存储管理</span><span class="meta">128 条</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+      </div>
+      <div class="slabel">系统</div>
+      <div class="listcard">
+        <div class="lrow"><span class="lbl">外观与动效</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">唤醒与提醒</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">隐私与明文窗口</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">同步与加密</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">关于与更新</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+      </div>
+      <div class="dock" data-active="me"></div>
+    </div>
+    <figcaption><b>04 · 我的</b>身份卡 + 三段设置卡；行式卡片与列表卡同一圆角体系</figcaption>
+  </figure>
+
+  <!-- 05 条目详情 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar">
+        <div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+        <div class="spacer"></div>
+        <div class="roundbtn"><svg class="ic"><use href="#i-more"/></svg></div>
+      </div>
+      <h2 class="ptitle">把阶段 B 的 28 屏<br>页面清单定稿</h2>
+      <div class="chips"><span class="chip teal"><i class="chipdot" style="background:#1E7A6C"></i>待办</span><span class="chip">2 小时前</span></div>
+      <div class="attr" style="margin-top:16px">
+        <div class="arow"><span class="k">状态</span><span class="v"><i class="dot"></i>进行中</span></div>
+        <div class="arow"><span class="k">截止</span><span class="v">11 月 20 日 周四</span></div>
+        <div class="arow"><span class="k">优先级</span><span class="v"><i class="dot amber"></i>高</span></div>
+        <div class="arow"><span class="k">标签</span><span class="v">#产品 #设计</span></div>
+      </div>
+      <p class="bodytxt">对照功能地图逐项落到页面，缺的几项要么补页，要么标为延后。</p>
+      <div class="bottomseg"><span>待整理</span><span class="on">进行中</span><span>完成</span></div>
+    </div>
+    <figcaption><b>05 · 条目详情</b>返回 / 更多收进圆钮；属性白卡 + 底部固定状态分段</figcaption>
+  </figure>
+
+  <!-- 06 捕获面板 -->
+  <figure class="shot">
+    <div class="screen dim">
+      <div class="ghosts">
+        <div class="ghost" style="width:64px;height:28px"></div>
+        <div class="ghost-row" style="margin-top:12px"><i></i><i></i><i></i><i></i></div>
+        <div class="ghost" style="height:48px;margin-top:12px"></div>
+      </div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <div class="txt">下周找个时间，把书架整理一下<span class="cursor"></span></div>
+        <div class="sheet-foot"><span class="hint">记下来就行，之后再整理</span><span class="savebtn">保存</span></div>
+      </div>
+    </div>
+    <figcaption><b>06 · 捕获面板</b>白色大圆角面板；输入最大，底部一枚实心青「保存」</figcaption>
+  </figure>
+
+  <!-- 07 搜索 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar">
+        <div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+        <div class="searchbar"><svg class="ic"><use href="#i-search"/></svg><span>清单</span><span class="cursor sm"></span></div>
+      </div>
+      <p class="resultn">结果 2</p>
+      <div class="card bar"><div class="card-title">把阶段 B 的 28 屏页面<mark>清单</mark>定稿</div><div class="card-meta">待办 · 2 小时前</div></div>
+      <div class="card"><div class="card-title">周末把书架<mark>清单</mark>理一下</div><div class="card-meta">笔记 · 昨天</div></div>
+    </div>
+    <figcaption><b>07 · 搜索</b>搜索框变胶囊输入；命中词用浅灰高亮，结果卡与列表同款</figcaption>
+  </figure>
+
+  <!-- 08 类型管理 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar">
+        <div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+        <h2 class="ptitle">类型</h2>
+        <div class="spacer"></div>
+        <div class="roundbtn teal-btn"><svg class="ic"><use href="#i-plus"/></svg></div>
+      </div>
+      <p class="sub">6 个类型 · 128 条记录</p>
+      <div style="margin-top:14px">
+        <div class="card trow"><i class="tdot" style="background:#1E7A6C"></i><span class="tname">待办</span><span class="tcount">32 条</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="card trow"><i class="tdot" style="background:#D08F3C"></i><span class="tname">笔记</span><span class="tcount">21 条</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="card trow"><i class="tdot" style="background:#8C7BB8"></i><span class="tname">灵感</span><span class="tcount">9 条</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="card trow"><i class="tdot" style="background:#6E9E7E"></i><span class="tname">清单</span><span class="tcount">14 条</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="card trow"><i class="tdot" style="background:#6B8DB8"></i><span class="tname">资料</span><span class="tcount">18 条</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="card trow"><i class="tdot" style="background:#C78A9A"></i><span class="tname">卡片</span><span class="tcount">6 条</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+      </div>
+      <div class="primarybtn"><svg class="ic"><use href="#i-plus"/></svg>新建类型</div>
+    </div>
+    <figcaption><b>08 · 类型管理</b>类型色是数据色：只做小圆点（可自定义），界面本身不靠彩色区分</figcaption>
+  </figure>
+
+  <!-- 09 外观与动效 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar"><div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div><h2 class="ptitle">外观与动效</h2></div>
+      <div class="slabel">主题</div>
+      <div class="seg segfull"><span>跟随系统</span><span class="on">浅色</span><span>深色</span></div>
+      <div class="slabel">对比度</div>
+      <div class="seg segfull"><span class="on">标准</span><span>高对比</span></div>
+      <div class="slabel">文字大小</div>
+      <div class="seg segfull"><span>小</span><span class="on">标准</span><span>大</span></div>
+      <div class="slabel">动效</div>
+      <div class="listcard">
+        <div class="lrow"><span class="lbl">界面动效</span><span class="switch on"></span></div>
+        <div class="lrow"><span class="lbl">减弱动效</span><span class="switch"></span></div>
+      </div>
+    </div>
+    <figcaption><b>09 · 外观与动效</b>设置子页模板：分组标签 + 白卡 + 分段 / 开关</figcaption>
+  </figure>
+
+  <!-- 10 回收站 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar">
+        <div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+        <h2 class="ptitle">回收站</h2>
+        <div class="spacer"></div>
+        <span class="textbtn danger">清空</span>
+      </div>
+      <p class="sub">3 条 · 30 天后自动清除</p>
+      <div style="margin-top:14px">
+        <div class="card rcard">
+          <div><div class="card-title">上周的随手记</div><div class="card-meta">2 天前删除</div></div>
+          <div class="ract"><span class="pill main">恢复</span><span class="pill danger">删除</span></div>
+        </div>
+        <div class="card rcard">
+          <div><div class="card-title">会议纪要草稿</div><div class="card-meta">5 天前删除</div></div>
+          <div class="ract"><span class="pill main">恢复</span><span class="pill danger">删除</span></div>
+        </div>
+        <div class="card rcard">
+          <div><div class="card-title">购物小票照片</div><div class="card-meta">11 天前删除</div></div>
+          <div class="ract"><span class="pill main">恢复</span><span class="pill danger">删除</span></div>
+        </div>
+      </div>
+      <p class="foot-note">删除的内容 30 天内可恢复</p>
+    </div>
+    <figcaption><b>10 · 回收站</b>危险操作降为卡片内小胶囊；红色只出现在文字上</figcaption>
+  </figure>
+
+
+  <!-- 11 画布视图 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar">
+        <div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+        <h2 class="ptitle">画布 · 待办</h2>
+        <div class="spacer"></div>
+        <div class="roundbtn"><svg class="ic"><use href="#i-plus"/></svg></div>
+      </div>
+      <p class="sub">6 张卡片 · 拖拽排版 · 缩放 100%</p>
+      <div class="canvas">
+        <div class="cbox" style="left:14px;top:22px;width:118px"><b>写周报</b><span>周五</span></div>
+        <div class="cbox" style="right:16px;top:64px;width:108px"><b>订机票</b><span>2 天后</span></div>
+        <div class="cbox" style="left:34px;top:142px;width:132px"><b>整理相册</b><span>今天</span></div>
+        <div class="cbox dash" style="right:22px;top:196px;width:98px;height:52px">＋ 新卡片</div>
+        <div class="cbox" style="left:22px;top:262px;width:104px"><b>买猫粮</b><span>今天</span></div>
+        <div class="zoombar"><span>−</span><b>100%</b><span>＋</span></div>
+      </div>
+    </div>
+    <figcaption><b>11 · 画布视图</b>暖底点阵 + 白卡浮面；底部缩放胶囊常驻，返回即回列表（列表永远可达）</figcaption>
+  </figure>
+
+  <!-- 12 捕获页（全屏） -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar right">
+        <div class="roundbtn"><svg class="ic"><use href="#i-close"/></svg></div>
+      </div>
+      <div class="biginput">下周找个时间，把书架整理一下<span class="cursor"></span></div>
+      <div class="sheet-foot" style="padding-bottom:22px">
+        <span class="hint">记下来就行，之后再整理</span>
+        <span class="savebtn">保存</span>
+      </div>
+    </div>
+    <figcaption><b>12 · 捕获页（全屏）</b>外部拉起的独立 Activity 同款视觉：✕ 圆钮、输入占满、底部实心墨「保存」</figcaption>
+  </figure>
+
+  <!-- 13 附件预览 -->
+  <figure class="shot">
+    <div class="screen dark">
+      <div class="topbar">
+        <div class="roundbtn"><svg class="ic"><use href="#i-close"/></svg></div>
+        <div class="spacer"></div>
+        <span style="font-size:12px;color:#A8A294">1 / 3</span>
+        <div class="roundbtn"><svg class="ic"><use href="#i-more"/></svg></div>
+      </div>
+      <div class="att"><svg class="ic"><use href="#i-image"/></svg></div>
+      <p class="sub" style="margin-bottom:12px">购物小票 · 1.2 MB · 昨天 21:04</p>
+      <div class="sheet-foot" style="padding-bottom:22px">
+        <span class="pill" style="background:#2E2C26;border-color:#3C3A33;color:#E8E4D9">打开方式</span>
+        <span class="pill danger" style="background:#2E2C26;border-color:#3C3A33">删除</span>
+      </div>
+    </div>
+    <figcaption><b>13 · 附件预览</b>全屏墨底沉浸查看；✕ 与 ⋯ 收进圆钮，底部两枚胶囊动作</figcaption>
+  </figure>
+
+  <!-- 14 类型编辑 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar">
+        <div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div>
+        <h2 class="ptitle">编辑类型</h2>
+        <div class="spacer"></div>
+        <span class="textbtn">完成</span>
+      </div>
+      <div class="field">
+        <div class="frow"><span class="k">名称</span><span class="v">待办</span></div>
+        <div class="frow"><span class="k">颜色</span>
+          <i class="tdot" style="background:#1E7A6C"></i><i class="tdot" style="background:#D08F3C"></i><i class="tdot" style="background:#8C7BB8"></i><i class="tdot" style="background:#6E9E7E"></i><i class="tdot" style="background:#6B8DB8"></i><i class="tdot" style="background:#C78A9A"></i>
+        </div>
+      </div>
+      <div class="slabel">属性 4</div>
+      <div class="listcard">
+        <div class="lrow"><span class="lbl">标题</span><span class="meta">文本</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">截止</span><span class="meta">日期</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">优先级</span><span class="meta">枚举 · 3 项</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">标签</span><span class="meta">标签</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+      </div>
+      <div class="addrow">＋ 添加属性</div>
+      <div class="dangerrow">删除这个类型</div>
+    </div>
+    <figcaption><b>14 · 类型编辑</b>表单白卡 + 属性行；危险删除沉到最底、只红一个字</figcaption>
+  </figure>
+
+  <!-- 15 属性编辑弹层 -->
+  <figure class="shot">
+    <div class="screen dim">
+      <div class="ghosts">
+        <div class="ghost" style="width:64px;height:28px"></div>
+        <div class="ghost-row" style="margin-top:12px"><i></i><i></i><i></i><i></i></div>
+      </div>
+      <div class="sheet" style="top:232px">
+        <div class="grab"></div>
+        <h2 class="ptitle" style="font-size:19px">属性 · 优先级</h2>
+        <div class="field" style="margin-top:12px">
+          <div class="frow"><span class="k">名称</span><span class="v">优先级</span></div>
+          <div class="frow"><span class="k">类型</span><span class="v">枚举</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        </div>
+        <div class="slabel">选项 3</div>
+        <div class="optrow"><span class="pill main">高</span><span class="pill">中</span><span class="pill">低</span><span class="pill">＋ 添加</span></div>
+        <div class="sheet-foot" style="margin-top:auto">
+          <span class="hint">改定义会应用到全部「待办」</span><span class="savebtn">保存</span>
+        </div>
+      </div>
+    </div>
+    <figcaption><b>15 · 属性编辑弹层</b>同一套 bottom sheet：grabber + 标题 + 白卡表单 + 实心墨「保存」</figcaption>
+  </figure>
+
+  <!-- 16 捕获入口设置 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar"><div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div><h2 class="ptitle">捕获入口</h2></div>
+      <p class="sub">已启用 3 / 6</p>
+      <div class="listcard" style="margin-top:14px">
+        <div class="lrow"><span class="lbl">通知栏磁贴</span><span class="switch on"></span></div>
+        <div class="lrow"><span class="lbl">桌面快捷方式</span><span class="switch on"></span></div>
+        <div class="lrow"><span class="lbl">桌面小部件</span><span class="switch"></span></div>
+        <div class="lrow"><span class="lbl">分享菜单</span><span class="switch on"></span></div>
+        <div class="lrow"><span class="lbl">全局快捷手势</span><span class="switch"></span></div>
+        <div class="lrow"><span class="lbl">剪贴板建议</span><span class="switch"></span></div>
+      </div>
+      <p class="foot-note">入口越多，记一条越顺手</p>
+    </div>
+    <figcaption><b>16 · 捕获入口设置</b>设置子页模板复用：一张白卡装 6 个开关行，ON = 墨黑</figcaption>
+  </figure>
+
+  <!-- 17 唤醒与提醒 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar"><div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div><h2 class="ptitle">唤醒与提醒</h2></div>
+      <p class="sub">每天 09:00 汇总一条 · 不承诺准点</p>
+      <div class="listcard" style="margin-top:14px">
+        <div class="lrow"><span class="lbl">到期提醒</span><span class="switch on"></span></div>
+        <div class="lrow"><span class="lbl">每日汇总时间</span><span class="meta">09:00</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">提前提醒</span><span class="meta">到期当天</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+      </div>
+      <div class="slabel">云端</div>
+      <div class="listcard">
+        <div class="lrow"><span class="lbl">云端唤醒</span><span class="meta">规划中</span><span class="switch"></span></div>
+      </div>
+      <p class="foot-note">提醒只在本地计算，不联网</p>
+    </div>
+    <figcaption><b>17 · 唤醒与提醒</b>开关行、时间行、禁用行（规划中）都在同一个 listcard 语法里</figcaption>
+  </figure>
+
+  <!-- 18 隐私与明文窗口 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar"><div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div><h2 class="ptitle">隐私与明文窗口</h2></div>
+      <p class="sub">默认全程加密；明文只在你打开时短暂存在</p>
+      <div class="listcard" style="margin-top:14px">
+        <div class="lrow"><span class="lbl">捕获后明文窗口</span><span class="switch on"></span></div>
+        <div class="lrow"><span class="lbl">窗口时长</span><span class="meta">5 分钟</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">敏感类型保持加密</span><span class="switch"></span></div>
+      </div>
+      <div class="slabel">说明</div>
+      <p class="bodytxt" style="margin-top:0">明文窗口开启后，最近捕获的内容会在内存里停留 5 分钟，方便系统摘要取用；窗口结束后自动回落为密文。</p>
+    </div>
+    <figcaption><b>18 · 隐私与明文窗口</b>说明段落放在 listcard 下面，用留白分层，不再套一层卡</figcaption>
+  </figure>
+
+  <!-- 19 导出 / 导入 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar"><div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div><h2 class="ptitle">导出 / 导入</h2></div>
+      <p class="sub">上次导出 · 3 天前</p>
+      <div class="slabel">导出为</div>
+      <div class="listcard">
+        <div class="lrow"><span class="lbl">Markdown</span><span class="meta">128 条 · 可读文本</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">JSON</span><span class="meta">全部属性 · 推荐</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+      </div>
+      <div class="primarybtn" style="position:static;margin-top:14px">导出全部数据</div>
+      <div class="slabel">导入</div>
+      <div class="listcard">
+        <div class="lrow"><span class="lbl">从 JSON 回填</span><span class="meta">按 ID 合并</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+      </div>
+      <p class="foot-note">导出文件不加密 · 存到你选的位置</p>
+    </div>
+    <figcaption><b>19 · 导出 / 导入</b>每屏只留一枚实心墨主按钮；其余动作都是 listcard 行</figcaption>
+  </figure>
+
+  <!-- 20 同步与加密 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar"><div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div><h2 class="ptitle">同步与加密</h2></div>
+      <div class="idcard" style="margin-top:12px">
+        <div class="shield"><svg class="ic"><use href="#i-shield"/></svg></div>
+        <div><b>尚未连接中继</b><span>端到端加密 · 服务器只存密文</span></div>
+      </div>
+      <div class="slabel">连接</div>
+      <div class="listcard">
+        <div class="lrow"><span class="lbl">中继地址</span><span class="meta">未设置</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">这台设备</span><span class="meta">K90</span></div>
+        <div class="lrow"><span class="lbl">设备密钥</span><span class="meta">已生成</span></div>
+      </div>
+      <div class="primarybtn" style="position:static;margin-top:14px">连接中继</div>
+      <p class="foot-note">没有中继也能正常用</p>
+    </div>
+    <figcaption><b>20 · 同步与加密</b>身份卡（盾牌）复用「我的」同一组件；状态如实写「尚未连接」</figcaption>
+  </figure>
+
+  <!-- 21 关于与更新 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar"><div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div><h2 class="ptitle">关于与更新</h2></div>
+      <div class="idcard" style="margin-top:12px">
+        <div class="shield"><svg class="ic"><use href="#i-shield"/></svg></div>
+        <div><b>Z-Note</b><span>版本 v2.83 · 已是最新</span></div>
+      </div>
+      <div class="listcard" style="margin-top:14px">
+        <div class="lrow"><span class="lbl">检查更新</span><span class="meta">刚刚检查</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">开源许可</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+        <div class="lrow"><span class="lbl">GitHub 仓库</span><svg class="ic chev"><use href="#i-chev"/></svg></div>
+      </div>
+      <p class="foot-note">本地优先 · 单人 · 无账号</p>
+    </div>
+    <figcaption><b>21 · 关于与更新</b>版本号放身份卡副标题；检查更新与仓库都走 listcard 行</figcaption>
+  </figure>
+
+  <!-- 22 更新流程 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar"><div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div><h2 class="ptitle">更新</h2></div>
+      <div class="ring"><i>64%</i></div>
+      <p style="text-align:center;font-size:15px;font-weight:600;margin-top:16px">正在下载 v2.84…</p>
+      <p class="sub" style="text-align:center">12.4 MB / 19.3 MB · 下载完自动校验并提示安装</p>
+      <div class="pbar"><i></i></div>
+      <p class="foot-note">安装时系统会再确认一次</p>
+      <div class="primarybtn" style="position:static;margin-top:auto;margin-bottom:24px">后台下载</div>
+    </div>
+    <figcaption><b>22 · 更新流程</b>墨色进度环 + 细进度条 + 一枚主按钮；黑白里进度也只用明度说话</figcaption>
+  </figure>
+
+  <!-- 23 首次设置向导 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="dots" style="margin-top:6px"><i class="on"></i><i></i><i></i></div>
+      <h1 style="font-size:26px;font-weight:800;line-height:1.35;margin-top:6px">先把「恢复码」<br>抄在一张纸上</h1>
+      <p class="sub" style="margin-top:10px;line-height:1.7">这是找回数据的唯一钥匙。丢了它，谁也帮不了你。</p>
+      <div class="card" style="margin-top:18px;text-align:center;padding:18px 12px">
+        <div style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:16px;letter-spacing:1.5px;font-weight:600">APPLE · TABLE · MOON</div>
+        <div class="card-meta" style="margin-top:8px">12 个词 · 已抄好</div>
+      </div>
+      <div class="primarybtn" style="position:static;margin-top:auto">下一步</div>
+      <div style="text-align:center;font-size:12.5px;color:var(--ink2);padding:12px 0 22px">稍后再说</div>
+    </div>
+    <figcaption><b>23 · 首次设置向导</b>无 topbar；顶部步骤点 + 大标题 + 白卡 + 实心墨主按钮</figcaption>
+  </figure>
+
+  <!-- 24 换机向导 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar"><div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div><h2 class="ptitle">换机</h2></div>
+      <p class="sub">旧手机上：Z-Note → 我的 → 换机 → 扫描</p>
+      <div class="qr"></div>
+      <p style="text-align:center;font-size:13px;font-weight:600;margin-top:16px">核对短语</p>
+      <div class="optrow" style="justify-content:center;margin-top:8px">
+        <span class="pill main">苹果</span><span class="pill main">桌子</span><span class="pill main">月亮</span><span class="pill main">桥</span>
+      </div>
+      <p class="foot-note">两边的短语一字不差才算配对成功</p>
+      <div class="primarybtn" style="position:static;margin-top:auto;margin-bottom:24px">我已扫码，继续</div>
+    </div>
+    <figcaption><b>24 · 换机向导</b>二维码占位 + 校验短语胶囊；底部一枚实心墨「继续」</figcaption>
+  </figure>
+
+  <!-- 25 冲突旧值 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar"><div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div><h2 class="ptitle">冲突旧值</h2></div>
+      <p class="sub">这条记录在两台设备上各改过一次，选一个保留</p>
+      <div class="slabel">这台设备 · 昨天 21:04</div>
+      <div class="card bar"><div class="card-title">周五 18:00 前</div><div class="card-meta">来自 K90 · 当前值</div></div>
+      <div class="slabel">另一台设备 · 今天 08:30</div>
+      <div class="card"><div class="card-title">周四 20:00 前</div><div class="card-meta">来自平板 · 被覆盖的旧值</div></div>
+      <div class="primarybtn" style="position:static;margin-top:18px">保留「周五 18:00 前」</div>
+      <div style="text-align:center;font-size:12.5px;color:var(--ink2);margin-top:12px">改用另一台的值</div>
+    </div>
+    <figcaption><b>25 · 冲突旧值</b>两张同款白卡上下对比，当前值带左条；主按钮写明保留哪个</figcaption>
+  </figure>
+
+  <!-- 26 错误页 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="ttl" style="margin-top:8px"><h1 style="font-size:26px">出了点问题</h1></div>
+      <p class="sub">重新打开还不行，就把下面这段发给我</p>
+      <div class="mono" style="margin-top:16px">
+        <b>初始化失败</b>
+        SQLite 3.45.1<br>trigram 已启用<br>schema v12 → v13<br>init failed at core-model:23
+      </div>
+      <div class="primarybtn" style="position:static;margin-top:16px">复制错误信息</div>
+      <div style="text-align:center;font-size:12.5px;color:var(--ink2);margin-top:12px">忽略并继续</div>
+    </div>
+    <figcaption><b>26 · 错误页</b>等宽信息块放白卡里，一键复制；「忽略并继续」降为文字按钮</figcaption>
+  </figure>
+
+  <!-- 27 存储管理 -->
+  <figure class="shot">
+    <div class="screen">
+      <div class="topbar"><div class="roundbtn"><svg class="ic"><use href="#i-back"/></svg></div><h2 class="ptitle">存储管理</h2></div>
+      <p class="sub">128 条 · 共 102 MB</p>
+      <div class="card" style="margin-top:14px;padding:16px">
+        <div style="display:flex;justify-content:space-between;align-items:baseline"><span style="font-size:12.5px;color:var(--ink2)">占用</span><span style="font-size:22px;font-weight:800">102 MB</span></div>
+        <div class="sbar"><i style="width:62%;background:#1A1915"></i><i style="width:9%;background:#6A665C"></i><i style="width:4%;background:#C9C4B5"></i><i style="width:25%;background:#E8E3D6"></i></div>
+      </div>
+      <div class="listcard" style="margin-top:14px">
+        <div class="lrow"><i class="tdot" style="background:#1A1915"></i><span class="lbl">素材</span><span class="meta">63 MB</span></div>
+        <div class="lrow"><i class="tdot" style="background:#6A665C"></i><span class="lbl">数据库</span><span class="meta">9 MB</span></div>
+        <div class="lrow"><i class="tdot" style="background:#C9C4B5"></i><span class="lbl">导出备份</span><span class="meta">4 MB</span></div>
+        <div class="lrow"><i class="tdot" style="background:#E8E3D6"></i><span class="lbl">缓存</span><span class="meta">26 MB</span></div>
+      </div>
+      <div class="primarybtn" style="position:static;margin-top:14px">清理 26 MB 缓存</div>
+      <p class="foot-note">清理缓存不会删掉任何笔记</p>
+    </div>
+    <figcaption><b>27 · 存储管理</b>黑白灰四段占比条 + 图例行（小圆点）+ 一个主操作</figcaption>
+  </figure>
+
+</main>
+
+<section class="notes">
+  <h2>这套语言可以复用的六条规则</h2>
+  <div class="rules">
+    <div class="rule"><span class="num">1</span><span><b>底色暖、面是白。</b>整屏是暖米白，内容一律落在纯白卡片上，靠轻阴影离开底，不用描边切块。</span></div>
+    <div class="rule"><span class="num">2</span><span><b>一个墨色，四级明度。</b>墨黑只给数字、主操作和选中反转；其余是炭灰 / 中灰 / 辅灰。界面的彩色只有两种：危险红只出现在破坏性操作的字上；类型色是数据色，只做小圆点，不铺面。</span></div>
+    <div class="rule"><span class="num">3</span><span><b>一切都是胶囊。</b>分段、筛选、按钮、输入框、底栏、面板顶部 —— 全圆角到底，不用小圆角矩形。</span></div>
+    <div class="rule"><span class="num">4</span><span><b>卡片只有两层信息。</b>标题深、元信息浅；需要状态编码就在左缘加一条色条（默认浅灰，超期深灰）。</span></div>
+    <div class="rule"><span class="num">5</span><span><b>图标细线。</b>1.8px 圆头描边；选中 = 图标套一枚墨黑圆角小块、图形反白，文字转墨黑，不加粗、不变形。</span></div>
+    <div class="rule"><span class="num">6</span><span><b>标题即导航。</b>一级页 = 30px 大标题 + 右上单图标；子页 = 圆形返回钮 + 22px 小标题 + 右侧单个动作。</span></div>
+  </div>
+  <div class="switchnote"><b>同一个开关。</b>这 27 屏都长在同一套定义上：颜色只来自 <code>:root</code> 的 9 个变量；卡片 / 胶囊 / 分段 / 列表行 / 开关 / 按钮各只有一份 CSS class；底栏连形状（D 款压痕）带选中态（v2 图标反转）由同一段 JS 生成。改一处 → 所有屏一起变，不用逐屏修。</div>
+  <div class="spec">
+    <span>页边距 18</span><span>卡间距 8–10</span><span>区块间距 20–22</span><span>卡片圆角 16</span><span>面板圆角 30</span><span>底栏 292×56 · 中央圆 ⌀42 嵌顶部</span><span>胶囊 999</span>
+    <span>标题 30 / 子页 22 / 区标题 16 / 卡标题 15.5 / 副标题 12.5 / 元信息 11.5 / 底栏 10.5</span>
+    <span>墨 #1A1915 · 中灰 #6A665C · 辅灰 #8D897E · 浅灰 #D9D4C6 · 浅底 #E8E3D6</span>
+    <span>卡片阴影 0 1px 2px · 0 6px 18px −10px</span>
+  </div>
+</section>
+
+<script>
+const DOCK = {
+  today: { line: 'i-home', fill: 'i-home-f', label: '今日' },
+  tidy:  { line: 'i-box',  fill: 'i-box-f',  label: '待整理' },
+  all:   { line: 'i-grid', fill: 'i-grid-f', label: '全部' },
+  me:    { line: 'i-user', fill: 'i-user-f', label: '我的' }
+};
+/* 底栏外轮廓 = 两翼 ∪ 中央大圆 的并集（viewBox 292×94，圆 r=39，翼高 56）；
+   stroke 同色 8px + linejoin round，把两处相交的尖角磨成参考图那种圆润咬合弧 */
+const DOCK_PATH = 'M28 14H108A17.05 17.05 0 0 1 125.03 31.92A21 21 0 0 1 166.97 31.92A17.05 17.05 0 0 1 184 14H264A28 28 0 0 1 292 42A28 28 0 0 1 264 70H28A28 28 0 0 1 0 42A28 28 0 0 1 28 14Z';
+document.querySelectorAll('.dock').forEach(d => {
+  const active = d.dataset.active;
+  const tab = k => {
+    const it = DOCK[k], on = active === k;
+    return '<div class="ditem' + (on ? ' on' : '') + '">' +
+      '<svg class="ic' + (on ? ' ic-fill' : '') + '"><use href="#' + (on ? it.fill : it.line) + '"/></svg>' +
+      '<span>' + it.label + '</span></div>';
+  };
+  d.innerHTML =
+    '<svg class="dock-shape" viewBox="0 0 292 72" aria-hidden="true"><path d="' + DOCK_PATH + '" fill="url(#dockg)"/></svg>' +
+    '<div class="wing left">' + tab('today') + tab('tidy') + '</div>' +
+    '<div class="wing right">' + tab('all') + tab('me') + '</div>' +
+    '<div class="plus"><svg class="ic"><use href="#i-plus"/></svg></div>';
+});
+</script>
+</body>
+</html>

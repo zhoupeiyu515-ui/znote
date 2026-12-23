@@ -17,11 +17,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 
 /**
@@ -63,6 +71,13 @@ fun ZNoteDialog(
     actions: @Composable () -> Unit = {},
 ) {
     val p = LocalZNotePalette.current
+    // 宿主的进退场进度（V2.97 · 来自 LocalSheetProgress）：null = 无宿主 → 静止展开
+    val hostProgress = LocalSheetProgress.current
+    // 「小窗口」进出的**入口锚点**（V2.98）：打开它那一刻的最后点击位置 ——
+    //   卡片从这里长出来、关闭时缩回这里（没有点击、自动弹 → null → 用中心）。
+    val entryOrigin = remember { LastTouch.position }
+    // 根 Box 的尺寸（算入口在卡片里的比例坐标用）
+    var boxSize by remember { mutableStateOf(IntSize.Zero) }
     // ⚠️ **返回键先关弹层**（V2.82）—— 原来没有 BackHandler，返回事件直接落到
     //    NavHost → 从「我的」整屏弹回「今日」（`popUpTo(HOME)`），弹层被连带销毁。
     //    弹窗必须先吃掉一次返回：只关自己，留在当前屏。
@@ -70,15 +85,46 @@ fun ZNoteDialog(
     Box(
         modifier = modifier
             .fillMaxSize()
-            // ⚠️ **遮罩色用 `overlayScrim`** —— token 里有专门的浮层遮罩色，
-            //    不用纯黑（纯黑在深色主题下会把整个屏压死）。
-            .background(p.overlayScrim)
+            .onSizeChanged { boxSize = it }
             .clickable(onClick = onDismiss),
         contentAlignment = Alignment.Center,
     ) {
+        // ---- 遮罩（独立一层，原地淡入淡出 · V2.97）----
+        // ⚠️ 以前遮罩是根 Box 的 background，跟整块一起被 AnimatedVisibility 淡入淡出；
+        //    现在拆开：遮罩只变 alpha，卡片自己淡入 + 缩放（两段各走各的）。
+        //    遮罩色用 `overlayScrim`（token 里有专门的浮层遮罩色，不用纯黑）；
+        //    背景被虚化时由 `sheetScrimColor()` 自动减淡。
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer { alpha = hostProgress?.value ?: 1f }
+                .background(sheetScrimColor()),
+        )
         Column(
             modifier = Modifier
                 .width(Dialog.width)
+                // 卡片进场：淡入 + 0.86 → 1 缩放（原型 `.dialog{transform:… scale(.9)}`）
+                // 退场：**整体缩小并归位到入口位置后再消失**（V2.98）——
+                //   `transformOrigin` 锚到打开它时的点击点；进度 t 从 1 → 0 时缩小 + 淡出。
+                .graphicsLayer {
+                    val t = hostProgress?.value ?: 1f
+                    alpha = t
+                    val s = DIALOG_ENTER_SCALE + (1f - DIALOG_ENTER_SCALE) * t
+                    scaleX = s
+                    scaleY = s
+                    val origin = entryOrigin
+                    if (origin != null &&
+                        boxSize.width > 0 && boxSize.height > 0 &&
+                        size.width > 0 && size.height > 0
+                    ) {
+                        // 卡片在根 Box 里居中 → 卡片左上角 = ((盒宽-卡宽)/2, (盒高-卡高)/2)；
+                        // transformOrigin 是相对卡片自身的比例坐标。
+                        transformOrigin = TransformOrigin(
+                            (origin.x - (boxSize.width - size.width) / 2f) / size.width,
+                            (origin.y - (boxSize.height - size.height) / 2f) / size.height,
+                        )
+                    }
+                }
                 .clip(RoundedCornerShape(Radius.sheet))
                 // ⚠️ **实底**：`surfaceRaiseStrong` 是「叠加提亮」的半透明色（深色 8.6% 白 /
                 //    浅色 80% 白）→ 当弹窗底会透出背后的内容。弹层底用 `overlaySheet`
@@ -170,6 +216,9 @@ fun ZNoteDialogPrimaryAction(
     }
 }
 
-/** 对话框遮罩的默认色（供单独使用）。 */
+/** 对话框遮罩的默认色（供单独使用）—— 与 `ZNoteSheet` 同一套：背景被虚化时减淡。 */
 @Composable
-fun dialogScrimColor(): Color = LocalZNotePalette.current.overlayScrim
+fun dialogScrimColor(): Color = sheetScrimColor()
+
+/** 对话框进 / 退场缩放（原型 `.dialog{transform: … scale(.9)}`）—— 退场缩到 0.80 再淡出。 */
+private const val DIALOG_ENTER_SCALE = 0.80f
