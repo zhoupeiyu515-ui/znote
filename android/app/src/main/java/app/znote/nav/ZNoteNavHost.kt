@@ -108,16 +108,17 @@ fun ZNoteNavHost(
         navController = navController,
         startDestination = startDestination,
         modifier = modifier,
-        // 常规整页：**左右平移**（V2.98 · 前进从右进 / 返回向右出，方向互逆）。
+        // 整页转场（V2.111）：**前进 = 左右平移**（V2.98），**返回 = 整页缩小 → 消失**（统一）。
+        //   返回的两条路 —— 点返回钮的 pop 转场 与 侧滑手势的 predictive 转场 ——
+        //   用同一个缩小动画（`Motion.pagePopExit` = `Motion.predictiveBackExit`）；
+        //   缩小时四角 = 设备屏幕圆角（页面根 `PageClip` · V2.109）。
         // ⚠️ 半屏（ZNoteSheet）与对话框（ZNoteDialog）不走这里 —— 它们各自在自己的宿主里
         //    上下平移 / 缩小淡出（见 `theme/Sheet.kt` / `theme/ZNoteDialog.kt`）。
         enterTransition = { Motion.pageEnter() },
         exitTransition = { Motion.pageExit() },
         popEnterTransition = { Motion.pagePopEnter() },
         popExitTransition = { Motion.pagePopExit() },
-        // 预测性返回（手指从屏幕边缘滑返回、还没松手）—— **保留库默认的「整页缩小 → 消失」**
-        //   （scaleOut 到 0.7），只把缩小时页面的四角换成设备屏幕圆角（V2.109）。
-        //   圆角在页面根做（`PageClip`），不在这里 —— 见 `Motion.predictiveBackExit()`。
+        predictivePopEnterTransition = { Motion.predictiveBackEnter() },
         predictivePopExitTransition = { Motion.predictiveBackExit() },
         builder = builder,
     )

@@ -286,8 +286,8 @@
 
 | 转场 | 方案 | 时长 | 缓动 |
 |---|---|---|---|
-| **常规整页**（NavHost 所有整页路由：列表 ↔ 详情 / 设置 / 搜索 … · V2.98） | **左右平移**：前进 = 新页从右整屏滑入 + 旧页向左让位 1/3 屏；返回 = 互逆（当前页向右整屏滑出、上一页从左侧 1/3 屏外滑回）。**纯位移、不叠淡入**（守 V2.80「背景恒定不闪白」） | 300ms | standard |
-| **预测性返回 · 侧滑手势**（手指从屏幕边缘滑返回、**未松手** · V2.109） | 保留 navigation-compose 的默认**整页缩小**（`predictivePopExitTransition` = `scaleOut` → 0.7 · spring stiffness 1600）→ 松手提交后走「常规整页」的返回转场；**缩小时的四角 = 设备屏幕圆角**（页面根 `PageClip` 裁 `RoundedCornerShape`，半径来自 `WindowInsets.getRoundedCorner().radius`，随机器自适应，无圆角设备 = 直角） | 手势跟手（spring） | 库默认 spring |
+| **常规整页 · 前进**（NavHost 前进：列表 → 详情 / 设置 / 搜索 … · V2.98） | **左右平移**：新页从右整屏滑入 + 旧页向左让位 1/3 屏。**纯位移、不叠淡入**（守 V2.80「背景恒定不闪白」） | 300ms | standard |
+| **返回**（点返回键 / 顶栏返回钮 / 侧滑手势 —— **统一 · V2.111**） | **整页缩小 → 消失**：当前页缩到 0.7（`scaleOut` · spring stiffness 1600）；上一页**原地出现**（不位移、无淡入）。点返回钮（`popExitTransition` = `pagePopExit`）与侧滑手势（`predictivePopExitTransition` = `predictiveBackExit`）共用**同一个** `backScaleOut()`；**缩小时的四角 = 设备屏幕圆角**（页面根 `PageClip` 裁 `RoundedCornerShape`，半径来自 `WindowInsets.getRoundedCorner().radius`，随机器自适应，无圆角设备 = 直角 · V2.109） | 手势跟手 / 点击 spring | 库默认 spring |
 | **视图切换**（chip） | 列表内容**淡入淡出 + 8dp 上移**（不做横向滑动 → 横向滑动暗示"层级"，而这里是"换维度"） | 200ms | standard |
 | **搜索结果替换** | **淡入淡出**，不位移 | 150ms | standard |
 | **捕获页关闭**（App 内） | 向下淡出（"收起"） | 150ms | accelerate |

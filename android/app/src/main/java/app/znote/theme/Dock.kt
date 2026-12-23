@@ -204,7 +204,7 @@ fun ZNoteDock(
                             tab = tab,
                             // v2：选中 = 墨块里反白（brandOnCyan）；未选 = 线框（textSecondary）
                             tint = if (active) p.brandOnCyan else p.textSecondary,
-                            strokeWidth = if (active) null else 2.0.dp,
+                            strokeWidth = if (active) null else 2.0f,
                             size = (if (active) DockBar.tabIconSelectedSize else DockBar.tabIconSize) * scale,
                         )
                     }
@@ -248,7 +248,7 @@ fun ZNoteDock(
                 tab = DockTab.Capture,
                 tint = p.dockFabInk,
                 // 设计稿 `.plus .ic{stroke-width:2.7}`（24 视口单位）—— 描边，不是实心
-                strokeWidth = 2.7.dp,
+                strokeWidth = 2.7f,
                 size = DockBar.fabIconSize * scale,
             )
         }
@@ -308,13 +308,18 @@ private fun dockBarOutline(width: Float, height: Float): Path {
  * 底栏图标 —— 24×24 视口 / 描边或实心两种形态。
  *
  * `strokeWidth = null` 表示**实心**（v2 选中态：墨黑圆角块里的反白图形）。
- * 线框（未选中）走 2.0dp 描边（设计稿 `.ditem .ic{stroke-width:2}`）。
+ * 线框（未选中）走 2.0 描边（设计稿 `.ditem .ic{stroke-width:2}`）。
+ *
+ * ⚠️ **`strokeWidth` 是 24 视口单位（Float），不是 dp** —— 和 `ZNoteIconView` 同一约定。
+ *    以前这里传的是 `Dp` 并 `strokeWidth.toPx()`：它是在 `scale(s)` **里面**调的 →
+ *    数值被二次放大（×s ≈ 3.8）→ 2dp 的描边在 30dp 画布上变成 ~7.6dp，
+ *    **线框全被糊成了实心块**（真机 0.21.0 截图可见）。别再换回 Dp + toPx()。
  */
 @Composable
 private fun DockIcon(
     tab: DockTab,
     tint: Color,
-    strokeWidth: Dp?,
+    strokeWidth: Float?,
     size: Dp = DockBar.tabIconSize,
 ) {
     Canvas(modifier = Modifier.size(size)) {
@@ -335,7 +340,7 @@ private fun DockIcon(
 }
 
 /** 描边 / 实心二选一 —— `strokeWidth == null` 时用 [filledD]（设计稿的填充版图形）。 */
-private fun DrawScope.drawIcon(strokeD: String, filledD: String, tint: Color, strokeWidth: Dp?) {
+private fun DrawScope.drawIcon(strokeD: String, filledD: String, tint: Color, strokeWidth: Float?) {
     if (strokeWidth == null) {
         val path = svgPath(filledD)
         path.fillType = PathFillType.EvenOdd
@@ -345,7 +350,7 @@ private fun DrawScope.drawIcon(strokeD: String, filledD: String, tint: Color, st
     }
 }
 
-private fun DrawScope.drawStrokeIcon(d: String, tint: Color, strokeWidth: Dp?) {
+private fun DrawScope.drawStrokeIcon(d: String, tint: Color, strokeWidth: Float?) {
     val path = svgPath(d)
     if (strokeWidth == null) {
         path.fillType = PathFillType.EvenOdd
@@ -355,7 +360,7 @@ private fun DrawScope.drawStrokeIcon(d: String, tint: Color, strokeWidth: Dp?) {
             path = path,
             color = tint,
             style = Stroke(
-                width = strokeWidth.toPx(),
+                width = strokeWidth,  // 24 视口单位 —— scale(s) 内会乘 s
                 cap = StrokeCap.Round,
                 join = StrokeJoin.Round,
             ),

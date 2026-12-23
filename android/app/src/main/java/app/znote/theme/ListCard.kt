@@ -42,7 +42,7 @@ fun ListCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 2.dp),
+                .padding(horizontal = 14.dp, vertical = 4.dp),
             content = content,
         )
     }
@@ -75,13 +75,14 @@ fun ListSectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         style = ZNoteType.BodySmall.copy(
-            fontSize = 11.5.sp,
+            fontSize = 12.sp,
             lineHeight = 16.sp,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.4.sp,
         ),
         color = LocalZNotePalette.current.textTertiary,
-        modifier = modifier.padding(start = 4.dp, end = 4.dp, top = 14.dp, bottom = 6.dp),
+        // 设计稿 `margin:14px 4px 6px` → 按 320→407 等比（14→18 / 6→8）
+        modifier = modifier.padding(start = 4.dp, end = 4.dp, top = 18.dp, bottom = 8.dp),
     )
 }
 
@@ -118,14 +119,16 @@ fun ListRow(
                 } else Modifier,
             )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .height(34.dp),
+            // ⚠️ 行高 44 而不是设计稿 320 画布上的 34 —— 320 → 407dp 屏按 1.29× 等比放大
+            //    （34 × 1.29 ≈ 44），同时满足 44dp 最小触控高度。真机 0.21.0 上 34dp 显得挤。
+            .height(44.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = label,
             style = ZNoteType.Body.copy(
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
                 fontWeight = FontWeight.Medium,
             ),
             color = p.textPrimary,
@@ -134,7 +137,7 @@ fun ListRow(
         if (meta != null) {
             Text(
                 text = meta,
-                style = ZNoteType.Caption.copy(fontSize = 11.5.sp, lineHeight = 16.sp),
+                style = ZNoteType.Caption.copy(fontSize = 12.sp, lineHeight = 16.sp),
                 color = p.textTertiary,
             )
             Spacer(Modifier.width(2.dp))
@@ -145,7 +148,7 @@ fun ListRow(
         } else if (chevron) {
             ZNoteIconView(
                 icon = ZNoteIcon.CHEVRON,
-                size = 14.dp,
+                size = 16.dp,
                 tint = p.textTertiary,
             )
         }

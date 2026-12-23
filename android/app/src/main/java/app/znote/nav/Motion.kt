@@ -149,16 +149,17 @@ object Motion {
         fadeOut(tween(durationMillis = MEDIUM, easing = Accelerate)) +
             slideOutVertically(tween(durationMillis = MEDIUM, easing = Accelerate)) { it }
 
-    // ---------------------------------------------------------- 常规整页 · 左右平移（V2.98）
+    // ------------------------------------------------- 常规整页 · 前进 = 左右平移（V2.98）
     //
-    // 用户要求：整页转场从「交叉淡入 + 8dp」改成 **Alma 手机端那种左右平移**。
-    //   前进：新页整屏从右滑入，旧页向左让位 1/3 屏（叠在新页下面）
-    //   返回：上一页从左侧 1/3 屏外滑回原位，当前页整屏向右滑出（与前进互逆）
+    // **前进**：新页整屏从右滑入，旧页向左让位 1/3 屏（叠在新页下面）。
     //
     // ⚠️ **纯位移，不叠 fadeIn** —— V2.80 踩过的「深色切页顶部闪灰白」根因是
     //    两页 alpha 同时 < 1 的中间帧透出窗口底色（近白）；左右平移两端始终满不透明、
     //    屏幕被两页拼接盖满 → 背景恒定不露底。
     // ⚠️ 时长 / 缓动：`STANDARD`(300ms) + `Standard` 曲线 —— iOS/Alma 手机端 push 的手感。
+    //
+    // ⚠️ **返回不是平移** —— 返回（点返回键 / 顶栏返回钮 / 侧滑手势）统一是「整页缩小 → 消失」，
+    //    见下面的 `pagePopExit()` / `predictiveBackExit()`（V2.111 统一；此前是两种动画共存）。
 
     /** 常规整页 · **前进**（新页进入）—— 从屏幕右侧整屏滑入。 */
     fun pageEnter(): EnterTransition =
@@ -168,35 +169,40 @@ object Motion {
     fun pageExit(): ExitTransition =
         slideOutHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { -it / 3 }
 
-    /** 常规整页 · **返回**（上一页回来）—— 从左侧 1/3 屏外滑回原位（与 [pageExit] 互逆）。 */
-    fun pagePopEnter(): EnterTransition =
-        slideInHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { -it / 3 }
-
-    /** 常规整页 · **返回**（当前页退出）—— 整屏向右滑出（与 [pageEnter] 互逆）。 */
-    fun pagePopExit(): ExitTransition =
-        slideOutHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { it }
-
-    // ---------------------------------------------------- 预测性返回（侧滑）· 整页缩小
+    // ------------------------------------------------------ 返回 · 整页缩小（V2.111 统一）
     //
-    // 手指从屏幕边缘**滑**返回（还没松手，predictive back）时，navigation-compose 走的是
-    // 它自己的 `predictivePopExitTransition` —— **不是**上面的 `pagePopExit`（那是点返回 /
-    // 手势提交之后的常规转场）。
+    // **所有返回走同一个动画**：当前页整页缩到 0.7 → 消失；上一页原地待着（不位移）。
+    //   · 点返回键 / 顶栏返回钮 → `pagePopExit()`（+ `pagePopEnter()`）
+    //   · 手指从屏幕边缘滑返回（predictive back，跟手）→ `predictiveBackExit()`（+ `predictiveBackEnter()`）
+    //   两者是同一个 `backScaleOut()` —— 手势松手前后、手势与返回钮之间不会再「缩小变平移」。
     //
-    // V2.109：这个「整页缩小 → 消失」是库的默认动画，用户要**保留**它，只提了一点：
-    //   缩小时页面的四角是硬直角 → 要跟**手机屏幕的圆角**一致（按设备自适应）。
-    //   圆角做不进 ExitTransition（Compose 1.12 的 ExitTransition 只有 Fade / Slide /
-    //   ChangeSize / Scale / Veil，没有 shape）→ 挪到了页面根：每个页面都包在
-    //   `nav/PageClip.kt` 的 `PageClip` 里，四角裁成设备屏幕圆角。
+    // V2.111：此前 `pagePopExit` 是「整屏向右滑出」而侧滑手势走库默认的缩小 →
+    //   同一个「返回」有两种动画（用户反馈「两种共存，用着很不顺手」）→ 统一为缩小。
     //
-    // 数值复刻 navigation-compose 2.10.2 的 `DefaultNavTransitions.predictivePopExitTransition`
-    //   （spring stiffness 1600 · targetScale 0.7）—— 与不传时的默认动画保持一致。
+    // 数值沿用 navigation-compose 2.10.2 的 `DefaultNavTransitions.predictivePopExitTransition`
+    //   （spring stiffness 1600 · targetScale 0.7）—— V2.109 之前侧滑的默认缩小。
     //   （`spring` 的 dampingRatio 用默认 = 1，无回弹。）
-    fun predictiveBackExit(): ExitTransition =
+    // 圆角：缩小时的四角 = 设备屏幕圆角（页面根 `nav/PageClip.kt` 的 `PageClip` · V2.109）。
+
+    /** 常规整页 · **返回**（上一页）—— 不播动画：原地出现（当前页缩小时四周露出它）。 */
+    fun pagePopEnter(): EnterTransition = EnterTransition.None
+
+    /** 常规整页 · **返回**（当前页退出）—— 整页缩小到 0.7 然后消失（与侧滑手势同一个动画）。 */
+    fun pagePopExit(): ExitTransition = backScaleOut()
+
+    /** 预测性返回（侧滑）· 当前页退出 —— 同一个缩小动画（跟手）。 */
+    fun predictiveBackExit(): ExitTransition = backScaleOut()
+
+    /** 预测性返回（侧滑）· 上一页 —— 原地待着（同 [pagePopEnter]）。 */
+    fun predictiveBackEnter(): EnterTransition = EnterTransition.None
+
+    /** 返回的统一动画：整页缩到 0.7（navigation-compose 2.10.2 的默认数值）。 */
+    private fun backScaleOut(): ExitTransition =
         scaleOut(
             animationSpec = spring(stiffness = 1600f),
-            targetScale = PREDICTIVE_BACK_TARGET_SCALE,
+            targetScale = BACK_TARGET_SCALE,
         )
 
-    /** 预测性返回缩小的目标比例 —— 与 navigation-compose 2.10.2 的默认值一致。 */
-    private const val PREDICTIVE_BACK_TARGET_SCALE = 0.7f
+    /** 返回缩小的目标比例 —— 与 navigation-compose 2.10.2 的默认值一致。 */
+    private const val BACK_TARGET_SCALE = 0.7f
 }
