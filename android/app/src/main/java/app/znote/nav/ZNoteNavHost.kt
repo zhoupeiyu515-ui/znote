@@ -1,5 +1,6 @@
 package app.znote.nav
 
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -30,6 +31,9 @@ import app.znote.ui.SnackbarController
 import app.znote.ui.ExportScreen
 import app.znote.ui.TrashScreen
 import app.znote.theme.ThemeMode
+
+/** 返回去抖窗口（ms）—— 快速连点「←」只退一层。 */
+private const val BACK_DEBOUNCE_MS = 150L
 
 /**
  * 应用内的导航宿主 —— **单一 Activity + NavHost**
@@ -94,6 +98,18 @@ fun ZNoteNavHost(
     // 所以在组合体内读一次，作为值传进去
     val motionLevel = app.znote.theme.LocalMotionLevel.current
 
+    // 返回去抖 —— 快速连点「←」只会退一层（150ms 内的重复 pop 忽略）
+    val lastBackAt = remember { longArrayOf(0L) }
+    val goBack: () -> Unit = remember(navController) {
+        {
+            val now = SystemClock.uptimeMillis()
+            if (now - lastBackAt[0] >= BACK_DEBOUNCE_MS) {
+                lastBackAt[0] = now
+                navController.popBackStack()
+            }
+        }
+    }
+
     val builder = remember(store, navController) {
         navGraphBuilder(
             store = store,
@@ -105,6 +121,7 @@ fun ZNoteNavHost(
             onQuickCapture = { currentQuickCapture() },
             onRefresh = { currentOnRefresh() },
             onOpenCrash = { currentOnOpenCrash() },
+            onBack = goBack,
         )
     }
 
@@ -112,53 +129,35 @@ fun ZNoteNavHost(
         navController = navController,
         startDestination = startDestination,
         modifier = modifier,
-        // 整页转场（V2.111）：**前进 = 左右平移**（V2.98），**返回 = 整页缩小 → 消失**（统一）。
-        //   返回的两条路 —— 点返回钮的 pop 转场 与 侧滑手势的 predictive 转场 ——
-        //   用同一个缩小动画（`Motion.pagePopExit` = `Motion.predictiveBackExit`）；
-        //   缩小时四角 = 设备屏幕圆角（页面根 `PageClip` · V2.109）。
+        // 整页转场（2026-12-24 · D74）：**前进 = 左右平移**；**返回 = 前进的反向** ——
+        //   当前页向右滑出、上一页从左侧滑回 1/3。所有 pop 同一套（底栏 tab 之间、详情 / 设置页、
+        //   侧滑 predictive back）；时长固定 300ms（可被打断、可预期）。
+        //   ⚠️ 原来的「返回 = 整页缩小到 0.7」与 PageClip 圆角一起撤掉了（两种返回并存太乱）。
         // ⚠️ 半屏（ZNoteSheet）与对话框（ZNoteDialog）不走这里 —— 它们各自在自己的宿主里
         //    上下平移 / 缩小淡出（见 `theme/Sheet.kt` / `theme/ZNoteDialog.kt`）。
         enterTransition = { Motion.pageEnter(motionLevel) },
         exitTransition = { Motion.pageExit(motionLevel) },
-        // 底栏四个一级页之间切换（含 pop 回已有 tab）一律左右平移 —— 不播放大缩小动画
-        //   （`Routes.isTabSwitch` 为 true 时 pop 转场复用 push 的 enter/exit）。
-        // 其它 pop（详情 / 设置页返回）仍走「整页缩小 → 消失」。
-        popEnterTransition = {
-            if (Routes.isTabSwitch(initialState.destination.route, targetState.destination.route)) {
-                Motion.pageEnter(motionLevel)
-            } else {
-                Motion.pagePopEnter()
-            }
-        },
-        popExitTransition = {
-            if (Routes.isTabSwitch(initialState.destination.route, targetState.destination.route)) {
-                Motion.pageExit(motionLevel)
-            } else {
-                Motion.pagePopExit(motionLevel)
-            }
-        },
-        predictivePopEnterTransition = { Motion.predictiveBackEnter() },
+        popEnterTransition = { Motion.pagePopEnter(motionLevel) },
+        popExitTransition = { Motion.pagePopExit(motionLevel) },
+        predictivePopEnterTransition = { Motion.predictiveBackEnter(motionLevel) },
         predictivePopExitTransition = { Motion.predictiveBackExit(motionLevel) },
         builder = builder,
     )
 }
 
 /**
- * 注册一个**整页**目的地 —— 和 [androidx.navigation.compose.composable] 一样，区别是给页面内容
- * 套一层 [PageClip]：四角裁成**设备屏幕的圆角**（预测性返回把整页缩小时，缩小的卡片
- * 四角跟手机屏幕同样的弧度 —— V2.109）。
+ * 注册一个**整页**目的地。
  *
- * ⚠️ **所有整页路由都必须用 `page(...)` 注册**（不要直接调 `composable(...)`）——
- *    漏一个，那一屏缩小时就还是硬直角。
+ * ⚠️ 所有整页路由统一走 `page(...)` 注册 —— 里面只调 `composable`。
+ *    （2026-12-24：原先外面包了一层 `PageClip` 给缩小返回裁屏幕圆角 —— 返回已改为左右平移，
+ *    PageClip 一并撤掉，少一层每帧裁剪。）
  */
 private fun NavGraphBuilder.page(
     route: String,
     arguments: List<NamedNavArgument> = emptyList(),
     content: @Composable (NavBackStackEntry) -> Unit,
 ) {
-    composable(route, arguments) { entry ->
-        PageClip { content(entry) }
-    }
+    composable(route, arguments) { entry -> content(entry) }
 }
 
 /**
@@ -192,6 +191,8 @@ private fun navGraphBuilder(
     onRefresh: () -> Unit,
     /** 2026-12-22 · B2：打开「上次启动时崩溃了」诊断页（见 `ZNoteNavHost.onOpenCrash`）。 */
     onOpenCrash: () -> Unit,
+    /** 统一的「返回」—— 带 150ms 去抖的 `popBackStack`（见 `ZNoteNavHost` 的 `goBack`）。 */
+    onBack: () -> Unit,
 ): NavGraphBuilder.() -> Unit = {
     // ------------------------------------------------- S22 首次设置向导（B-1d）
     //
@@ -329,7 +330,7 @@ private fun navGraphBuilder(
             //    离开本页后仍可按（与 `InboxScreen` / `BlockDetailScreen` 同一机制）。
             snackbar = snackbar(),
             // 二级页 → 顶栏返回键（V2.67）
-            onBack = { navController.popBackStack() },
+            onBack = onBack,
         )
     }
 
@@ -404,8 +405,8 @@ private fun navGraphBuilder(
             store = store,
             blockId = currentBlockId,
             snackbar = snackbar(),
-            onBack = { navController.popBackStack() },
-            onDeleted = { navController.popBackStack() },
+            onBack = onBack,
+            onDeleted = onBack,
             // ⚠️ **跨屏刷新** —— 删除后的 Snackbar「撤销」发生在**列表屏已经重新组合之后**
             //    （撤销时人已经回到列表）→ 列表的 `LaunchedEffect(refreshToken)` 不会自己重跑
             //    → 用户点了撤销却看不到条目回来（V2.74 走查 P2 / 两份报告都复现）。
@@ -429,7 +430,7 @@ private fun navGraphBuilder(
         TrashScreen(
             store = store,
             snackbar = snackbar(),
-            onBack = { navController.popBackStack() },
+            onBack = onBack,
         )
     }
 
@@ -459,7 +460,7 @@ private fun navGraphBuilder(
     page(
         route = Routes.SETTINGS_CAPTURE,
     ) {
-        CaptureSettingsScreen(onBack = { navController.popBackStack() })
+        CaptureSettingsScreen(onBack = onBack)
     }
 
     // ----------------------------------------------- S17 隐私与明文窗口（D32）
@@ -469,14 +470,14 @@ private fun navGraphBuilder(
     page(
         route = Routes.SETTINGS_PRIVACY,
     ) {
-        PrivacyScreen(onBack = { navController.popBackStack() })
+        PrivacyScreen(onBack = onBack)
     }
 
     // --------------------------------------------- S15 唤醒与提醒（最小版 · 本地到期提醒）
     page(
         route = Routes.SETTINGS_REMINDER,
     ) {
-        ReminderScreen(onBack = { navController.popBackStack() })
+        ReminderScreen(onBack = onBack)
     }
 
     // ------------------------------------------------------------- S26 存储管理
@@ -485,7 +486,7 @@ private fun navGraphBuilder(
     ) {
         StorageScreen(
             store = store,
-            onBack = { navController.popBackStack() },
+            onBack = onBack,
         )
     }
 
@@ -496,7 +497,7 @@ private fun navGraphBuilder(
         ExportScreen(
             store = store,
             snackbar = snackbar(),
-            onBack = { navController.popBackStack() },
+            onBack = onBack,
         )
     }
 
@@ -504,6 +505,6 @@ private fun navGraphBuilder(
     page(
         route = Routes.SETTINGS_ABOUT,
     ) {
-        AboutUpdateScreen(onBack = { navController.popBackStack() })
+        AboutUpdateScreen(onBack = onBack)
     }
 }

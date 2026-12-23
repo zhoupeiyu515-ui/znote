@@ -239,6 +239,7 @@
 | **V2.114** | **2026-12-23** | **补设计稿 27 屏对照的剩余缺口（未发版 · versionCode 仍 22）**。**① 05 条目详情**：底部操作条改为「待整理 / 进行中 / 完成」状态分段（`.bottomseg` · 点段写 status，选项来自 `type_def` 的 status，「更多」留在顶栏圆钮）。**② 15 属性编辑**：属性行展开区补「值类型」chips（7 种）+「枚举选项」（逗号分隔；按 label 保留原字面量、新选项分配 `vN`）——新增 `PropEditing` 纯函数（7 条单测）+ `NoteStore.replaceTypeDef`（把新定义里已不存在的旧扁平键写墓碑，避免 decode 误读）。**③ 14 类型颜色**：`TypeEditSheet` 补「颜色」6 色点（`TypeColorStore` 本机 prefs，不写 `type_def`），`TypesScreen` 行色点跟随自定义色。**④ 17 提前提醒**：`ReminderScreen` 补「提前提醒」行（到期当天 / 提前 1 天 / 提前 3 天）——`ReminderPrefs.leadDays`，`ReminderReceiver` 按 due ≤ 今天 + N 天统计，通知文案随档位变。**⑤ 18 窗口时长**：`PrivacyScreen` 补「窗口时长」行（1 / 5 / 15 分钟 · `PrivacyStore.windowMinutes`）。**⑥ 02 待整理「笔记」动作**（X6 拍板）：第三枚快捷 pill，`NoteStore.fileAsNote`（按需建 `note` 类型 · type_id → note · status → open · 可撤销）。**⑦ 27 存储管理（S26）**：新屏 `settings/storage`（占用卡 + 占比条 + 数据库/缓存图例 + 「清理 X 缓存」）——「我的 → 存储管理」由占位行改为可点行 + 摘要；新路由 16 → 17。**⑧ 10 回收站**：顶栏「清空」+ 每条「删除」胶囊（`purgeTrashBlock` / `purgeTrashProperty` / `purgeAllTrash` · 确认后物理删除 —— D14 例外 · D73）· 剩余天数挪进副标题。**⑨ 16 捕获入口**：补「剪贴板建议」（打开「记一条」时提示粘贴剪贴板文字，`ZNoteSwitch` 开关 · `CaptureExtraPrefs` 本机开关，默认关），入口 6 → 7。**Kotlin 测试 325 → 338**。 |
 | **V2.115** | **2026-12-23** | **两处调整（未发版 · versionCode 仍 22）**。**① 撤掉 16 的「全局快捷手势（摇一摇）」**—— 用户「不要做成摇一摇」→ 删 `ShakeDetector` 与该入口（`CaptureEntries` 7 项：6 个系统入口 + 剪贴板建议）。**② 底栏四个一级页之间切换一律左右平移**（含 pop 回已有 tab）—— 新增 `Routes.isTabSwitch`，NavHost 的 `popEnter / popExit` 在 tab→tab 时复用 `pageEnter / pageExit`，不再出现第二种缩小动画（1 条单测）。**Kotlin 测试 338 → 339**。 |
 | **V2.116** | **2026-12-24** | **发版 0.22.0（versionCode 23）—— 设计稿 27 屏对照缺口补齐（V2.113–V2.115）**。内容 = V2.113（搜索命中高亮 / 关于页开源许可 + GitHub 仓库 / 外观与动效两个开关 + 全局动效档位）+ V2.114（详情底部状态分段 / 属性编辑 / 类型颜色 / 提前提醒 / 窗口时长 / 待整理「笔记」动作 / 存储管理 S26 / 回收站清空删除 D73 / 剪贴板建议）+ V2.115（撤摇一摇 / 底栏四个一级页切换统一左右平移）。`versionCode` 22 → **23** · `versionName` 0.21.1 → **0.22.0**。**Kotlin 测试 339 全绿**。 |
+| **V2.117** | **2026-12-24** | **返回动画统一为「左右平移（前进的反向）」（D74）**（未发版 · versionCode 仍 23）。**①** `Motion.pagePopExit` 改为向右滑出、`pagePopEnter` 改为上一页从左侧滑回 1/3（原 `None`）、`predictiveBackExit/Enter` 同一套 —— 删掉 `backScaleOut()`（`scaleOut` · spring 1600）。**②** 删 `Routes.isTabSwitch` 的 pop 特判 → 所有 pop 同一套（tab 间 / 详情 / 设置页）。**③** 返回去抖：`ZNoteNavHost` 的 `goBack`（150ms）替换 10 处 `popBackStack()` → 快速连点只退一层。**④** 撤掉 `PageClip`（返回不再缩小 → 不再需要圆角裁剪）。**Kotlin 测试 339 → 338**。 |
 
 **📌 计数快照（2026-12-20 实测）—— 本节是这些数字的唯一落点，其他文档一律引用不重写**
 
@@ -248,7 +249,7 @@
 | 已落地 Nav 路由 | **17**（+ 2 个迁移期别名 `timeline` / `view/{viewId}`）+ `CaptureActivity` + 错误页 | 数 `nav/ZNoteNavHost.kt` 的 `composable(` 调用 |
 | Rust 测试（workspace 全量） | **255** | 静态计数 `#[test]` + `#[tokio::test]`（241 + 14；与 `cargo test` 的 passed 数实测一致） |
 | Rust 测试（core-model 单 crate） | **146** | `core-model/src/**` 与 `core-model/tests/**` 的 `#[test]` 数 |
-| Kotlin 测试 | **339** | `android/app/src/test` 的 `@Test` 数（2026-12-23 V2.115 实测） |
+| Kotlin 测试 | **338** | `android/app/src/test` 的 `@Test` 数（2026-12-24 V2.117 实测） |
 | FFI 导出 | **20** | `core-bridge/src/lib.rs` 的 `uniffi::export` 数 |
 | 决策编号范围 | **D1–D70** | `docs/DESIGN-decisions.md` |
 | 真机复验状态 | 删除 / 回收站**已验**（2026-11-15）· **返回栈三项待验** | `docs/HANDOFF.md` §3 |

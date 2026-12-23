@@ -2,13 +2,11 @@ package app.znote.nav
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.Easing
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -244,48 +242,37 @@ object Motion {
         MotionLevel.OFF -> ExitTransition.None
     }
 
-    // ------------------------------------------------------ 返回 · 整页缩小（V2.111 统一）
+    // ------------------------------------------------------ 返回 · 左右平移（2026-12-24 统一）
     //
-    // **所有返回走同一个动画**：当前页整页缩到 0.7 → 消失；上一页原地待着（不位移）。
+    // **所有返回都是前进的反向**，与前进（进入 = 从右滑入 / 旧页向左让 1/3）对称：
+    //   当前页向右滑出（`pagePopExit`）· 上一页从左侧滑回 1/3（`pagePopEnter`）。
     //   · 点返回键 / 顶栏返回钮 → `pagePopExit()`（+ `pagePopEnter()`）
-    //   · 手指从屏幕边缘滑返回（predictive back，跟手）→ `predictiveBackExit()`（+ `predictiveBackEnter()`）
-    //   两者是同一个 `backScaleOut()` —— 手势松手前后、手势与返回钮之间不会再「缩小变平移」。
+    //   · 手指从屏幕边缘滑返回（predictive back，跟手）→ 同一套（`predictiveBackExit/Enter`）
+    //   · 底栏四个一级页之间（含 pop 回已有 tab）→ 同一套
     //
-    // V2.111：此前 `pagePopExit` 是「整屏向右滑出」而侧滑手势走库默认的缩小 →
-    //   同一个「返回」有两种动画（用户反馈「两种共存，用着很不顺手」）→ 统一为缩小。
-    //
-    // 数值沿用 navigation-compose 2.10.2 的 `DefaultNavTransitions.predictivePopExitTransition`
-    //   （spring stiffness 1600 · targetScale 0.7）—— V2.109 之前侧滑的默认缩小。
-    //   （`spring` 的 dampingRatio 用默认 = 1，无回弹。）
-    // 圆角：缩小时的四角 = 设备屏幕圆角（页面根 `nav/PageClip.kt` 的 `PageClip` · V2.109）。
+    // 2026-12-24：原先「返回 = 整页缩小到 0.7」（V2.111 / D72）与 tab 之间的「左右平移」
+    //   并存 → 同一个「返回」有两种动画、连点还卡（spring 无固定时长 + popEnter 直接 None）。
+    //   用户拍板统一为**左右平移**（D74）—— 时长固定 300ms（可被打断、可预期），
+    //   `popEnter` 也有反向滑入（不再「啪」地闪现）。「缩小」那套与 PageClip 圆角一起撤掉。
 
-    /** 常规整页 · **返回**（上一页）—— 不播动画：原地出现（当前页缩小时四周露出它）。 */
-    fun pagePopEnter(): EnterTransition = EnterTransition.None
+    /** 常规整页 · **返回**（上一页）—— 从左侧滑回 1/3（前进时旧页让位的反向）。 */
+    fun pagePopEnter(level: MotionLevel = MotionLevel.FULL): EnterTransition = when (level) {
+        MotionLevel.FULL ->
+            slideInHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { -it / 3 }
+        MotionLevel.REDUCED -> fadeIn(tween(durationMillis = durationMsFor(level, STANDARD), easing = Standard))
+        MotionLevel.OFF -> EnterTransition.None
+    }
 
-    /** 常规整页 · **返回**（当前页退出）—— 整页缩小到 0.7 然后消失（与侧滑手势同一个动画）。 */
+    /** 常规整页 · **返回**（当前页退出）—— 整页向右滑出（前进的反向）。 */
     fun pagePopExit(level: MotionLevel = MotionLevel.FULL): ExitTransition = when (level) {
-        MotionLevel.FULL -> backScaleOut()
+        MotionLevel.FULL -> slideOutHorizontally(tween(durationMillis = STANDARD, easing = Standard)) { it }
         MotionLevel.REDUCED -> fadeOut(tween(durationMillis = durationMsFor(level, STANDARD), easing = Standard))
         MotionLevel.OFF -> ExitTransition.None
     }
 
-    /** 预测性返回（侧滑）· 当前页退出 —— 同一个缩小动画（跟手）。 */
-    fun predictiveBackExit(level: MotionLevel = MotionLevel.FULL): ExitTransition = when (level) {
-        MotionLevel.FULL -> backScaleOut()
-        MotionLevel.REDUCED -> fadeOut(tween(durationMillis = durationMsFor(level, STANDARD), easing = Standard))
-        MotionLevel.OFF -> ExitTransition.None
-    }
+    /** 预测性返回（侧滑）· 当前页退出 —— 与 [pagePopExit] 同一套左右平移（跟手）。 */
+    fun predictiveBackExit(level: MotionLevel = MotionLevel.FULL): ExitTransition = pagePopExit(level)
 
-    /** 预测性返回（侧滑）· 上一页 —— 原地待着（同 [pagePopEnter]）。 */
-    fun predictiveBackEnter(): EnterTransition = EnterTransition.None
-
-    /** 返回的统一动画：整页缩到 0.7（navigation-compose 2.10.2 的默认数值）。 */
-    private fun backScaleOut(): ExitTransition =
-        scaleOut(
-            animationSpec = spring(stiffness = 1600f),
-            targetScale = BACK_TARGET_SCALE,
-        )
-
-    /** 返回缩小的目标比例 —— 与 navigation-compose 2.10.2 的默认值一致。 */
-    private const val BACK_TARGET_SCALE = 0.7f
+    /** 预测性返回（侧滑）· 上一页 —— 与 [pagePopEnter] 同一套（从左侧滑回）。 */
+    fun predictiveBackEnter(level: MotionLevel = MotionLevel.FULL): EnterTransition = pagePopEnter(level)
 }

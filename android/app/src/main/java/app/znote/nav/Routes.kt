@@ -136,17 +136,6 @@ object Routes {
     }
 
     /**
-     * 两个路由是否都是**底栏一级页**（[TABS] 之一）→ 底栏四屏之间切换走**左右平移**，
-     * 不播「返回 = 整页缩小」那一套（2026-12-23 用户反馈：tab 之间只要一种左右移动）。
-     *
-     * ⚠️ 点底栏回**已有**的 tab 时走的是 `popBackStack` → 会命中 NavHost 的 pop 转场；
-     *    这里返回 true 时 pop 转场也用左右平移，避免出现「第二种缩小动画」。
-     * ⚠️ 从详情 / 设置页返回 tab（`from` 不是 tab）→ false → 保持「返回 = 整页缩小」。
-     */
-    fun isTabSwitch(from: String?, to: String?): Boolean =
-        from != null && to != null && from in TABS && to in TABS
-
-    /**
      * 构造 [SEARCH] 的实际路由。
      *
      * ⚠️ 参数值必须 **URL 编码** —— 搜索词里可能有 `?` / `&` / 空格 / 中文标点，
