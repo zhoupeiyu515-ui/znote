@@ -338,8 +338,16 @@ internal fun AppearanceDialog(
 
 // ---------------------------------------------------------------- 辅助
 
+/**
+ * 状态字面量 → 界面显示名。
+ *
+ * V2.118：`inbox` 的 UI 名从「收集箱」改为「待整理」—— 底栏第 2 格 / S29 屏名 / 队列分组名都叫
+ * 「待整理」，此前只有卡片上的状态点还叫「收集箱」（同一状态两个叫法，用户反馈「怪」）。
+ * ⚠️ 只改 **UI 映射**：数据层 `type_def` 里 `inbox` 的 label 仍是「收集箱」（那是值自身定义，
+ *    改它牵动老库迁移 / 导出 / 测试），不在这里动。
+ */
 internal fun statusLabel(status: String): String = when (status) {
-    "inbox" -> "收集箱"
+    "inbox" -> "待整理"
     "open" -> "进行中"
     "done" -> "完成"
     else -> status

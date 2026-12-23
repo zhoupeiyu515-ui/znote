@@ -10,6 +10,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,6 +22,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,7 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.znote.data.BlockSummary
@@ -49,6 +53,7 @@ import app.znote.data.NoteStore
 import app.znote.model.PlanText
 import app.znote.nav.Motion
 import app.znote.nav.PresetViews
+import app.znote.theme.BarAccent
 import app.znote.theme.Dock
 import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
@@ -63,6 +68,7 @@ import app.znote.theme.StatusDot
 import app.znote.theme.ZNoteChip
 import app.znote.theme.ZNoteEmptyState
 import app.znote.theme.ZNoteIcon
+import app.znote.theme.ZNoteIconView
 import app.znote.theme.ZNoteType
 import app.znote.theme.statusColorOf
 import kotlinx.coroutines.Dispatchers
@@ -141,12 +147,20 @@ internal fun ItemCard(
     onOpen: (String) -> Unit,
     /** 搜索态：命中词高亮（设计稿 07 `<mark>`）—— 其它视图不传。 */
     highlight: String? = null,
+    /**
+     * 是否画状态点（V2.118）—— 列表里**全是同一个状态**时用 [statusesWorthShowing] 判 false：
+     * 每张卡都印同一个「● 待整理」是零信息。
+     */
+    showStatus: Boolean = true,
 ) {
     val dueLabel = PlanText.dueBadge(due)
     GlassStrip(
         title = item.body.ifBlank { "（无内容）" },
         titleHighlight = highlight,
         meta = meta,
+        // V2.118：左缘 5dp 浅灰条（`BarAccent.Soft`）—— **与待整理卡同款**
+        //    （此前只有待整理卡画条 → 两屏的同一张卡长相不一致；用户反馈「全部屏怪」之一）
+        accentBar = BarAccent.Soft,
         onClick = { onOpen(item.id) },
         trailing = {
             // ⚠️ 徽标在**状态点之前**（与「今日」页签的胶囊行同侧：先客观信息、后状态）
@@ -154,61 +168,152 @@ internal fun ItemCard(
                 PropChip(text = dueLabel)
                 Spacer(Modifier.width(Space.sm))
             }
-            item.status?.let { status ->
-                StatusDot(label = statusLabel(status), color = statusColorOf(status))
+            if (showStatus) {
+                item.status?.let { status ->
+                    StatusDot(label = statusLabel(status), color = statusColorOf(status))
+                }
             }
         },
     )
 }
 
-/** 时间线排布 —— 日期条 + 按天分组。 */
+/**
+ * 一组条目**是否值得画状态点**（V2.118）—— 全组同状态（含全是 `null`）= 零信息 → 不画。
+ *
+ * 纯函数（JVM 单测）：`["inbox","inbox"]` → false；`["inbox","done"]` → true。
+ */
+internal fun statusesWorthShowing(statuses: List<String?>): Boolean = statuses.distinct().size > 1
+
+/**
+ * 时间线按天分组的**段标日期文案**（V2.118）——
+ * 「今天 / 昨天」用相对词，与上方 7 天日期条**不再重复印**「12 月 24 日 · 四」。
+ */
+internal fun dayHeading(date: LocalDate, today: LocalDate = LocalDate.now()): String = when (date) {
+    today -> "今天"
+    today.minusDays(1) -> "昨天"
+    else -> "${date.monthValue} 月 ${date.dayOfMonth} 日 · ${weekdayName(date)}"
+}
+
+/**
+ * 时间线排布 —— 日期条（锚点前后 3 天）+ 右端「M 月 ▾」入口 + 按天分组。
+ *
+ * V2.118（用户意见）：日期条只摆「当前那天左右几天」（整月太长）；切任意年月日走
+ * 日期条右端的「M 月 ▾」→ 三层日期选择器（[TimelineDatePickerDialog]）。
+ * 入口与日期条同行（不再另占一层标题行 → 头部少一层）。
+ *
+ * ⚠️ 空态（选中的那天无条目）**留在本组件里** —— 此前它在 `groups.isEmpty()` 分支走
+ *    `CenteredHint`，日期条整条不见了（提示却写着「点日期条」）→ 没法换日期 / 取消筛选。
+ */
 @Composable
 internal fun TimelineBody(
     railDays: List<LocalDate>,
     dayCounts: Map<LocalDate, Int>,
     selectedDay: LocalDate?,
     onSelectDay: (LocalDate) -> Unit,
+    /** 打开年月日选择器（V2.118）。 */
+    onPickDate: () -> Unit,
     groups: List<DayGroup>,
     dues: Map<String, String>,
     onOpen: (String) -> Unit,
 ) {
+    // 日期窗口的锚点 = 选中的那天；没选 = 今天
+    val anchor = selectedDay ?: LocalDate.now()
+    // 整屏同状态（含全 null）→ 状态点零信息，不画（V2.118）
+    val showStatus = remember(groups) {
+        statusesWorthShowing(groups.flatMap { it.items }.map { it.status })
+    }
     // ⚠️ **必须包一层 Column** —— `TimelineBody` 是 `AnimatedContent`（= Box）的直接内容：
-    //    DateRail + Spacer + LazyColumn 是三个兄弟节点 → 在 Box 里会**叠在一起**
-    //    （日期条与第一组段标压在同一个位置）。Column + weight 才是正确的纵向排布。
+    //    多个兄弟节点在 Box 里会**叠在一起**。Column + weight 才是正确的纵向排布。
     Column(modifier = Modifier.fillMaxSize()) {
-        DateRail(
-            days = railDays,
-            counts = dayCounts,
-            selected = selectedDay,
-            onSelect = onSelectDay,
-        )
+        // ---- 日期条（锚点前后 3 天）+ 右端「M 月 ▾」入口（同一行 → 头部少一层）----
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            DateRail(
+                days = railDays,
+                counts = dayCounts,
+                selected = selectedDay,
+                onSelect = onSelectDay,
+                modifier = Modifier.weight(1f),
+            )
+            Spacer(Modifier.width(Space.xs))
+            MonthEntry(month = anchor.monthValue, onClick = onPickDate)
+        }
 
         Spacer(Modifier.height(Space.sm))
 
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(Space.sm),
-        ) {
-            groups.forEach { group ->
-                item(key = "day-${group.date}") {
-                    SectionLabel(
-                        text = "${group.date.monthValue} 月 ${group.date.dayOfMonth} 日 · ${
-                            weekdayName(group.date)
-                        }",
-                        trailing = "${group.items.size} 条",
-                        modifier = Modifier.padding(top = Space.sm, bottom = Space.xs),
-                    )
-                }
-                items(group.items, key = { it.id }) { item ->
-                    ItemCard(
-                        item = item,
-                        meta = timeLabel(item.updatedAt),
-                        due = dues[item.id],
-                        onOpen = onOpen,
-                    )
+        if (groups.isEmpty()) {
+            ZNoteEmptyState(
+                title = "这一天没有记录",
+                description = "点日期条上的同一天可取消筛选",
+                icon = ZNoteIcon.INBOX,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(top = Space.lg),
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(Space.sm),
+            ) {
+                groups.forEach { group ->
+                    // V2.118：按天筛选时上方标题已写明日期 → 段标不再重复印一遍；
+                    //        未筛选时「今天 / 昨天」用相对词，不再和日期条重复印月日 + 周几。
+                    if (selectedDay == null) {
+                        item(key = "day-${group.date}") {
+                            SectionLabel(
+                                text = dayHeading(group.date),
+                                trailing = "${group.items.size} 条",
+                                modifier = Modifier.padding(top = Space.sm, bottom = Space.xs),
+                            )
+                        }
+                    }
+                    items(group.items, key = { it.id }) { item ->
+                        ItemCard(
+                            item = item,
+                            meta = timeLabel(item.updatedAt),
+                            due = dues[item.id],
+                            onOpen = onOpen,
+                            showStatus = showStatus,
+                        )
+                    }
                 }
             }
         }
+    }
+}
+
+/**
+ * 日期条右端的**月份入口**（「12 月 ▾」）—— 点开 = 年月日选择器（V2.118）。
+ * 描边胶囊 · 40dp 触控高（与待整理「批量」同款）。
+ */
+@Composable
+private fun MonthEntry(month: Int, onClick: () -> Unit) {
+    val p = LocalZNotePalette.current
+    val shape = RoundedCornerShape(Radius.control)
+    Row(
+        modifier = Modifier
+            .clip(shape)
+            .border(1.dp, p.glassHair, shape)
+            .clickable(onClick = onClick)
+            .heightIn(min = 40.dp)
+            .padding(horizontal = Space.sm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "$month 月",
+            style = ZNoteType.BodySmall,
+            color = p.textPrimary,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Spacer(Modifier.width(2.dp))
+        ZNoteIconView(
+            icon = ZNoteIcon.CHEVRON,
+            size = 12.dp,
+            tint = p.textSecondary,
+            modifier = Modifier.rotate(90f),
+        )
     }
 }
 
@@ -229,6 +334,8 @@ internal fun ByTypeBody(
         types.map { t -> t to blocks.filter { it.typeId == t.typeId } }
             .filter { it.second.isNotEmpty() }
     }
+    // V2.118：整屏同状态（含全 null）→ 状态点零信息，不画
+    val showStatus = remember(blocks) { statusesWorthShowing(blocks.map { it.status }) }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
         grouped.forEach { (type, rows) ->
             item(key = "type-head-${type.typeId}") {
@@ -260,6 +367,7 @@ internal fun ByTypeBody(
                     meta = timeLabel(item.updatedAt),
                     due = dues[item.id],
                     onOpen = onOpen,
+                    showStatus = showStatus,
                 )
             }
         }
@@ -275,10 +383,11 @@ internal fun DateRail(
     counts: Map<LocalDate, Int>,
     selected: LocalDate?,
     onSelect: (LocalDate) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val palette = LocalZNotePalette.current
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(Space.xs),
     ) {
         for (day in days) {

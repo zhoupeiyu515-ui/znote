@@ -171,6 +171,8 @@ fun AllScreen(
     var types by remember { mutableStateOf<List<app.znote.model.TypeDef>>(emptyList()) }
     var loaded by remember { mutableStateOf(false) }
     var selectedDay by remember { mutableStateOf<LocalDate?>(null) }
+    /** V2.118：时间线「年月日」日期选择对话框的开关。 */
+    var showDatePicker by remember { mutableStateOf(false) }
     // ---- 视图切换（T-P1-04）----
     // ⚠️ **当前视图是屏内状态**，初值 = 路由参数（深链 `all?view=xxx` 靠它落地）。
     //    切视图**不再换 destination** → 屏内内容转场（`AnimatedContent`）语义准确，
@@ -283,8 +285,10 @@ fun AllScreen(
         SearchMode.emptyStateOf(query, hits.size, shown.size)
     }
 
-    // 日期条固定显示「今天往前 7 天」，有内容的那天底下打点
-    val railDays = remember { (6 downTo 0).map { LocalDate.now().minusDays(it.toLong()) } }
+    // V2.118：日期条 = **锚点（选中的那天 / 今天）前后各 3 天**（共 7 天）—— 整月太长（用户意见）。
+    //        换到任意年月日走上方「YYYY 年 M 月」入口（TimelineDatePickerDialog）。
+    val railAnchor = selectedDay ?: LocalDate.now()
+    val railDays = remember(railAnchor) { (-3..3).map { railAnchor.plusDays(it.toLong()) } }
     val dayCounts = remember(blocks) { blocks.groupingBy { localDate(it.updatedAt) }.eachCount() }
     val groups = remember(blocks, selectedDay) {
         groupByDay(blocks).filter { selectedDay == null || it.date == selectedDay }
@@ -482,16 +486,21 @@ fun AllScreen(
                             icon = ZNoteIcon.SEARCH,
                             modifier = Modifier.padding(top = Space.lg),
                         )
-                        else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                            items(shown, key = { it.id }) { item ->
-                                ItemCard(
-                                    item = item,
-                                    meta = relativeTime(item.updatedAt),
-                                    due = hitDues[item.id],
-                                    onOpen = onOpen,
-                                    // 设计稿 07：搜索结果卡命中词高亮（浅灰底）
-                                    highlight = query,
-                                )
+                        else -> {
+                            // V2.118：整屏同状态（含全 null）→ 状态点零信息，不画
+                            val showStatus = statusesWorthShowing(shown.map { it.status })
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                                items(shown, key = { it.id }) { item ->
+                                    ItemCard(
+                                        item = item,
+                                        meta = relativeTime(item.updatedAt),
+                                        due = hitDues[item.id],
+                                        onOpen = onOpen,
+                                        // 设计稿 07：搜索结果卡命中词高亮（浅灰底）
+                                        highlight = query,
+                                        showStatus = showStatus,
+                                    )
+                                }
                             }
                         }
                     }
@@ -500,15 +509,12 @@ fun AllScreen(
                         title = "这个视图里还没有条目",
                         // V2.62：跟今日屏空态同一标准 —— 副句已去掉
                     )
-                    isTimelineView && groups.isEmpty() -> CenteredHint(
-                        title = "这一天没有记录",
-                        hint = "点日期条上的同一天可取消筛选",
-                    )
                     isTimelineView -> TimelineBody(
                         railDays = railDays,
                         dayCounts = dayCounts,
                         selectedDay = selectedDay,
                         onSelectDay = { day -> selectedDay = if (selectedDay == day) null else day },
+                        onPickDate = { showDatePicker = true },
                         groups = groups,
                         dues = dues,
                         onOpen = onOpen,
@@ -520,18 +526,39 @@ fun AllScreen(
                         onOpen = onOpen,
                         onCanvas = { _ -> snackbar.show("画布功能即将推出") },
                     )
-                    else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
-                        items(blocks, key = { it.id }) { item ->
-                            ItemCard(
-                                item = item,
-                                meta = relativeTime(item.updatedAt),
-                                due = dues[item.id],
-                                onOpen = onOpen,
-                            )
+                    else -> {
+                        // V2.118：整屏同状态（含全 null）→ 状态点零信息，不画
+                        val showStatus = statusesWorthShowing(blocks.map { it.status })
+                        LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
+                            items(blocks, key = { it.id }) { item ->
+                                ItemCard(
+                                    item = item,
+                                    meta = relativeTime(item.updatedAt),
+                                    due = dues[item.id],
+                                    onOpen = onOpen,
+                                    showStatus = showStatus,
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+    }
+
+    // ---- 日期选择（V2.118）—— AnimatedDialogHost 放在 GlassBackdrop 之外（根层 / 不被背景虚化糊到）----
+    AnimatedDialogHost(state = if (showDatePicker) Unit else null) { _ ->
+        TimelineDatePickerDialog(
+            initial = selectedDay ?: LocalDate.now(),
+            onPick = { date ->
+                selectedDay = date
+                showDatePicker = false
+            },
+            onShowAll = {
+                selectedDay = null
+                showDatePicker = false
+            },
+            onDismiss = { showDatePicker = false },
+        )
     }
 }

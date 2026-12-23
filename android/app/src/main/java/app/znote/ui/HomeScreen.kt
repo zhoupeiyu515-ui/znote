@@ -432,8 +432,8 @@ fun HomeScreen(
                     // V2.77：第二格「收集箱」→「待整理」—— 这个数字就是 inbox 计数，
                     //    底栏第 2 格 tab · S29 屏名 · 队列分组名都叫「待整理」→ **同一个东西四个叫法**收成一个。
                     //    ⚠️ **只改 UI 文案**：`type_def` 里 `inbox` 的 label「收集箱」（数据层）
-                    //    与 `statusLabel("inbox")`（状态值显示名）**不动** —— 改数据层 label 会牵动
-                    //    老库迁移 / 测试 / 导出格式（成本远大于收益）。
+                    //    **不动**（改数据层 label 会牵动老库迁移 / 测试 / 导出格式）；
+                    //    `statusLabel("inbox")` 的界面显示名已在 V2.118 一并改为「待整理」（见 HomeScreenParts）。
                     // 黑白墨稿（2026-12-23）：四格数字统一主色（墨）—— 原来的「完成 = 绿」在灰阶
                     //    色板里会变成深灰，和另外三格的墨黑不一致 → 统一走 brandCyan。
                     StatTile(capturedToday.toString(), "今日捕获", palette.brandCyan, Modifier.weight(1f))
@@ -519,15 +519,14 @@ fun HomeScreen(
                                         item(key = "day-empty") {
                                             ZNoteEmptyState(
                                                 title = "今天还没有安排",
+                                                // V2.118：去掉这里的「记一条」按钮 —— 与底栏中央「＋」是
+                                                //        同一个动作（同屏两个一模一样的入口）；且在本页签
+                                                //        点它保存的条目会落「待整理」、不会出现在计划里
+                                                //        （计划只收 plan=true：待整理点「→ 待办」才写入）。
+                                                //        改成一句可执行的指引（空态仍不是死路）。
+                                                description = "给「待整理」里的条目点「→ 待办」，它就会排到这里。",
                                                 icon = ZNoteIcon.INBOX,
                                                 modifier = Modifier.padding(top = Space.xl),
-                                                action = {
-                                                    ZNoteButton(
-                                                        text = "记一条",
-                                                        primary = false,
-                                                        onClick = capture,
-                                                    )
-                                                },
                                             )
                                         }
                                     }

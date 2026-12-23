@@ -358,22 +358,28 @@ fun InboxScreen(
                 return@Column
             }
 
-            // ---- 筛选：居中窄分段（黑白墨稿 02：全部 N | 超过 3 天 · M）+ 右端「批量」----
+            // V2.118：刊头与筛选行之间的间距 —— 此前漏了（副标题与分段控件贴在一起）。
+            Spacer(Modifier.height(Space.md))
+
+            // ---- 筛选：分段（全部 N | 超过 3 天 · M）+ 右端「批量」----
             // 「批量」是设计稿之外的既有功能入口（V2.76 多选），保留在右端不滚。
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Box(modifier = Modifier.align(Alignment.Center)) {
-                    SegmentedControl(
-                        items = listOf("全部 ${items.size}", "超过 3 天 · $overdueCount"),
-                        selectedIndex = if (onlyOverdue) 1 else 0,
-                        fillWidth = false,
-                        onSelect = { onlyOverdue = it == 1 },
-                    )
-                }
+            // V2.118：改为同一行的 Row —— 此前是 Box 里绝对定位（分段居中 + 批量贴右端），
+            //   两者互不避让 → 窄屏上只差十几 dp 就相碰；分段撑满剩余宽度，不再居中漂着。
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Space.sm),
+            ) {
+                SegmentedControl(
+                    items = listOf("全部 ${items.size}", "超过 3 天 · $overdueCount"),
+                    selectedIndex = if (onlyOverdue) 1 else 0,
+                    modifier = Modifier.weight(1f),
+                    onSelect = { onlyOverdue = it == 1 },
+                )
                 InboxFilterPill(
                     text = "批量",
                     selected = batchMode,
                     onClick = { if (batchMode) exitSelection() else batchMode = true },
-                    modifier = Modifier.align(Alignment.CenterEnd),
                 )
             }
             Spacer(Modifier.height(10.dp))
@@ -535,7 +541,10 @@ private fun InboxFilterPill(
             .background(if (selected) p.surfaceSoft else Color.Transparent)
             .border(1.dp, if (selected) Color.Transparent else p.glassHair, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 11.dp, vertical = 5.dp),
+            // V2.118：触控高度保底 40dp（此前 5dp×2 + 12.5sp ≈ 26dp，低于 40dp 基线）
+            .heightIn(min = 40.dp)
+            .padding(horizontal = 12.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,

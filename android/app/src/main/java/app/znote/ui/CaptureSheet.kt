@@ -32,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.znote.R
+import app.znote.capture.CaptureDraft
 import app.znote.capture.CaptureExtraPrefs
 import app.znote.capture.readClipboardText
 import app.znote.data.CaptureResult
@@ -76,13 +77,15 @@ fun QuickCaptureSheet(
     onDismiss: () -> Unit,
     onSaved: (blockId: String) -> Unit,
 ) {
-    var text by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    // V2.118：**草稿恢复** —— 上次输入了没点保存就退出（返回 / 切到别的屏），再点「记一条」接着写。
+    //        本机 SharedPreferences（还不是一条记录，不进库、不跨端同步）。
+    var text by remember { mutableStateOf(CaptureDraft.load(context)) }
     var tooLong by remember { mutableStateOf<String?>(null) }
     // ⚠️ 写库（capture + reindex）走 Dispatchers.IO —— 不在主线程直写 SQLite；
     //    `saving` 防连点导致同一条被存两次（异步后两次点击会并发进入写入）。
     var saving by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val context = LocalContext.current
     val palette = LocalZNotePalette.current
     // 剪贴板建议（设计稿 16）—— 打开时读一次剪贴板（前台才读得到）；点了就填进输入框
     var clipSuggestion by remember { mutableStateOf<String?>(null) }
@@ -147,7 +150,12 @@ fun QuickCaptureSheet(
             // 不再套一层白卡输入框（旧 ZNoteTextField）。
             BasicTextField(
                 value = text,
-                onValueChange = { text = it; tooLong = null },
+                onValueChange = {
+                    text = it
+                    tooLong = null
+                    // V2.118：每次改动就落草稿（apply 异步写）—— 中途退出 / 被杀都不丢
+                    CaptureDraft.save(context, it)
+                },
                 textStyle = ZNoteType.Body.copy(
                     fontSize = 19.sp,
                     lineHeight = 29.sp,
@@ -215,7 +223,11 @@ fun QuickCaptureSheet(
                             saving = false
                             outcome.onSuccess { r ->
                                 when (r) {
-                                    is CaptureResult.Saved -> onSaved(r.blockId)
+                                    is CaptureResult.Saved -> {
+                                        // V2.118：已保存 → 草稿作废（下次打开是空白的）
+                                        CaptureDraft.clear(context)
+                                        onSaved(r.blockId)
+                                    }
                                     is CaptureResult.TooLong -> tooLong = context.getString(
                                         R.string.capture_too_long, r.chars, r.limitBytes,
                                     )

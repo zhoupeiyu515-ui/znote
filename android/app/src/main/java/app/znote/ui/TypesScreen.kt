@@ -223,7 +223,7 @@ fun TypesScreen(
                 //    文案照规格：「还没有类型，先用默认的收集箱」。
                 rows.isEmpty() -> ZNoteEmptyState(
                     title = "还没有类型",
-                    description = "先用默认的收集箱 —— 新建一个类型 = 一组属性，改数据不发版。",
+                    description = "先用默认的待整理 —— 新建一个类型 = 一组属性，改数据不发版。",
                     icon = ZNoteIcon.CATEGORY,
                     modifier = Modifier.padding(top = Space.xxl),
                     action = {
