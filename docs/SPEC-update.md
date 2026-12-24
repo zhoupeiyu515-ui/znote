@@ -555,7 +555,7 @@ Android 9（API 28）起**默认禁止明文 HTTP** → 局域网直连（`http:
 
 | 步 | 动作 | 注意 |
 |---|---|---|
-| 1 | `build.gradle.kts` 的 **`versionCode +1`**、`versionName` 更新 | ⚠️ **漏了 = 用户收不到更新提示** |
+| 1 | `build.gradle.kts` 的 **`versionCode +1`**、`versionName` 更新（**semver · 2026-12-24 用户确认**：**有新增功能 / 新交互 → minor +1**（`0.22.0 → 0.23.0`）；**纯修复 → patch +1**（`0.21.0 → 0.21.1` 是先例）） | ⚠️ **漏了 `versionCode` = 用户收不到更新提示** |
 | 2 | `./gradlew assembleRelease` | — |
 | 3 | `python tools/serve_update.py --apk <apk> --notes-file <notes.txt>` | 自动算 `sha256` + `certSha256` + 生成清单（**`url` 是相对路径**）。**更新说明（notes）用 `--notes-file` 传多行文件** —— App 的弹窗按行渲染成一个条目（§8.2）；`--notes` 只适合单行（字面 `\n` 也可） |
 | 4a | **局域网发布**：脚本已经在服务了 —— 手机点「检查更新」自动发现 | 电脑与手机同一局域网 |

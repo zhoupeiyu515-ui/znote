@@ -674,7 +674,7 @@ Android 侧工程已初始化：AGP 9.5.0 · Gradle 9.8.2 · **JDK 用 Android S
 - `keystore.properties` 缺失时 `build.gradle.kts` **自动回落到 debug keystore** → 无密钥环境仍可构建，但**签出来的包与线上版签名不同 → 无法覆盖更新**。
 - ⚠️ **`keystore.properties` + `znote-release.jks` 必须备份到项目目录之外** —— **丢了 = 已安装版本永远无法覆盖更新**（只能卸载重装 = 丢数据）。这是**唯一能一次毁掉更新能力**的东西。
 - ⚠️ **换密钥后旧版本无法覆盖安装** → 需卸载重装一次（**会丢本地数据**）→ 换密钥的时机要在意（D34）。
-- 每次发版 **`versionCode` 必须 +1**（漏了 = 用户收不到更新提示）；版本清单用 `python tools/serve_update.py --apk <apk>` 生成（**该脚本需要 JAVA_HOME 才能调 apksigner**，脚本内会自动探测）。
+- 每次发版 **`versionCode` 必须 +1**（漏了 = 用户收不到更新提示）；`versionName` 按 semver：**有新增功能 / 新交互 → minor +1**（0.22.0 → 0.23.0）、**纯修复 → patch +1**（0.21.0 → 0.21.1 是先例）；版本清单用 `python tools/serve_update.py --apk <apk>` 生成（**该脚本需要 JAVA_HOME 才能调 apksigner**，脚本内会自动探测）。
 - ⚠️ **`serve_update.py` 会在同一端口开 UDP 广播应答**（V2.20）→ 手机点「检查更新」就能自动找到电脑，**不用手填 IP**。⚠️ **Windows 防火墙可能拦入站 UDP** → 脚本会提示，允许 Python 通过「专用网络」即可。
 - ⚠️ **中继地址配在 `android/local.properties`**（不入库）：`relay.updateUrl=https://<你的子域>.workers.dev` → 构建期注入 `BuildConfig.RELAY_UPDATE_URL`。**不配也能用**（局域网自动发现照常工作）。
 - ⚠️ **发布到中继时 `--url-prefix` 不带前导斜杠**（`--url-prefix apk`，不是 `/apk`）—— Git Bash 会把 `/apk` 路径转换成 `C:/Program Files/Git/apk`。
