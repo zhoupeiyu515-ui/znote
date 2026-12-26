@@ -611,7 +611,7 @@ fun AllScreen(
     // ---- 日期选择（V2.118）—— AnimatedDialogHost 放在 GlassBackdrop 之外（根层 / 不被背景虚化糊到）----
     AnimatedDialogHost(state = if (showDatePicker) Unit else null) { _ ->
         TimelineDatePickerDialog(
-            initial = selectedDay ?: LocalDate.now(),
+            selected = selectedDay,
             onPick = { date ->
                 selectedDay = date
                 showDatePicker = false

@@ -3,6 +3,7 @@ package app.znote.ui
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.time.LocalDate
 
 /**
  * 时间线日期选择器的**纯几何**测试（V2.118）。
@@ -50,5 +51,34 @@ class TimelineDatePickerTest {
             val off = mondayFirstOffset(2026, month)
             assertTrue("month=$month offset=$off", off in 0..6)
         }
+    }
+
+    @Test
+    fun `下周一 —— 严格在今天之后的下一个周一`() {
+        // 2026-12-26 = 周六 → 2026-12-28（周一）
+        assertEquals(LocalDate.of(2026, 12, 28), nextMonday(LocalDate.of(2026, 12, 26)))
+        // 2026-12-27 = 周日 → 次日 2026-12-28
+        assertEquals(LocalDate.of(2026, 12, 28), nextMonday(LocalDate.of(2026, 12, 27)))
+        // 2026-12-22 = 周二 → 2026-12-28
+        assertEquals(LocalDate.of(2026, 12, 28), nextMonday(LocalDate.of(2026, 12, 22)))
+    }
+
+    @Test
+    fun `今天就是周一时 下周一 加 7 天`() {
+        // 2026-12-21 = 周一 → 2026-12-28（不是今天）
+        assertEquals(LocalDate.of(2026, 12, 28), nextMonday(LocalDate.of(2026, 12, 21)))
+    }
+
+    @Test
+    fun `快捷项 今天 明天 下周一`() {
+        val today = LocalDate.of(2026, 12, 26) // 周六
+        assertEquals(
+            listOf(
+                "今天" to today,
+                "明天" to LocalDate.of(2026, 12, 27),
+                "下周一" to LocalDate.of(2026, 12, 28),
+            ),
+            dateQuickPicks(today),
+        )
     }
 }

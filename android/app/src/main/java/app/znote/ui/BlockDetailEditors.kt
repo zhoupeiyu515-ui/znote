@@ -358,14 +358,13 @@ internal fun ValueEditor(
                     horizontalArrangement = Arrangement.spacedBy(Space.sm),
                     verticalArrangement = Arrangement.spacedBy(Space.sm),
                 ) {
-                    for ((label, days) in DATE_SHORTCUTS) {
+                    // 0.24.1：chips 与时间线选择器共用 `dateQuickPicks` ——「下周」改「下周一」，
+                    //        值与选择器里一致（严格在今日之后的下一个周一；今天恰是周一则 +7）
+                    for ((label, date) in dateQuickPicks(LocalDate.now())) {
                         PropChip(
                             text = label,
                             selected = false,
-                            onClick = {
-                                val date = LocalDate.now().plusDays(days)
-                                onSave(Value.Date(Dates.toIsoUtc(date)))
-                            },
+                            onClick = { onSave(Value.Date(Dates.toIsoUtc(date))) },
                         )
                     }
                     PropChip(
@@ -388,26 +387,18 @@ internal fun ValueEditor(
                         )
                     }
                 }
-                if (showPicker) {
-                    val initial = (current as? Value.Date)?.v
-                        ?.let { Dates.toLocalDate(it) } ?: LocalDate.now()
-                    val dialog = remember {
-                        android.app.DatePickerDialog(
-                            pickerContext,
-                            { _, year, month, day ->
-                                onSave(Value.Date(Dates.toIsoUtc(LocalDate.of(year, month + 1, day))))
-                                showPicker = false
-                            },
-                            initial.year,
-                            initial.monthValue - 1,
-                            initial.dayOfMonth,
-                        )
-                    }
-                    DisposableEffect(dialog) {
-                        dialog.setOnDismissListener { showPicker = false }
-                        dialog.show()
-                        onDispose { dialog.dismiss() }
-                    }
+                // 0.24.1：系统 DatePickerDialog → 与时间线共用的自建 TimelineDatePickerDialog。
+                //        · 不传 onShowAll → 不渲染「显示所有日期」（时间线筛选专用）
+                //        · selected = null（空值）→ 定位本月、今天只留描边；已有值 → 定位该月并选中该日
+                AnimatedDialogHost(state = if (showPicker) Unit else null) { _ ->
+                    TimelineDatePickerDialog(
+                        selected = (current as? Value.Date)?.v?.let { Dates.toLocalDate(it) },
+                        onPick = { date ->
+                            onSave(Value.Date(Dates.toIsoUtc(date)))
+                            showPicker = false
+                        },
+                        onDismiss = { showPicker = false },
+                    )
                 }
                 if (showTimePicker) {
                     // 初值 = 已存值的**本地时分**（只到日期的 due 存的是本地 00:00 → 从 0:00 起）
@@ -503,9 +494,4 @@ internal fun ValueEditor(
     }
 }
 
-/** 日期快捷 chip —— 今天 / 明天 / 下周（原型 `index.html:3040-3042`）。 */
-internal val DATE_SHORTCUTS = listOf(
-    "今天" to 0L,
-    "明天" to 1L,
-    "下周" to 7L,
-)
+

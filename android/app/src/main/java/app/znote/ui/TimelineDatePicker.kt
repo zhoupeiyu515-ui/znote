@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Radius
 import app.znote.theme.Space
+import app.znote.theme.ZNoteButton
 import app.znote.theme.ZNoteDialog
 import app.znote.theme.ZNoteDialogTextAction
 import app.znote.theme.ZNoteIcon
@@ -75,27 +76,60 @@ internal fun mondayFirstOffset(year: Int, month: Int): Int =
     (LocalDate.of(year, month, 1).dayOfWeek.value + 6) % 7
 
 /**
- * @param initial 当前选中的日期（没有筛选时传「今天」）—— 打开时落在它的年月。
+ * 「下周一」= 严格在 [today] 之后的下一个周一（今天就是周一时 +7 天）。
+ * 纯函数 → JVM 单测（详情页 chips 与选择器快捷项共用同一份）。
+ */
+internal fun nextMonday(today: LocalDate): LocalDate {
+    val add = (8 - today.dayOfWeek.value) % 7
+    return today.plusDays(if (add == 0) 7L else add.toLong())
+}
+
+/** 顶部快捷项 / 详情页 chips 共用：今天 · 明天 · 下周一（0.24.1 起「下周」文案与值同步为「下周一」）。 */
+internal fun dateQuickPicks(today: LocalDate): List<Pair<String, LocalDate>> = listOf(
+    "今天" to today,
+    "明天" to today.plusDays(1),
+    "下周一" to nextMonday(today),
+)
+
+/**
+ * @param selected 当前选中的日期；`null` = 还没有值 —— 打开时定位到今天所在月，
+ *   今天只留描边标记（不与选中态混淆）。
  * @param onPick 选中了某一天（回调内关闭对话框）。
- * @param onShowAll 「显示所有日期」= 清掉按天筛选。
+ * @param onShowAll 「显示所有日期」= 清掉按天筛选；`null` = 不渲染（时间线筛选专用，详情页复用时不传）。
  */
 @Composable
 internal fun TimelineDatePickerDialog(
-    initial: LocalDate,
+    selected: LocalDate?,
     onPick: (LocalDate) -> Unit,
-    onShowAll: () -> Unit,
     onDismiss: () -> Unit,
+    onShowAll: (() -> Unit)? = null,
 ) {
     val p = LocalZNotePalette.current
     val today = remember { LocalDate.now() }
     var pane by remember { mutableStateOf(DatePickerPane.DAY) }
-    var viewMonth by remember { mutableStateOf(YearMonth.from(initial)) }
+    var viewMonth by remember { mutableStateOf(YearMonth.from(selected ?: today)) }
 
     ZNoteDialog(
         title = "选择日期",
         onDismiss = onDismiss,
         content = {
             Column(modifier = Modifier.fillMaxWidth()) {
+                Spacer(Modifier.height(Space.md))
+
+                // ---- 顶部快捷项：今天 / 明天 / 下周一（与详情页 chips 同一份纯函数，0.24.1）----
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Space.sm),
+                ) {
+                    for ((label, date) in dateQuickPicks(today)) {
+                        ZNoteButton(
+                            text = label,
+                            primary = false,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onPick(date) },
+                        )
+                    }
+                }
                 Spacer(Modifier.height(Space.md))
 
                 // ---- 年月标题（可点 = 切到年 / 月网格）+ 左右翻月（仅月历层级）----
@@ -137,7 +171,7 @@ internal fun TimelineDatePickerDialog(
                     DatePickerPane.DAY -> DayGrid(
                         year = viewMonth.year,
                         month = viewMonth.monthValue,
-                        selected = initial,
+                        selected = selected,
                         today = today,
                         onPick = onPick,
                     )
@@ -169,7 +203,9 @@ internal fun TimelineDatePickerDialog(
             }
         },
         actions = {
-            ZNoteDialogTextAction(text = "显示所有日期", onClick = onShowAll)
+            if (onShowAll != null) {
+                ZNoteDialogTextAction(text = "显示所有日期", onClick = onShowAll)
+            }
             ZNoteDialogTextAction(text = "关闭", onClick = onDismiss)
         },
     )
@@ -275,7 +311,7 @@ private fun CellGrid(
 private fun DayGrid(
     year: Int,
     month: Int,
-    selected: LocalDate,
+    selected: LocalDate?,
     today: LocalDate,
     onPick: (LocalDate) -> Unit,
 ) {
