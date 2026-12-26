@@ -495,6 +495,14 @@ fun HomeScreen(
                                 loaded = loaded,
                                 onOpen = onOpen,
                                 onOpenInbox = onOpenInbox,
+                                // 0.24.1 · C：计划里未完成的条数（空态用）+ 直达「计划」页签
+                                plannedOpenCount = plans.count {
+                                    it.status == null || it.status !in terminal
+                                },
+                                onOpenPlans = {
+                                    tab = TodayTab.DAY
+                                    tabChosen = true
+                                },
                             )
                             TodayTab.DAY -> {
                                 if (!loaded) {

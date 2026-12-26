@@ -67,6 +67,7 @@ import app.znote.theme.StatusDot
 import app.znote.theme.ThemeMode
 import app.znote.theme.ZNoteDialog
 import app.znote.theme.ZNoteDialogTextAction
+import app.znote.theme.ZNoteButton
 import app.znote.theme.ZNoteEmptyState
 import app.znote.theme.ZNoteIcon
 import app.znote.theme.ZNoteIconView
@@ -103,6 +104,10 @@ internal fun LazyListScope.queueItems(
     loaded: Boolean,
     onOpen: (String) -> Unit,
     onOpenInbox: () -> Unit,
+    /** 0.24.1 · C：计划里未完成的条数（> 0 且今天队列为空 → 空态写「有 N 条在计划里」）。 */
+    plannedOpenCount: Int = 0,
+    /** 0.24.1 · C：空态里「去看计划」的直达入口（切到「计划」页签）。 */
+    onOpenPlans: (() -> Unit)? = null,
 ) {
     // ⚠️ 读取中不要渲染空态（否则加载完成的瞬间会闪一下「今天没有要做的事」）
     if (!loaded) return
@@ -111,13 +116,38 @@ internal fun LazyListScope.queueItems(
     val tidyOnly = tidy.filter { t -> due.none { it.id == t.id } }
     if (due.isEmpty() && tidyOnly.isEmpty()) {
         item(key = "queue-empty") {
-            ZNoteEmptyState(
-                title = "今天没有要做的事",
-                // V2.124：与「计划」空态（`HomeScreen` 的 `day-empty`）同一口径 —— 只给指引，不给按钮
-                description = "给「待整理」里的条目点「→ 待办」，它就会排到这里。",
-                icon = ZNoteIcon.INBOX,
-                modifier = Modifier.padding(top = Space.xl),
-            )
+            // 0.24.1 · C：空态分两种 —— 真没待办 vs 有待办但今天不到期（计划里还有未完成的）。
+            //   后者不能写「今天没有要做的事」（误导），改为写清条数 + 直达「计划」的入口。
+            val openPlans = onOpenPlans
+            if (plannedOpenCount > 0 && openPlans != null) {
+                ZNoteEmptyState(
+                    title = "今天没有到期的待办",
+                    description = "有 $plannedOpenCount 条在计划里，今天不到期。",
+                    icon = ZNoteIcon.INBOX,
+                    modifier = Modifier.padding(top = Space.xl),
+                    action = {
+                        ZNoteButton(
+                            text = "去看计划里的 $plannedOpenCount 条",
+                            onClick = openPlans,
+                        )
+                    },
+                )
+            } else if (plannedOpenCount > 0) {
+                ZNoteEmptyState(
+                    title = "今天没有到期的待办",
+                    description = "有 $plannedOpenCount 条在计划里，今天不到期。",
+                    icon = ZNoteIcon.INBOX,
+                    modifier = Modifier.padding(top = Space.xl),
+                )
+            } else {
+                ZNoteEmptyState(
+                    title = "今天没有要做的事",
+                    // V2.124：与「计划」空态（`HomeScreen` 的 `day-empty`）同一口径 —— 只给指引，不给按钮
+                    description = "给「待整理」里的条目点「→ 待办」，它就会排到这里。",
+                    icon = ZNoteIcon.INBOX,
+                    modifier = Modifier.padding(top = Space.xl),
+                )
+            }
         }
         return
     }
