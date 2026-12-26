@@ -97,8 +97,10 @@ jobs:
         run: |
           set -euo pipefail
           ROUTES=$(grep -cE '^\s*const val [A-Z_]+ = "' android/app/src/main/java/app/znote/nav/Routes.kt || true)
-          COMPOSABLES=$(grep -c 'composable(' android/app/src/main/java/app/znote/nav/ZNoteNavHost.kt || true)
-          echo "Routes.kt 常量路由数: $ROUTES · NavHost composable 数: $COMPOSABLES"
+          # 2026-12-24 起整页路由统一走 `page(...)` 封装（封装内只调一次 composable），
+          # 所以统计 `page(` 调用数 —— 直接数 `composable(` 永远只剩封装里那 1 处，门禁会假红。
+          COMPOSABLES=$(grep -c '^ *page(' android/app/src/main/java/app/znote/nav/ZNoteNavHost.kt || true)
+          echo "Routes.kt 常量路由数: $ROUTES · NavHost page() 注册数: $COMPOSABLES"
           if [ "$COMPOSABLES" -lt 5 ]; then
             echo "::error::NavHost 注册的路由过少（$COMPOSABLES）—— 疑似误删"
             exit 1
