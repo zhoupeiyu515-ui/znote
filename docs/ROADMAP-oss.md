@@ -85,7 +85,7 @@
 |---|---|---|
 | S23 换机向导 | `transfer` | 换手机 = 数据没了 → 必须有恢复码 / 换机流程（阶段 C） |
 | S16 外观与动效 | `settings/appearance` | 深浅主题切换的入口 |
-| S15 唤醒与提醒 | `settings/wakeup` | 「到期提醒」⬜ 未落地（全仓零 AlarmManager） |
+| S15 唤醒与提醒 | `settings/reminder` | 🟡 最小版已落地（V2.89）：每天 9:00 **汇总一条**通知，**非到点响铃**（`setInexactRepeating`，不申请精确闹钟权限） |
 | S26 存储管理 | `settings/storage` | 存储占用与清理 |
 | S10 类型编辑 + S11 属性编辑 | `type/{typeId}` · `type/{typeId}/prop/{key}` | 「类型即数据」是差异化卖点 —— 没有编辑 UI 就半残 |
 | S08 附件预览 | `attachment/{id}` | 图片捕获的上半截（S07 已落地） |
