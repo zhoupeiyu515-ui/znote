@@ -1,5 +1,7 @@
 package app.znote.theme
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,18 +13,22 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 
 /**
  * 计划卡 —— 今日屏「今日」页签的单条 —— **T-P0-08**（原型 `index.html:2521-2539` 的 `planCard`）。
@@ -127,15 +133,50 @@ fun PlanCard(
                 }
             }
 
-            if (statusLabel != null) {
+            // 0.24.1 · A（勾掉待办没有勾选框）：
+            //   卡片右侧固定位置放勾选控件（可见、可点、热区 48dp）；
+            //   原「点状态文字切换」保留不删 —— 两个入口走同一个 onToggleStatus。
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
                     modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(Radius.control))
                         .clickable(onClick = onToggleStatus)
-                        .semantics { contentDescription = "切换完成状态" }
-                        .padding(vertical = Space.xs),
-                    contentAlignment = Alignment.CenterStart,
+                        .semantics { contentDescription = if (done) "标记为未完成" else "标记为完成" },
+                    contentAlignment = Alignment.Center,
                 ) {
-                    StatusDot(label = statusLabel, color = statusColor ?: p.textTertiary)
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (done) p.brandCyan else Color.Transparent)
+                            .border(
+                                width = 1.8.dp,
+                                color = if (done) p.brandCyan else p.edgePill,
+                                shape = RoundedCornerShape(6.dp),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (done) {
+                            ZNoteIconView(
+                                icon = ZNoteIcon.CHECK,
+                                size = 14.dp,
+                                tint = p.brandOnCyan,
+                                strokeWidth = 2.6f,
+                            )
+                        }
+                    }
+                }
+                if (statusLabel != null) {
+                    Box(
+                        modifier = Modifier
+                            .clickable(onClick = onToggleStatus)
+                            .semantics { contentDescription = "切换完成状态" }
+                            .padding(vertical = Space.xs),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        StatusDot(label = statusLabel, color = statusColor ?: p.textTertiary)
+                    }
                 }
             }
         }
