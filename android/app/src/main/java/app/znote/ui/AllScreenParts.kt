@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -88,6 +87,7 @@ import app.znote.data.listRecent
  *
  * ⚠️ **每个 chip 可独立开关**（再点一次取消）→ 各维度可叠加。
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SearchFilterChips(
     filter: SearchMode.Filter,
@@ -104,23 +104,32 @@ internal fun SearchFilterChips(
         }.distinctBy { it.first }
     }
 
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(Space.xs)) {
-        item(key = "chip-time") {
-            ZNoteChip(
-                // V2.70：原名「按时间」看不出是排序还是筛选（实测用户困惑）→ 改成能读懂的状态名
-                text = "最新在前",
-                selected = filter.newestFirst,
-                onClick = onToggleNewest,
-            )
-        }
-        items(statusOptions, key = { "chip-status-${it.first}" }) { (value, label) ->
+    // ⚠️ **V2.123：`LazyRow` → `FlowRow`** —— 横滑时末尾的类型 chip 被屏幕右缘裁掉
+    //    且没有任何「还能往右滑」的提示（2026-12-24 走查：高级用户小问题 12 ·
+    //    搜索态末类型只剩半个字）。「筛选」页签的预置视图 chips 在 V2.76 已改成 FlowRow
+    //    （`AllScreen`），搜索态这行当时漏了 → 现在同一种排布：**一屏可见，自动换行**。
+    //    规格 `SPEC-screens.md:206` 只要求「结果页顶部提供 chip 行（类型 / 状态 / 时间）」，
+    //    没有要求横滑。选中态与点击逻辑不变。
+    //    顺序照旧：时间（最新在前）→ 状态 → 类型。
+    FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(Space.xs),
+        verticalArrangement = Arrangement.spacedBy(Space.xs),
+    ) {
+        ZNoteChip(
+            // V2.70：原名「按时间」看不出是排序还是筛选（实测用户困惑）→ 改成能读懂的状态名
+            text = "最新在前",
+            selected = filter.newestFirst,
+            onClick = onToggleNewest,
+        )
+        for ((value, label) in statusOptions) {
             ZNoteChip(
                 text = label,
                 selected = filter.status == value,
                 onClick = { onToggleStatus(value) },
             )
         }
-        items(types, key = { "chip-type-${it.typeId}" }) { def ->
+        for (def in types) {
             ZNoteChip(
                 text = def.label,
                 selected = filter.typeId == def.typeId,
@@ -129,6 +138,32 @@ internal fun SearchFilterChips(
         }
     }
 }
+
+/**
+ * 「筛选」页签里点一个预置视图 chip 之后的**落点视图 id**（V2.124 · 纯函数）。
+ *
+ * ⚠️ **再点当前选中的那个 chip → 取消选中**（回到 [ALL_ENTRIES_VIEW] · 显示全部条目）——
+ *    此前 `selectView(id)` 里 `if (id == currentViewId) return` → 点了没反应，用户回不到全量。
+ *    点别的 chip 才是「切到它」。
+ *
+ * 纯函数（JVM 单测）：`filterChipTarget("today", "today") == ALL_ENTRIES_VIEW`；
+ * `filterChipTarget("today", "week") == "week"`。
+ */
+internal fun filterChipTarget(currentViewId: String, clicked: String): String =
+    if (currentViewId == clicked) ALL_ENTRIES_VIEW else clicked
+
+/**
+ * 「按类型」tab 的分组（V2.124 · 纯函数）—— **保留 0 条的类型**。
+ *
+ * ⚠️ 此前这里是 `types.map { … }.filter { it.second.isNotEmpty() }` → **自建类型永远看不见**
+ *    （用户建了类型、加了属性，却哪儿都找不到它的条目 —— 因为根本没有地方能给它记条目）。
+ *    现在每组都在；0 条时组里给一行空态 + 「＋ 记一条」入口。
+ */
+internal fun byTypeGroups(
+    types: List<app.znote.model.TypeDef>,
+    blocks: List<BlockSummary>,
+): List<Pair<app.znote.model.TypeDef, List<BlockSummary>>> =
+    types.map { t -> t to blocks.filter { it.typeId == t.typeId } }
 
 /**
  * 本屏的一条**列表卡片** —— 四处渲染点共用（时间线 / 按类型 / 预置视图 / 搜索结果）。
@@ -155,7 +190,11 @@ internal fun ItemCard(
 ) {
     val dueLabel = PlanText.dueBadge(due)
     GlassStrip(
-        title = item.body.ifBlank { "（无内容）" },
+        // ⚠️ V2.124：body 为空时**回落到标题**再落到「（无内容）」——
+        //    「按类型 → ＋ 记一条」新建的空条目（body 空）用户在详情页只填了标题时，
+        //    列表里显示成「（无内容）」等于告诉他白填了。加 loading 不进捕获路径：
+        //    body 非空时显示规则**一个字没变**（仍是 body 优先，与既有卡片外观一致）。
+        title = item.body.ifBlank { item.title }.ifBlank { "（无内容）" },
         titleHighlight = highlight,
         meta = meta,
         // V2.118：左缘 5dp 浅灰条（`BarAccent.Soft`）—— **与待整理卡同款**
@@ -183,6 +222,25 @@ internal fun ItemCard(
  * 纯函数（JVM 单测）：`["inbox","inbox"]` → false；`["inbox","done"]` → true。
  */
 internal fun statusesWorthShowing(statuses: List<String?>): Boolean = statuses.distinct().size > 1
+
+/**
+ * 时间线头部「按某一天筛选」时的**副标题**（V2.123）。
+ *
+ * ⚠️ **跨年必须带年份** —— 原来一律写「M 月 D 日 · N 条」：跳到 2025-10-15 与今天
+ *    2026-10-15 的头部文案**逐字相同**，用户看不出自己在看一年前的东西
+ *    （2026-12-24 走查 · 小满 P2）。本年保持简短（不带年）。
+ *
+ * 纯函数（JVM 单测）：`daySubtitle(2025-10-15, 3)` → 「2025 年 10 月 15 日 · 3 条」。
+ */
+internal fun daySubtitle(
+    date: LocalDate,
+    count: Int,
+    today: LocalDate = LocalDate.now(),
+): String {
+    val monthDay = "${date.monthValue} 月 ${date.dayOfMonth} 日"
+    val head = if (date.year == today.year) monthDay else "${date.year} 年 $monthDay"
+    return "$head · $count 条"
+}
 
 /**
  * 时间线按天分组的**段标日期文案**（V2.118）——
@@ -320,6 +378,11 @@ private fun MonthEntry(month: Int, onClick: () -> Unit) {
 /**
  * 「按类型」tab —— 原型 `SCREENS.view` 的 `tab === "type"`：
  * 按 `type_def` 的类型分组，每组段头带条数 + 右侧「画布 →」入口（S06 · 尚未落地 → Snackbar 明说）。
+ *
+ * ⚠️ **V2.124：不再隐藏 0 条的类型** —— 每组都显示（0 条时组里一行空态），
+ *    且每组都有一个「＋ 记一条」入口 → 给**该类型**新建一条条目并直接进详情页填内容。
+ *    此前全 App 没有任何地方能给自建类型新建条目（捕获固定进默认类型、待整理只有
+ *    → 待办 / 笔记 / 丢弃、类型管理也没有入口）→ 自建类型永远是空壳。
  */
 @Composable
 internal fun ByTypeBody(
@@ -328,12 +391,12 @@ internal fun ByTypeBody(
     dues: Map<String, String>,
     onOpen: (String) -> Unit,
     onCanvas: (String) -> Unit,
+    /** 「＋ 记一条」→ 给该类型新建一条条目（V2.124）。 */
+    onNewEntry: (String) -> Unit,
 ) {
     val palette = LocalZNotePalette.current
-    val grouped = remember(blocks, types) {
-        types.map { t -> t to blocks.filter { it.typeId == t.typeId } }
-            .filter { it.second.isNotEmpty() }
-    }
+    // V2.124：**不隐藏空类型**（纯函数 `byTypeGroups` · 可 JVM 单测）
+    val grouped = remember(blocks, types) { byTypeGroups(types, blocks) }
     // V2.118：整屏同状态（含全 null）→ 状态点零信息，不画
     val showStatus = remember(blocks) { statusesWorthShowing(blocks.map { it.status }) }
     LazyColumn(verticalArrangement = Arrangement.spacedBy(Space.sm)) {
@@ -350,6 +413,17 @@ internal fun ByTypeBody(
                         trailing = "${rows.size} 条",
                         modifier = Modifier.weight(1f),
                     )
+                    // V2.124：给该类型新建一条条目（触控高 40dp —— 与 `MonthEntry` 同档）
+                    Text(
+                        text = "＋ 记一条",
+                        style = ZNoteType.BodySmall,
+                        color = palette.brandCyan,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(Radius.control))
+                            .clickable { onNewEntry(type.typeId) }
+                            .heightIn(min = 40.dp)
+                            .padding(horizontal = Space.xs),
+                    )
                     Text(
                         text = "画布 →",
                         style = ZNoteType.BodySmall,
@@ -357,7 +431,19 @@ internal fun ByTypeBody(
                         modifier = Modifier
                             .clip(RoundedCornerShape(Radius.control))
                             .clickable { onCanvas(type.typeId) }
-                            .padding(horizontal = Space.xs, vertical = Space.xs),
+                            .heightIn(min = 40.dp)
+                            .padding(horizontal = Space.xs),
+                    )
+                }
+            }
+            if (rows.isEmpty()) {
+                // 空组的空态（不是死路：上面那颗「＋ 记一条」就是出口）
+                item(key = "type-empty-${type.typeId}") {
+                    Text(
+                        text = "还没有条目 —— 点上面的「＋ 记一条」新建",
+                        style = ZNoteType.BodySmall,
+                        color = palette.textTertiary,
+                        modifier = Modifier.padding(bottom = Space.xs),
                     )
                 }
             }

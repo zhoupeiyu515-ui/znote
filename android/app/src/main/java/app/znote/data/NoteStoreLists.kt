@@ -321,15 +321,19 @@ internal fun NoteStore.recordStat(typeId: String, source: String, action: String
     )
 }
 
-/** 今日捕获条数（本地统计，不上传）。 */
-internal fun NoteStore.capturedToday(): Int {
-    // ⚠️ 与 [recordStat] 用**同一个时区**切分，否则两端口径不一致。
-    val today = java.time.LocalDate.now(java.time.ZoneId.systemDefault()).toString()
-    return writable.rawQuery(
-        "SELECT COUNT(*) FROM ${ZNoteDb.TABLE_STATS} WHERE action = 'capture' AND day = ?",
-        arrayOf(today),
-    ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
-}
+/**
+ * 今日捕获条数（**按条目口径** · V2.124）。
+ *
+ * ⚠️ **V2.124 改口径**：原来是 `stats` 表 `action='capture' AND day=today` 的**事件数** ——
+ *    **不含导入的条目**（导入只写块、不写 stats）→ 用户导 2 条后四宫格写「今日捕获 5」
+ *    而「全部」是 7 条：同一屏上两个数字对不上（2026-12-24 走查 · 高级用户 18）。
+ *    现在数的是：`blocks.created_at` 落在**本地今天**的**未删除**条目数
+ *    （含导入、含各种来源）→ 与「全部」的计数口径自洽。
+ *
+ * ⚠️ 仍然排除 `type_def` 行（类型定义也存 `blocks` 表 —— 与 [listRecent] 同一条排除）。
+ * ⚠️ `stats` 表与 [recordStat] **保留**（schema 不动、仍记录来源与动作）。
+ */
+internal fun NoteStore.capturedToday(): Int = countBlocksCreatedIn(recentDayWindow(days = 1))
 
 /**
  * 近 **7 日**（含今天）捕获条数 —— **A1 判据要的是「7 日滚动」日均**。
@@ -337,17 +341,17 @@ internal fun NoteStore.capturedToday(): Int {
  * ⚠️ 只看「今日」会**误判**：判据是日均 ≥8，周末只记 2 条不代表不达标，
  * 工作日补回来就达标了。这个数让用户能**回看趋势**，而不是靠人工每天记。
  *
- * ⚠️ 按**自然日**切分（与 [recordStat] 同一个时区），窗口 = 今天往前 6 天（含今天共 7 天）。
+ * ⚠️ 按**自然日**切分（与 [capturedToday] 同一个时区 / **同一个条目口径**，V2.124）：
+ *    窗口 = 今天往前 6 天（含今天共 7 天）的 `blocks.created_at`。
  */
-internal fun NoteStore.capturedLast7Days(): Int {
-    val from = java.time.LocalDate.now(java.time.ZoneId.systemDefault())
-        .minusDays(6)
-        .toString()
-    return writable.rawQuery(
-        "SELECT COUNT(*) FROM ${ZNoteDb.TABLE_STATS} WHERE action = 'capture' AND day >= ?",
-        arrayOf(from),
-    ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
-}
+internal fun NoteStore.capturedLast7Days(): Int = countBlocksCreatedIn(recentDayWindow(days = 7))
+
+/** 数 `created_at` 落在 [window] 内的未删除条目（排除 `type_def` 行）。 */
+private fun NoteStore.countBlocksCreatedIn(window: EpochWindow): Int = writable.rawQuery(
+    "SELECT COUNT(*) FROM ${ZNoteDb.TABLE_BLOCKS} " +
+        "WHERE deleted = 0 AND type_id != ? AND created_at >= ? AND created_at < ?",
+    arrayOf(NoteStore.TYPE_DEF_TYPE_ID, window.from.toString(), window.to.toString()),
+).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
 
 
 // ---------------------------------------------------------------- 视图与导出

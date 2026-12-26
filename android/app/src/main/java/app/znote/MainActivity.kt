@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.widget.Toast
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import androidx.activity.ComponentActivity
@@ -15,6 +16,7 @@ import androidx.activity.compose.setContent
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -40,6 +42,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -86,6 +89,16 @@ private val DOCK_TABS = listOf(DockTab.Today, DockTab.Inbox, DockTab.All, DockTa
 
 /** 根界面按返回的**二次确认窗口**（毫秒）。 */
 private const val EXIT_CONFIRM_WINDOW_MS = 2_000L
+
+/**
+ * 根页（栈底 · 没有上一页可退）侧滑的**最大跟手位移**（屏宽比例 · V2.121）。
+ *
+ * 根页不能真的返回 → 不跟满屏，只跟着手指右移这一小段表示「收到手势」；松手 / 取消回弹。
+ */
+private const val ROOT_BACK_MAX_SHIFT = 0.18f
+
+/** 根页侧滑松手 / 取消后的**回弹时长**（ms · V2.121 · `Motion.Decelerate`）。 */
+private const val ROOT_BACK_SETTLE_MS = 220
 
 /**
  * 主界面。
@@ -316,6 +329,10 @@ private fun MainContent(
 
     // 根界面按返回 → 提示「再按一次退出」；两秒内再按才真退出
     var lastBackAt by remember { mutableLongStateOf(0L) }
+    // V2.121：根页（栈底）的**侧滑跟手进度**（0..1）—— 驱动内容跟着手指右移一小段、松手回弹。
+    //   此前根页的 PredictiveBackHandler 只是 `flow.collect { }` → 手势期间画面纹丝不动
+    //   （「不跟手」），松手才弹 Toast。
+    val rootBack = remember { Animatable(0f) }
 
     val currentEntry by navController.currentBackStackEntryAsState()
     val isAtRoot = currentEntry != null && navController.previousBackStackEntry == null
@@ -350,7 +367,13 @@ private fun MainContent(
         // ⚠️ 弹层必须在它**外面**（兄弟节点，绘制在模糊层之上 → 不被模糊）。
         SheetBackdropBlur(
             progress = SheetOverlay.progress,
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                // V2.121：根页侧滑的跟手位移 —— 在**绘制阶段**读 rootBack.value（graphicsLayer 的
+                //   lambda）→ 每帧只重绘、不重组。progress 为 0 时 translationX = 0（无开销）。
+                .graphicsLayer {
+                    translationX = rootBack.value * size.width * ROOT_BACK_MAX_SHIFT
+                },
         ) {
         ZNoteNavHost(
             navController = navController,
@@ -496,9 +519,9 @@ private fun MainContent(
     //    （即便如此，`enabled` 互斥仍是主防线 —— 见上面的表。）
     PredictiveBackHandler(enabled = isAtRoot) { flow ->
         try {
-            // 手势进行中：只消费事件、不改状态
-            // （跟手动画由 NavHost 的 AnimatedContent 负责）
-            flow.collect { }
+            // V2.121：**跟手** —— 根页没有上一页可退，也把 progress（0..1）驱动到内容右移
+            //   （最多 ROOT_BACK_MAX_SHIFT 屏宽）→ 手势期间页面跟着手指走，不是纹丝不动。
+            flow.collect { event -> rootBack.snapTo(event.progress.coerceIn(0f, 1f)) }
             // 走到这里 = 松手且越过了提交阈值 → 执行真正的「再按一次退出」
             val now = System.currentTimeMillis()
             if (now - lastBackAt < EXIT_CONFIRM_WINDOW_MS) {
@@ -514,6 +537,15 @@ private fun MainContent(
         } catch (e: CancellationException) {
             // 手势被取消（往回滑）→ **不返回**
             throw e
+        } finally {
+            // 取消（往回滑）/ 松手（提交）都**回弹**回原位。
+            // ⚠️ NonCancellable：取消路径上本协程已被取消 → 不带它动画起不来（位移卡在半路）。
+            withContext(NonCancellable) {
+                rootBack.animateTo(
+                    targetValue = 0f,
+                    animationSpec = tween(durationMillis = ROOT_BACK_SETTLE_MS, easing = Motion.Decelerate),
+                )
+            }
         }
     }
 }

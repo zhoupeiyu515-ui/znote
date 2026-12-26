@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.database.Cursor
 import app.znote.model.DefaultTypePatches
 import app.znote.model.Dir
+import app.znote.model.LegacyStatusPatch
 import app.znote.model.PlanItem
 import app.znote.model.PropDef
 import app.znote.model.SortSpec
@@ -60,14 +61,50 @@ internal fun NoteStore.fileAsTodo(blockId: String): Value? {
 /** 「笔记」类型 id —— 待整理「笔记」快捷动作的落点（设计稿 02 · X6 拍板后落地）。 */
 internal const val NOTE_TYPE_ID = "note"
 
+/** 「归类型」动作后 `status` 该怎么处置（V2.123）。 */
+enum class FilingStatusAction {
+    /** 目标类型**声明了** `status` → 写「离开待整理」的值（`open`）。 */
+    WRITE_OPEN,
+
+    /** 目标类型**不声明** `status` → **一个值都不写**，把已有属性删掉（写属性级墓碑）。 */
+    REMOVE,
+}
+
+/**
+ * 归类型（如待整理点「笔记」）时 `status` 的处置 —— **按目标类型定义判断**。
+ *
+ * ⚠️ **V2.123 修的缺陷**：`fileAsNote` 以前无条件写 `status → open`，而 `note` 类型
+ *    （`TypeDraft.minimalProps`）只有 `title` / `body` 两个属性 → 那块笔记带着一个
+ *    **类型定义里不存在的属性**（2026-12-24 走查 · 高级用户小问题 18：导出 JSON 里
+ *    `note` 的 block 有 `"status": {"t":"Enum","v":"open"}`，schema 与数据对不上）。
+ *
+ * ⚠️ 为什么「不写」还不够：**「属于待整理」就是「存在未删的 `status = inbox` 属性」** ——
+ *    `listInbox` / `countByStatus` / `listByStatus` 都 JOIN `properties.key='status'`，
+ *    Rust 侧的预置视图「收集箱」表达式是 `status == "inbox"`（`core-model::filter`）。
+ *    块是捕获进来的 → 它本来就带着 `status=inbox`。所以「离开待整理」只能靠**动这个属性**：
+ *    要么改成别的值（= 孤儿属性），要么删掉（= 属性级墓碑）。删不掉、也不能留 → 见下。
+ *
+ * 纯函数（JVM 单测）。
+ */
+internal fun filingStatusAction(targetType: TypeDef?): FilingStatusAction =
+    if (targetType?.prop("status") != null) FilingStatusAction.WRITE_OPEN else FilingStatusAction.REMOVE
+
 /**
  * 待整理「笔记」动作（设计稿 02）：把条目**归为「笔记」** ——
  *
  * - `note` 类型不存在就先建一个内置最小类型（`title` + `body`，走 [createType]）；
  * - `blocks.type_id → note`；
- * - `status → open`（离开待整理 · 与 legacy 原型 `b.type="note"; b.status="open"` 一致）。
+ * - **`status` 按 [filingStatusAction] 处置**（V2.123）：`note` 不声明 `status` →
+ *   删掉该属性（`deleteProperty` 写属性级墓碑），**不再写孤儿属性**；
+ *   「离开待整理」靠的就是「没有 `status` 属性」—— 所有读取路径一致。
  *
- * ⚠️ 撤销 = 把 type 与 status 写回原值（调用方记着 `item.typeId` / `item.status`）。
+ * ⚠️ 撤销 = 把 type 与 status 写回原值（调用方记着 `item.typeId` / `item.status`）——
+ *    `putValue` 会把墓碑翻回存活（`putProperty` 里 `deleted = 0`），撤销仍然有效。
+ *
+ * ⚠️ 已知副作用（诚实记录）：被删的 `status` 会在**回收站**里留一条属性级墓碑
+ *    （可见期内高亮、可恢复）。这与现有 undo 路径（`fileAsTodo` 撤销时
+ *    `deleteProperty("plan")`）同一性质。要连这条都不留，只能物理删行（违反 D14）。
+ *
  * @return 是否真的改了（false = 块不存在 / 没有改动）。
  */
 internal fun NoteStore.fileAsNote(blockId: String): Boolean {
@@ -79,7 +116,15 @@ internal fun NoteStore.fileAsNote(blockId: String): Boolean {
             "id = ? AND deleted = 0 AND type_id != ?",
             arrayOf(blockId, NoteStore.TYPE_DEF_TYPE_ID),
         )
-        if (updated > 0) putValue(blockId, "status", Value.Enum("open"))
+        if (updated > 0) {
+            when (filingStatusAction(types[NOTE_TYPE_ID])) {
+                // 目标类型声明了 status（今天没有 —— `note` 只有 title/body；
+                // 将来若接入带状态的自定义类型，这里仍然正确）
+                FilingStatusAction.WRITE_OPEN -> putValue(blockId, "status", Value.Enum("open"))
+                // 目标类型不声明 status → 删掉，别让它成为孤儿属性
+                FilingStatusAction.REMOVE -> deleteProperty(blockId, "status")
+            }
+        }
         updated > 0
     }
 }
@@ -339,6 +384,57 @@ internal fun NoteStore.deleteProperty(blockId: String, key: String): Boolean {
     )
     if (updated > 0) reindex(blockId)
     return updated > 0
+}
+
+/**
+ * **遗留孤儿 `status` 属性的幂等补丁**（V2.124 · 启动时跑一次）。
+ *
+ * ## 修什么
+ *
+ * V2.123 之前，待整理点「笔记」会无条件写 `status = open` —— 而 `note` 类型只声明
+ * `title` / `body`，**没有 `status`** → 那些老 note 块上留着一个**类型定义里不存在的
+ * 孤儿属性**。V2.123 只保证「以后不再写」，**老数据没有迁移**（上一轮留给 owner 决定，
+ * 本轮 owner 说「加上」）。
+ *
+ * ## 怎么做（幂等 · 不碰别的）
+ *
+ * 候选 = 「**未删块** + **存活的 `status` 属性**」（一条 SQL 捞出来）。
+ * 判定走纯函数 [app.znote.model.LegacyStatusPatch.blocksToPrune]：
+ * **只有「类型存在且确实没声明 `status`」的块才删**；`todo` 等声明了 `status` 的类型不碰；
+ * 类型定义缺失（已删类型）也不碰（无从判断，且类型可恢复）。
+ * 删 = [deleteProperty]（**写属性级墓碑**，不是物理删行 —— D14）→ 回收站里会看到一条
+ * 属性级墓碑（与 V2.123 那条 `fileAsNote` 的墓碑同性质）。
+ *
+ * ## 幂等
+ *
+ * 候选只取 `p.deleted = 0` → 删完之后第二次跑**一行都不命中**（连 SQL 都空），零写入。
+ *
+ * @return 这次删掉（写墓碑）的属性条数；第二遍必为 0。
+ */
+internal fun NoteStore.pruneLegacyStatusProps(): Int {
+    val candidates = mutableListOf<Pair<String, String>>()
+    writable.rawQuery(
+        """
+        SELECT b.id, b.type_id FROM ${ZNoteDb.TABLE_BLOCKS} b
+        JOIN ${ZNoteDb.TABLE_PROPERTIES} p ON p.block_id = b.id AND p.key = 'status' AND p.deleted = 0
+        WHERE b.deleted = 0 AND b.type_id != ?
+        ORDER BY b.id
+        """.trimIndent(),
+        arrayOf(NoteStore.TYPE_DEF_TYPE_ID),
+    ).use { c ->
+        while (c.moveToNext()) candidates += c.getString(0) to c.getString(1)
+    }
+    if (candidates.isEmpty()) return 0
+    val targets = LegacyStatusPatch.blocksToPrune(candidates) { typeId ->
+        // `null` = 类型定义不存在（已删 / 解不出来）→ 不碰
+        types[typeId]?.let { it.prop("status") != null }
+    }
+    if (targets.isEmpty()) return 0
+    var pruned = 0
+    inWriteTransaction {
+        for (id in targets) if (deleteProperty(id, "status")) pruned++
+    }
+    return pruned
 }
 
 /**

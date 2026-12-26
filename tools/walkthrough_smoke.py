@@ -367,7 +367,11 @@ def run(drv: Driver, do_reset: bool) -> None:
         time.sleep(0.3)
         drv.input_text(CAPTURE_TEXT)
         time.sleep(0.4)
-        drv.tap_text("保存")
+        # V2.122（D77）：输入框右端的「保存」改名「发送」（对话框式输入条）——
+        # 走查脚本跟着改；旧包（≤0.23.0）仍是「保存」，两个都认。
+        send = next((n for n in drv.dump() if n.text in ("发送", "保存")), None)
+        assert send is not None, "记一条半屏里找不到「发送」/「保存」"
+        drv.tap_node(send)
         drv.wait_for(lambda ns: any("1 条待整理" in n.text for n in ns),
                      what="保存后「1 条待整理」")
 

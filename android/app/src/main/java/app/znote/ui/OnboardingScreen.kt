@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import app.znote.core.RecoveryBridge
 import app.znote.data.NoteStore
 import app.znote.data.OnboardingStore
+import app.znote.data.PrivacyStore
 import app.znote.data.SeedStore
 import app.znote.model.RecoveryCode
 import app.znote.model.TypeDef
@@ -68,7 +69,8 @@ import app.znote.data.allTypesForExport
  *
  * ## 五步（`SPEC-screens.md` S22 · 形态以原型 `prototype/legacy/index.html` 为准）
  *
- * ① 欢迎 → ② **恢复码**（不可跳过）→ ③ 默认类型（可跳过）→ ④ 中继（可跳过）→ ⑤ 明文出设备说明。
+ * ① 欢迎 → ② **恢复码**（不可跳过）→ ③ 默认类型（可跳过）→ ④ 中继（可跳过）→
+ * ⑤ 明文出设备（**A / B 两档真开关** · V2.124）。
  *
  * ⚠️ **V2.76**：③④⑤ 三步底部多一条次级文字按钮「**跳过剩余，直接开始**」——
  *    按默认值收尾（默认类型 = 已选的 / 没选就现状默认、中继不配、明文两档默认关闭）
@@ -97,7 +99,10 @@ import app.znote.data.allTypesForExport
  * 输入框的 `errorText`）+ 顶部提示「有 N 个词不对」。此前答错是**整页退回抄录态**
  * （清答案 + 取消勾选 + 要重新勾选重新抽查）= 让用户重抄一遍来改一个错别字。
  *
- * 想看词表 = 主动点「**重看词表**」→ 回到抄录态（勾选取消、答案清空 —— 等价旧行为）。
+ * 想看词表 = 主动点「**重看词表**」→ 回到抄录态。
+ * ⚠️ **V2.124**：回抄录态**保留勾选**（「我已抄录并妥善保存」不再被清掉）、
+ *    **沿用同一批抽查词位**（不再重新随机 3 个词）—— 用户只是想再看一眼词，
+ *    不是要被罚重抄一遍再抽三道新题。答案 / 错槽仍清空。
  * 安全约束没变：**抽查态仍隐藏词表**，词表只能靠「重看词表」拿回来。
  *
  * ## seed 的落盘时机（安全相关的取舍）
@@ -120,6 +125,8 @@ fun OnboardingScreen(
     val context = LocalContext.current
     val onboarding = remember(context) { OnboardingStore(context) }
     val seedStore = remember(context) { SeedStore(context) }
+    // V2.124：第 ⑤ 步的 A / B 两档开关 —— 与「我的 → 隐私与明文窗口」同一份偏好
+    val privacyStore = remember(context) { PrivacyStore(context) }
 
     // ⚠️ 2026-12-22 · B4：向导步骤 / 抄录勾选 / 抽查进度全部 `rememberSaveable` ——
     //    原来用 `remember`，旋转一次就退回欢迎页（抽查答案全丢）。
@@ -130,9 +137,15 @@ fun OnboardingScreen(
     var copied by rememberSaveable { mutableStateOf(false) }
     // 抽查态：null = 抄录态；非 null = 正在抽查这些词位
     var quizIndices by rememberSaveable { mutableStateOf<List<Int>?>(null) }
+    // V2.124：上一批抽查词位 —— 点「重看词表」后回到抄录态时记着它，
+    //         再进抽查**沿用同一批**（不重新随机）
+    var lastQuizIndices by rememberSaveable { mutableStateOf<List<Int>?>(null) }
     var answers by rememberSaveable { mutableStateOf(emptyList<String>()) }
     // 抽查答错的**输入槽**（V2.77：留在抽查页就地改，不再整页退回抄录态）
     var wrongSlots by rememberSaveable { mutableStateOf(emptySet<Int>()) }
+    // V2.124：第 ⑤ 步两档明文开关的界面状态（真值在 PrivacyStore；默认都关）
+    var plainA by rememberSaveable { mutableStateOf(privacyStore.aiA) }
+    var plainB by rememberSaveable { mutableStateOf(privacyStore.aiB) }
 
     val typeDefs = remember(store) { store.allTypesForExport() }
     var pickedType by remember { mutableStateOf<String?>(null) }
@@ -152,6 +165,7 @@ fun OnboardingScreen(
         if (step == STEP_RECOVERY) {
             // 离开抄录页 → 抽查态清掉（下次进来从抄录重新开始）
             quizIndices = null
+            lastQuizIndices = null
             answers = emptyList()
             wrongSlots = emptySet()
         }
@@ -159,17 +173,23 @@ fun OnboardingScreen(
     }
 
     /**
-     * 「重看词表」（V2.77）—— 主动放弃本次抽查、回到抄录态。
+     * 「重看词表」（V2.77 · V2.124 改）—— 主动回抄录态**再看一眼词**。
      *
-     * **等价 V2.76 之前「答错」的行为**：清答案 + 取消勾选 → 想继续就得重新勾选、重新抽查。
-     * 这是**用户自己的选择**（不是被惩罚）：抽查态下词表仍然是藏起来的，
-     * 看词表的唯一路径就是这条显式动作 —— 安全约束不变。
+     * ⚠️ **V2.124**：不再是「罚你重抄一遍」——
+     * - **保留「我已抄录并妥善保存」的勾选**（用户已经抄过了）；
+     * - **沿用同一批抽查词位**（`lastQuizIndices`）→ 再进抽查是同一批词，不是重新随机。
+     * 已填答案与错槽清空（下次重填）。状态迁移走纯函数 [afterRevealWords]（可 JVM 单测）。
+     *
+     * 安全约束一个字没变：抽查态下词表仍然藏起来，看词表只能靠这条显式动作；
+     * 第 ② 步仍然不可跳过，抽查态仍然**填齐 3 个词才可点**（[primaryEnabled]）。
      */
     fun revealWords() {
-        quizIndices = null
-        answers = emptyList()
-        copied = false
-        wrongSlots = emptySet()
+        val next = afterRevealWords(copied = copied, quizIndices = quizIndices)
+        copied = next.copied
+        quizIndices = next.quizIndices
+        answers = next.answers
+        wrongSlots = next.wrongSlots
+        lastQuizIndices = next.lastQuizIndices
     }
 
     /** 走完向导：置完成标记 + 回主界面（「完成」与「跳过剩余」共用 —— 不写两处完成逻辑）。 */
@@ -202,14 +222,22 @@ fun OnboardingScreen(
                 if (quiz == null) {
                     // 抄录态 → 进入抽查（必须已勾「我已抄录」）
                     if (!copied) return
-                    quizIndices = RecoveryCode.pickQuizIndices(ready.words.size)
+                    // ⚠️ V2.124：有「上一批」就沿用（「重看词表」之后再看同一批词），否则新抽
+                    quizIndices = quizIndicesFor(lastQuizIndices, ready.words.size)
+                    lastQuizIndices = quizIndices
                     answers = List(RecoveryCode.QUIZ_COUNT) { "" }
                     wrongSlots = emptySet()
                 } else {
-                    // 判定写在纯函数里（`RecoveryCode.wrongPositions` → 可 JVM 单测）
-                    val wrong = RecoveryCode.wrongPositions(quiz, answers, ready.words)
-                    if (wrong.isEmpty()) {
+                    // 判定写在纯函数里（`RecoveryCode.checkQuiz` → 可 JVM 单测）
+                    // ⚠️ V2.123：**空答案不算错** —— `checkQuiz` 把「能不能通过」（空槽仍
+                    //    不能过）与「要不要标红」（只标填了但不对的槽）分开。原来走
+                    //    `wrongPositions`：一进抽查页点一下「下一步」→ 三个空框立刻全红 +
+                    //    顶部「有 3 个词不对」（2026-12-24 走查 P1）。
+                    val verdict = RecoveryCode.checkQuiz(quiz, answers, ready.words)
+                    if (verdict.passed) {
                         quizIndices = null
+                        // 抽查过了 → 这一批词位不再需要（真的不再回来抽查）
+                        lastQuizIndices = null
                         answers = emptyList()
                         wrongSlots = emptySet()
                         step = STEP_DEFAULT_TYPE
@@ -217,7 +245,9 @@ fun OnboardingScreen(
                         // V2.77：**留在抽查态、保留答案**，只标出错的那几位。
                         // 此前是整页退回抄录态（清答案 + 取消勾选 + 要重新勾选重新抽查）
                         // = 改一个错别字要把整条恢复码重抄一遍（Codex 走查 P9）。
-                        wrongSlots = wrong
+                        // V2.123：只标「非空且不对」的槽 → 没填的槽不红（按钮已禁用，
+                        //    全空时连点都点不到，点了也无副作用 = 不出现红字/红标题）。
+                        wrongSlots = verdict.wrongSlots
                     }
                 }
             }
@@ -315,7 +345,19 @@ fun OnboardingScreen(
 
                         STEP_RELAY -> RelayStep()
 
-                        else -> PlainOutStep()
+                        // V2.124：两档明文开关（真读写 `PrivacyStore` —— 状态真实落盘）
+                        else -> PlainOutStep(
+                            aiA = plainA,
+                            aiB = plainB,
+                            onAiAChange = {
+                                plainA = it
+                                privacyStore.aiA = it
+                            },
+                            onAiBChange = {
+                                plainB = it
+                                privacyStore.aiB = it
+                            },
+                        )
                     }
                 }
             }
@@ -348,7 +390,7 @@ fun OnboardingScreen(
                 //        「跳过剩余，直接开始」覆盖（同一默认值，且真的收尾）→ 不再留两颗跳过键
                 BottomBarPrimaryButton(
                     text = primaryLabel(step),
-                    enabled = primaryEnabled(step, recovery, copied, quizIndices),
+                    enabled = primaryEnabled(step, recovery, copied, quizIndices, answers),
                     modifier = Modifier.weight(1f),
                     onClick = { primary() },
                 )

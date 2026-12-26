@@ -188,6 +188,29 @@ fn 解析相对日期基准() {
         }
         other => panic!("{other:?}"),
     }
+
+    // V2.124：自然周基准（`week_start` = 本周一 / `week_end` = 本周日，可带偏移）
+    let expr = parse("due >= week_start").unwrap();
+    match expr {
+        core_model::FilterExpr::Compare { literal, .. } => {
+            assert_eq!(literal, Literal::WeekStart(0));
+        }
+        other => panic!("{other:?}"),
+    }
+    let expr = parse("due <= week_end").unwrap();
+    match expr {
+        core_model::FilterExpr::Compare { literal, .. } => {
+            assert_eq!(literal, Literal::WeekEnd(0));
+        }
+        other => panic!("{other:?}"),
+    }
+    let expr = parse("due <= week_end+1d").unwrap();
+    match expr {
+        core_model::FilterExpr::Compare { literal, .. } => {
+            assert_eq!(literal, Literal::WeekEnd(1));
+        }
+        other => panic!("{other:?}"),
+    }
 }
 
 #[test]
@@ -196,6 +219,11 @@ fn today左值写法等价于右值() {
     let left = parse("today <= due").unwrap();
     let right = parse("due >= today").unwrap();
     assert_eq!(left, right, "左右互换后运算符必须跟着反");
+    // V2.124：自然周基准的左值写法同样等价
+    assert_eq!(
+        parse("week_start <= due").unwrap(),
+        parse("due >= week_start").unwrap()
+    );
 }
 
 #[test]
@@ -393,7 +421,25 @@ fn 预置视图语义正确() {
     );
     assert!(!check("today", &due_today_done));
 
-    // 本周到期：今天 < 截止 <= 今天+7d
+    // 本周到期（V2.124）：**自然周**（2026-11-13 是周五 → 本周 = 11-09 ~ 11-15）
+    // —— 含本周已过去的日期与今天，**下周（11-16 起）不算**
+    let due_this_week_monday = Block::new(
+        "todo",
+        vec![
+            ("due", Value::Date("2026-11-09".to_owned())),
+            ("status", Value::Enum("open".to_owned())),
+        ],
+    );
+    assert!(check("week", &due_this_week_monday), "本周一在自然周内");
+    let due_this_week_sunday = Block::new(
+        "todo",
+        vec![
+            ("due", Value::Date("2026-11-15".to_owned())),
+            ("status", Value::Enum("open".to_owned())),
+        ],
+    );
+    assert!(check("week", &due_this_week_sunday), "本周日在自然周内");
+    assert!(check("week", &due_today), "今天在自然周内");
     let due_next_week = Block::new(
         "todo",
         vec![
@@ -401,8 +447,15 @@ fn 预置视图语义正确() {
             ("status", Value::Enum("open".to_owned())),
         ],
     );
-    assert!(check("week", &due_next_week));
-    assert!(!check("week", &due_today));
+    assert!(!check("week", &due_next_week), "滚动 7 天的老口径才算它");
+    let due_last_week = Block::new(
+        "todo",
+        vec![
+            ("due", Value::Date("2026-11-08".to_owned())),
+            ("status", Value::Enum("open".to_owned())),
+        ],
+    );
+    assert!(!check("week", &due_last_week), "上周日不算本周");
 
     // 已逾期
     let overdue = Block::new(
@@ -469,4 +522,99 @@ fn 日期加天数() {
     // 非法输入
     assert_eq!(core_model::add_days("不是日期", 1), None);
     assert_eq!(core_model::add_days("2026-13-01", 1), None);
+}
+
+#[test]
+fn 自然周边界_周一到周日() {
+    // V2.124：「本周到期」= 现实中的自然周（周一为一周开始）
+    let bounds = |d: &str| core_model::week_bounds(d);
+    // 周四 2026-12-24 → 12-21（周一）~ 12-27（周日）
+    assert_eq!(
+        bounds("2026-12-24"),
+        Some(("2026-12-21".to_owned(), "2026-12-27".to_owned()))
+    );
+    // 周一 / 周日两端各自落回同一周
+    assert_eq!(
+        bounds("2026-12-21"),
+        Some(("2026-12-21".to_owned(), "2026-12-27".to_owned()))
+    );
+    assert_eq!(
+        bounds("2026-12-27"),
+        Some(("2026-12-21".to_owned(), "2026-12-27".to_owned()))
+    );
+    // 下周一 2026-12-28 → 已是**下一周**（且跨年：周日是 2027-01-03）
+    assert_eq!(
+        bounds("2026-12-28"),
+        Some(("2026-12-28".to_owned(), "2027-01-03".to_owned()))
+    );
+    // 跨年那一周：2027-01-01（周五）→ 周一仍落在 2026 年
+    assert_eq!(
+        bounds("2027-01-01"),
+        Some(("2026-12-28".to_owned(), "2027-01-03".to_owned()))
+    );
+    // 跨年那一周的另一侧：2025-12-29（周一）→ 周日落在 2026 年
+    assert_eq!(
+        bounds("2025-12-29"),
+        Some(("2025-12-29".to_owned(), "2026-01-04".to_owned()))
+    );
+    // 非法输入
+    assert_eq!(bounds("不是日期"), None);
+}
+
+#[test]
+fn 本周到期按自然周判定() {
+    let types = [leak_type()];
+    let week_on = |today: &str, due: &str| -> bool {
+        let view = preset_view("week").expect("本周到期");
+        let core_model::PresetView::Filter { expr, .. } = view else {
+            panic!("week 不是 filter 视图");
+        };
+        let parsed = parse_checked(expr, &types).unwrap();
+        let b = Block::new(
+            "todo",
+            vec![
+                ("due", Value::Date(due.to_owned())),
+                ("status", Value::Enum("open".to_owned())),
+            ],
+        );
+        eval_filter(&parsed, &b, today)
+    };
+    // 2026-12-24（周四）→ 本周 = 12-21 ~ 12-27
+    assert!(week_on("2026-12-24", "2026-12-21"), "本周一");
+    assert!(week_on("2026-12-24", "2026-12-22"), "本周已过去的日期也算");
+    assert!(week_on("2026-12-24", "2026-12-24"), "今天");
+    assert!(week_on("2026-12-24", "2026-12-27"), "本周日");
+    assert!(!week_on("2026-12-24", "2026-12-20"), "上周日不算");
+    assert!(!week_on("2026-12-24", "2026-12-28"), "下周一不再命中（走查点名的那条）");
+
+    // 周日当天：本周仍是它那一周
+    assert!(week_on("2026-12-27", "2026-12-21"));
+    assert!(week_on("2026-12-27", "2026-12-27"));
+    assert!(!week_on("2026-12-27", "2026-12-28"));
+
+    // 周一当天：上周日不再命中，下周日命中
+    assert!(!week_on("2026-12-28", "2026-12-27"));
+    assert!(week_on("2026-12-28", "2027-01-03"));
+    assert!(week_on("2026-12-28", "2026-12-31"));
+
+    // 跨年周：2027-01-01（周五）→ 2026-12-28 ~ 2027-01-03
+    assert!(week_on("2027-01-01", "2026-12-28"));
+    assert!(week_on("2027-01-01", "2027-01-03"));
+    assert!(!week_on("2027-01-01", "2027-01-04"));
+    assert!(!week_on("2027-01-01", "2026-12-27"));
+
+    // `status = done` 仍被排除
+    let view = preset_view("week").expect("本周到期");
+    let core_model::PresetView::Filter { expr, .. } = view else {
+        panic!("week 不是 filter 视图");
+    };
+    let parsed = parse_checked(expr, &types).unwrap();
+    let done = Block::new(
+        "todo",
+        vec![
+            ("due", Value::Date("2026-12-25".to_owned())),
+            ("status", Value::Enum("done".to_owned())),
+        ],
+    );
+    assert!(!eval_filter(&parsed, &done, "2026-12-24"));
 }

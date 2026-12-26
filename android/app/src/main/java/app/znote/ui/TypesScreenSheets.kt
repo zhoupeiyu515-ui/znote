@@ -188,6 +188,8 @@ internal fun TypeEditSheet(
     onDismiss: () -> Unit,
     onChanged: () -> Unit,
     snackbar: SnackbarController,
+    /** 「＋ 记一条」→ 给这个类型新建一条条目（V2.124）。 */
+    onNewEntry: () -> Unit,
 ) {
     val palette = LocalZNotePalette.current
     val scope = rememberCoroutineScope()
@@ -272,6 +274,16 @@ internal fun TypeEditSheet(
                 text = "type_id：${row.typeId}（创建后不可改 —— 条目按它归属）",
                 style = ZNoteType.Caption,
                 color = palette.textTertiary,
+            )
+
+            // ---- V2.124：「给这个类型记一条」 —— 类型管理里也能发现这条入口 ----
+            // （主入口在「全部 → 按类型」每组的「＋ 记一条」；这里是同一个路径）
+            Spacer(Modifier.height(Space.sm))
+            ZNoteButton(
+                text = "＋ 记一条",
+                primary = false,
+                modifier = Modifier.fillMaxWidth(),
+                onClick = onNewEntry,
             )
 
             // ---- 颜色（设计稿 14「颜色」行 · 6 个色点，选一个即生效）----

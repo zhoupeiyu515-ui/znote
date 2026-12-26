@@ -60,6 +60,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -623,6 +624,9 @@ fun SearchSlot(
  * ```
  *
  * @param primary 主操作变体（`.roundbtn.teal-btn`）—— 墨底反白图标
+ * @param touchTarget **触控热区边长**（V2.124）—— 圆钮视觉仍是 36dp，热区默认也是 36dp
+ *   （不改既有版面）；需要「≥48dp 热区」（`SPEC-ui.md` 无障碍基线：最小点击区域 48dp）的
+ *   屏显式传 `48.dp` → 圆钮居中、外圈多出来的部分也可点。
  */
 @Composable
 fun RoundIconButton(
@@ -631,28 +635,67 @@ fun RoundIconButton(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     primary: Boolean = false,
+    touchTarget: Dp = 36.dp,
 ) {
     val p = LocalZNotePalette.current
     Box(
         modifier = modifier
-            .size(36.dp)
-            .shadow(
-                elevation = if (primary) 6.dp else 3.dp,
-                shape = CircleShape,
-                clip = false,
-                ambientColor = p.shadowLevel1,
-                spotColor = p.shadowLevel2,
-            )
+            .size(if (touchTarget > 36.dp) touchTarget else 36.dp)
             .clip(CircleShape)
-            .background(if (primary) p.brandCyan else p.surfaceRaise)
             .clickable(onClick = onClick)
             .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center,
     ) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .shadow(
+                    elevation = if (primary) 6.dp else 3.dp,
+                    shape = CircleShape,
+                    clip = false,
+                    ambientColor = p.shadowLevel1,
+                    spotColor = p.shadowLevel2,
+                )
+                .clip(CircleShape)
+                .background(if (primary) p.brandCyan else p.surfaceRaise),
+            contentAlignment = Alignment.Center,
+        ) {
+            ZNoteIconView(
+                icon = icon,
+                size = 20.dp,
+                tint = if (primary) p.brandOnCyan else p.textPrimary,
+            )
+        }
+    }
+}
+
+/**
+ * 刊头右上「提醒」铃铛 —— 裸细线铃铛（黑白墨稿），**触控热区 48dp**（V2.124）。
+ *
+ * ⚠️ 此前各屏自己写 `Box(clickable).padding(Space.xs)` 包一个 20dp 图标
+ *    → 热区只有 28dp（低于 `SPEC-ui.md` 无障碍基线的 48dp）。
+ * ⚠️ 详情页的「更多」已从**顶栏右上**移到标题区（V2.124 · ⑨/⑪）——
+ *    那时它和这里的铃铛几乎完全重叠（`[923,59]-[1049,185]` vs `[928,75]-[1054,201]`），
+ *    切屏瞬间点右上会把「更多」误点到上一屏的铃铛。
+ */
+@Composable
+fun MastheadBell(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val p = LocalZNotePalette.current
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "提醒" },
+        contentAlignment = Alignment.Center,
+    ) {
         ZNoteIconView(
-            icon = icon,
-            size = 20.dp,
-            tint = if (primary) p.brandOnCyan else p.textPrimary,
+            icon = ZNoteIcon.BELL,
+            size = IconSize.medium,
+            tint = p.textPrimary,
         )
     }
 }

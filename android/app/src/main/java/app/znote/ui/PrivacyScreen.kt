@@ -397,9 +397,13 @@ private fun WarningCard() {
             Spacer(Modifier.height(Space.xs))
             Note(
                 text = buildAnnotatedString {
-                    append("所以 UI 里")
-                    strong("不得承诺「已彻底删除」", palette)
-                    append("。")
+                    // ⚠️ V2.123：原句是**写给开发者的设计备忘**（「所以 UI 里不得承诺
+                    //    「已彻底删除」。」）—— 直接印在用户屏上（2026-12-24 走查 ·
+                    //    高级用户小问题 15：「这是设计备忘，不是给我看的句子」）。
+                    //    改成对用户说的话，原意（不承诺已彻底删除）不变。
+                    append("所以这里不会向你承诺")
+                    strong("「已彻底删除」", palette)
+                    append(" —— 可见期内仍可恢复。")
                 },
             )
         }

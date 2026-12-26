@@ -110,9 +110,11 @@ fun CaptureSettingsScreen(
 
             ZNoteTopBar(title = "捕获入口", onBack = onBack)
 
-            // 黑白墨稿 16 的副标题：已启用 N / 6
+            // 黑白墨稿 16 的副标题：已启用 N / M
+            // ⚠️ V2.123：与「我的 → 捕获入口」共用 `CaptureEntries.summary` ——
+            //    两处各写一遍必然漂移（上一轮就是这样：这里 /7、我的写死 /6）。
             Text(
-                text = "已启用 ${entries.count { it.state == CaptureEntries.State.READY }} / ${entries.size}",
+                text = CaptureEntries.summary(entries),
                 style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
                 color = palette.textSecondary,
             )
@@ -180,11 +182,19 @@ fun CaptureSettingsScreen(
     }
 }
 
-/** 状态文案 —— 颜色 + 文字双通道（无障碍）。 */
+/**
+ * 状态文案 —— 颜色 + 文字双通道（无障碍）。
+ *
+ * ⚠️ V2.123：`UNKNOWN` 原来直接印「未知」—— 那是内部枚举词（V2.100 走查小问题 13：
+ *    「『快捷设置磁贴：未知』我看不出是要我去开，还是它没法检测」）。
+ *    改成用户能懂的说法「无法检测」，具体原因由该行下方的 `detail` 说明
+ *    （例：磁贴 = 「系统未暴露磁贴列表 · 请到通知栏编辑里自行确认」）。
+ *    其余两个状态词不动。
+ */
 private fun stateLabel(state: CaptureEntries.State): String = when (state) {
     CaptureEntries.State.READY -> "已就绪"
     CaptureEntries.State.NEED_ACTION -> "待开启"
-    CaptureEntries.State.UNKNOWN -> "未知"
+    CaptureEntries.State.UNKNOWN -> "无法检测"
 }
 
 @Composable

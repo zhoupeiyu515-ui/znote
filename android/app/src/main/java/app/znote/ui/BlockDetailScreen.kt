@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -28,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,11 +47,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -75,6 +80,7 @@ import app.znote.theme.LocalZNotePalette
 import app.znote.theme.PropChip
 import app.znote.theme.PropRow
 import app.znote.theme.PropRowDivider
+import app.znote.theme.Radius
 import app.znote.theme.RoundIconButton
 import app.znote.theme.SearchSlot
 import app.znote.theme.SectionLabel
@@ -414,18 +420,15 @@ fun BlockDetailScreen(
         ) {
             // ---- 顶栏：标题是**类型名**（T-P1-24）----
             // ⚠️ **类型名来自 `type_def`** —— 改类型定义即改顶栏，不写死「待办」。
+            // ⚠️ **V2.124：顶栏右上不再放「更多」** —— 它与列表屏（今日 / 待整理 / 全部 / 我的）
+            //    右上那颗提醒铃铛几乎完全重叠同一块热区（`[923,59]-[1049,185]` vs
+            //    `[928,75]-[1054,201]`）→ 切屏瞬间点右上是「更多」落到上一屏的铃铛
+            //    （进提醒页 + 弹系统通知权限）。「编辑」与「更多」一起挪到**标题区右侧**
+            //    （见下 · 内容区第一行，y 明显低于列表顶栏）。
             ZNoteTopBar(
                 title = def?.label ?: "条目",
                 onBack = onBack,
                 modifier = Modifier.padding(horizontal = Space.page),
-                trailing = {
-                    // 黑白墨稿 05：更多收进白圆钮（`.roundbtn`）
-                    RoundIconButton(
-                        icon = ZNoteIcon.MORE,
-                        onClick = { sheet = DetailSheet.Menu },
-                        contentDescription = "更多",
-                    )
-                },
             )
 
             // ---- 「类型已删除」明示（T-P0-05 · 决策①）----
@@ -456,6 +459,13 @@ fun BlockDetailScreen(
                 // ⚠️ **标题下方不放任何元信息**（原型 D43 结论）。
                 //    标题是**单行就地编辑**（`SPEC-editor.md` §3.2 · §3.3）。
                 Spacer(Modifier.height(Space.sm))
+                // ⚠️ **V2.124：标题区右侧放「编辑」+「更多」**（两个都在内容区第一行，
+                //    y 明显低于列表屏顶栏的提醒铃铛 —— 见顶栏处的注释）。
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top,
+                ) {
+                Column(modifier = Modifier.weight(1f)) {
                 for (prop in titleProps) {
                     InlineEditableText(
                         value = values[prop.key]?.let { ValueText(it) } ?: d.title,
@@ -500,6 +510,14 @@ fun BlockDetailScreen(
                         style = ZNoteType.Display.copy(fontSize = 24.sp, lineHeight = 32.sp),
                         placeholderColor = palette.textTertiary,
                     )
+                }
+                }
+                // ---- 详情页的显式动作（V2.124 · ⑨ + ⑪）----
+                DetailActions(
+                    // 等同点标题：`editingTitle = true` → `InlineEditableText` 自己聚焦输入框
+                    onEdit = { editingTitle = true },
+                    onMore = { sheet = DetailSheet.Menu },
+                )
                 }
 
                 Spacer(Modifier.height(Space.lg))
@@ -737,4 +755,52 @@ fun BlockDetailScreen(
             }
         },
     )
+}
+
+/**
+ * 详情页标题区右侧的两个动作（V2.124）—— **看得见的「编辑」** + 「更多」。
+ *
+ * ## 为什么「编辑」要做出来
+ *
+ * 详情页此前**只有点标题 / 点正文**才能进就地编辑 —— 界面上没有任何「可编辑」的提示
+ * （2026-12-24 走查：新手在详情页找不到编辑入口）。这个文字按钮**等同点标题**
+ * （`editingTitle = true` → 输入框聚焦），原有「点文字也能编辑」一个字没动。
+ *
+ * ## 为什么放在标题区而不是顶栏右上
+ *
+ * 顶栏右上是列表屏**提醒铃铛**的热区（铃铛 `[928,75]-[1054,201]` vs 原来的「更多」
+ * `[923,59]-[1049,185]`）→ 切屏瞬间点右上会误点到上一屏的铃铛。放到标题区右侧后
+ * 两者不再重叠（设备 UI 树 bounds 核对见交付说明）。
+ *
+ * ⚠️ 两个动作的触控热区都 **≥48dp**（`SPEC-ui.md` 无障碍基线）。
+ */
+@Composable
+private fun DetailActions(onEdit: () -> Unit, onMore: () -> Unit) {
+    val palette = LocalZNotePalette.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier
+                // 热区 ≥ 48×48dp（只按文字宽度的话是 ~45dp 宽 —— 补齐宽向下限）
+                .heightIn(min = 48.dp)
+                .widthIn(min = 48.dp)
+                .clip(RoundedCornerShape(Radius.control))
+                .clickable(onClick = onEdit)
+                .padding(horizontal = Space.sm),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                text = "编辑",
+                style = ZNoteType.BodySmall,
+                color = palette.brandCyan,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        RoundIconButton(
+            icon = ZNoteIcon.MORE,
+            onClick = onMore,
+            contentDescription = "更多",
+            // 视觉仍是 36dp 圆钮，热区 48dp
+            touchTarget = 48.dp,
+        )
+    }
 }

@@ -99,6 +99,17 @@ object CaptureEntries {
     /** 已就绪数 —— S13 的「捕获入口 · 已就绪 N 个」用它（未知不计入，不虚报）。 */
     fun readyCount(entries: List<Entry>): Int = entries.count { it.state == State.READY }
 
+    /**
+     * 「已启用 N / M」摘要（V2.123）—— **S13 我的** 与 **S14 捕获入口** 共用这一句。
+     *
+     * ⚠️ 分母必须来自[检测结果]的条数（`entries.size`），**不能写死数字**：
+     *    原来 S13 写死「已启用 N / 6」，而 `detect()` 在 2026-12-22 加进「剪贴板建议」后
+     *    已经是 7 条 → 同一件事两个分母（我的说 /6、点进去说 /7）。
+     *
+     * 纯函数（可 JVM 单测）。
+     */
+    fun summary(entries: List<Entry>): String = "已启用 ${readyCount(entries)} / ${entries.size}"
+
     // ---------------------------------------------------------------- ② QS 磁贴
 
     private fun tileEntry(context: Context): Entry {

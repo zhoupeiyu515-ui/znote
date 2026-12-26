@@ -49,6 +49,7 @@ import app.znote.theme.ListRow
 import app.znote.theme.ListSectionLabel
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Masthead
+import app.znote.theme.MastheadBell
 import app.znote.theme.Radius
 import app.znote.theme.SectionLabel
 import app.znote.theme.Space
@@ -108,9 +109,10 @@ fun MeScreen(
     val palette = LocalZNotePalette.current
     val context = LocalContext.current
     // 状态摘要需要真实检测（不猜）—— 用 LifecycleEventEffect 在返回本屏时刷新
-    var captureReady by remember {
-        mutableStateOf(CaptureEntries.readyCount(CaptureEntries.detect(context)))
-    }
+    // ⚠️ V2.123：存**检测结果本身**（不是数出来的一个数字）——
+    //    摘要的分子 / 分母都从这份结果算（`CaptureEntries.summary`），
+    //    与 S14 捕获入口页**同一个来源**（原来这里分母写死 6，而 `detect()` 已是 7 条）。
+    var captureEntries by remember { mutableStateOf(CaptureEntries.detect(context)) }
     // ⚠️ **两档明文开关的摘要也要在返回本屏时刷新** —— 用户多半是「进 S17 拨开关 → 返回」，
     //    只在组合期读一次的话，回到「我的」看到的还是旧摘要（看起来像开关没生效）。
     val privacyStore = remember(context) { PrivacyStore(context) }
@@ -123,7 +125,7 @@ fun MeScreen(
     // 2026-12-22 · B2：上次启动是否崩溃过 —— 崩溃报告不再整屏挡主页，入口挪到本屏（返回时刷新）
     var crashReport by remember { mutableStateOf(CrashReporter.lastCrash(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        captureReady = CaptureEntries.readyCount(CaptureEntries.detect(context))
+        captureEntries = CaptureEntries.detect(context)
         privacySummary = PrivacyStore.summary(privacyStore.aiA, privacyStore.aiB)
         reminderOn = ReminderPrefs.isEnabled(context)
         reminderHour = ReminderPrefs.hour(context)
@@ -172,18 +174,8 @@ fun MeScreen(
                 title = "我的",
                 trailing = {
                     // 黑白墨稿：右上一颗裸细线铃铛（提醒入口，与今日 / 待整理 / 全部一致）
-                    Box(
-                        modifier = Modifier
-                            .clickable { onOpenReminder() }
-                            .semantics { contentDescription = "提醒" }
-                            .padding(Space.xs),
-                    ) {
-                        ZNoteIconView(
-                            icon = ZNoteIcon.BELL,
-                            size = IconSize.medium,
-                            tint = palette.textPrimary,
-                        )
-                    }
+                    // V2.124：热区 48dp（`MastheadBell`）
+                    MastheadBell(onClick = onOpenReminder)
                 },
             )
 
@@ -201,7 +193,7 @@ fun MeScreen(
             ListCard {
                 ListRow(
                     label = "捕获入口",
-                    meta = "已启用 $captureReady / 6",
+                    meta = CaptureEntries.summary(captureEntries),
                     chevron = true,
                     onClick = onOpenCapture,
                 )

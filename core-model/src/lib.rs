@@ -27,7 +27,7 @@ pub use export::{
     ExportBlock, ExportOptions, ExportType, PropertyTombstone, EXPORT_FORMAT_VERSION,
 };
 pub use filter::{
-    add_days, eval as eval_filter, parse as parse_filter, parse_checked, preset_view,
+    add_days, eval as eval_filter, parse as parse_filter, parse_checked, preset_view, week_bounds,
     CompareOp, FilterContext, FilterError, FilterExpr, Literal, LiteralKind, PresetView,
     PSEUDO_PROP_TYPE, PRESET_VIEWS,
 };

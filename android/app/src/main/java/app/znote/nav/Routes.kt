@@ -136,6 +136,20 @@ object Routes {
     }
 
     /**
+     * 这是一次**底栏四个一级页之间的切换**吗（V2.125 · D78）。
+     *
+     * ⚠️ 用户反馈：底栏 tab 之间「不要左右移动，直接跳转」——四个一级页互相切换
+     *    （含 pop 回已有 tab、`all?view=` 重导航）不播整页转场，瞬间切换；
+     *    详情 / 设置等非一级页的前进、返回与侧滑手势仍走左右平移。
+     *
+     * ⚠️ 两个 route 都是 [TABS] 里的一级页 pattern 才算 —— 判定只认 pattern
+     *    （`all?view=xxx` 的 destination.route 仍是 [ALL]）。
+     */
+    fun isTabSwitch(fromRoute: String?, toRoute: String?): Boolean =
+        fromRoute != null && toRoute != null &&
+            TABS.contains(fromRoute) && TABS.contains(toRoute)
+
+    /**
      * 构造 [SEARCH] 的实际路由。
      *
      * ⚠️ 参数值必须 **URL 编码** —— 搜索词里可能有 `?` / `&` / 空格 / 中文标点，

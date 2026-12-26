@@ -209,9 +209,16 @@ fun ExportScreen(
         ActivityResultContracts.CreateDocument("text/markdown"),
     ) { uri -> onSaveResult(uri) }
 
+    // ⚠️ **本屏自己写完库之后 = 计数全部作废**（V2.123）：
+    //    导入是在**同一个 composable 里**完成的 —— `scope` / `typeId` 都没变，
+    //    下面两个 `LaunchedEffect` 不会重跑 → 导完 2 条，页上仍写「将导出 5 条」
+    //    （而「全部」「我的 → 存储管理」已经是 7 条）。递增这个本地版本号当 key 即可，
+    //    不引入任何全局状态。
+    var dataVersion by remember { mutableIntStateOf(0) }
+
     // ⚠️ **查库在 IO 线程** —— `remember { store.allTypesForExport() }` 会在**组合期**
     //    查库（主线程）→ 卡顿。
-    LaunchedEffect(Unit) {
+    LaunchedEffect(dataVersion) {
         val types = withContext(Dispatchers.IO) { store.allTypesForExport() }
         typeIds = types.map { it.typeId to it.label }
         blockCount = withContext(Dispatchers.IO) { store.allBlocksForExport().size }
@@ -220,7 +227,7 @@ fun ExportScreen(
     // V2.68：导出条数跟着「范围」走 —— 此前固定显示全量（选了「按类型」仍写「将导出 3 条」，
     //        选了一个 0 条的类型也一样）→ 现按当前 typeFilter 实时算
     var exportCount by remember { mutableIntStateOf(0) }
-    LaunchedEffect(scope, typeId) {
+    LaunchedEffect(scope, typeId, dataVersion) {
         exportCount = withContext(Dispatchers.IO) {
             store.allBlocksForExport(
                 typeFilter = if (scope == ExportScope.BY_TYPE) typeId else null,
@@ -453,6 +460,8 @@ fun ExportScreen(
                             }
                             importing = false
                             result.onSuccess { imported ->
+                                // V2.123：导入写进库了 → 让本屏的计数（可导出条数 / 类型清单）重读
+                                dataVersion++
                                 snackbar.show(ImportPlan.resultText(imported))
                             }.onFailure { error ->
                                 snackbar.show("导入失败：${error.message ?: "未知原因"}")

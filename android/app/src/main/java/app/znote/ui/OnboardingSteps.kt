@@ -380,9 +380,22 @@ internal fun RelayStep() {
     )
 }
 
-/** 第 ⑤ 步 · 明文出设备的一次性说明（照原型：A 档 / B 档两行 + 两句补充）。 */
+/**
+ * 第 ⑤ 步 · 明文出设备 —— **A / B 两档开关**（V2.124）+ 两句补充。
+ *
+ * ⚠️ **此前是纯说明**（两个 `GlassStrip` 都没有 `onClick`），文案却写「都可一键关闭」——
+ *    文案里的开关在 App 里不存在（2026-12-24 走查：新手在引导里就被承诺了一个做不到的事）。
+ *    现在两个都是**真开关**：直接读写 `data/PrivacyStore` 的 `aiA` / `aiB`
+ *    （默认关闭 · 两个各自独立 · 与 S17「隐私与明文窗口」读的是同一份偏好）。
+ * ⚠️ 这里**只持久化偏好**：不发起通知权限、不联网（真正的 AI 出设备行为属阶段 D）。
+ */
 @Composable
-internal fun PlainOutStep() {
+internal fun PlainOutStep(
+    aiA: Boolean,
+    aiB: Boolean,
+    onAiAChange: (Boolean) -> Unit,
+    onAiBChange: (Boolean) -> Unit,
+) {
     val palette = LocalZNotePalette.current
     Spacer(Modifier.height(Space.md))
     Text(
@@ -391,12 +404,20 @@ internal fun PlainOutStep() {
         color = palette.textPrimary,
     )
     Spacer(Modifier.height(Space.md))
-    GlassStrip(title = "A 档 · 后台自动", meta = "恒为单条「待分类文本」")
+    GlassStrip(
+        title = "A 档 · 后台自动",
+        meta = "恒为单条「待分类文本」",
+        trailing = { ZNoteSwitch(checked = aiA, onCheckedChange = onAiAChange) },
+    )
     Spacer(Modifier.height(Space.sm))
-    GlassStrip(title = "B 档 · 用户主动", meta = "当场勾选 ≤10 条 + 逐次确认")
+    GlassStrip(
+        title = "B 档 · 用户主动",
+        meta = "当场勾选 ≤10 条 + 逐次确认",
+        trailing = { ZNoteSwitch(checked = aiB, onCheckedChange = onAiBChange) },
+    )
     Spacer(Modifier.height(Space.md))
     Text(
-        text = "敏感类型不参与 B 档。默认两档都关闭。",
+        text = "敏感类型不参与 B 档。默认两档都关闭 —— 之后可在「我的 → 隐私与明文窗口」里改。",
         style = ZNoteType.BodySmall.copy(lineHeight = 21.sp),
         color = palette.textSecondary,
     )
@@ -458,18 +479,70 @@ internal fun primaryLabel(step: Int): String = when (step) {
 /**
  * 主按钮是否可点。
  *
- * ⚠️ 第 ② 步的门槛 = 规范 ③：**必须先勾「我已抄录」**才可继续
- *    （抽查态下「已勾选」是进入抽查的前提，所以抽查态恒可点 —— 点了是「核对」）。
+ * ⚠️ 第 ② 步的门槛 = 规范 ③：**必须先勾「我已抄录」**才可继续。
+ *
+ * ⚠️ V2.123：抽查态的门槛 = **三个词都填了**（`RecoveryCode.allAnswered`）。
+ *    此前抽查态「恒可点」→ 空框时点一下就被判「3 个词不对」（2026-12-24 走查 P1）。
+ *    填完才可点 = 空着时根本没有「点了判错」这条路（同样不会出现红字 / 红标题）。
+ *    ⚠️ 只判「填没填」，**不判对错** —— 填错仍要点下去才报错（就地改，V2.77 行为不变）。
  */
 internal fun primaryEnabled(
     step: Int,
     recovery: RecoveryState,
     copied: Boolean,
     quizIndices: List<Int>?,
+    answers: List<String> = emptyList(),
 ): Boolean = when (step) {
-    STEP_RECOVERY -> recovery is RecoveryState.Ready && (quizIndices != null || copied)
+    STEP_RECOVERY -> recovery is RecoveryState.Ready && if (quizIndices == null) {
+        copied
+    } else {
+        RecoveryCode.allAnswered(quizIndices, answers)
+    }
     else -> true
 }
+
+/**
+ * 进入抽查时该用哪一批词位（V2.124 · 纯函数）。
+ *
+ * ⚠️ **「重看词表」之后再抽查 = 沿用同一批词位**（`last != null`），不是重新随机 ——
+ *    用户点「重看词表」只是想再看一眼词，不是想被换三道题（2026-12-24 走查）。
+ *    只有第一次进抽查（`last == null`）才抽新的 3 个。
+ */
+internal fun quizIndicesFor(last: List<Int>?, wordCount: Int): List<Int> =
+    last ?: RecoveryCode.pickQuizIndices(wordCount)
+
+/**
+ * 「重看词表」之后的状态迁移（V2.124 · 纯函数）。
+ *
+ * 点「重看词表」= 从抽查态回到抄录态：
+ * - **保留「我已抄录并妥善保存」的勾选**（用户已经抄过了，没理由让他再勾一遍）；
+ * - **保留这一批抽查词位**（见 [quizIndicesFor]）→ 再进抽查是同一批词；
+ * - 已填答案与错槽清空（下次重填）。
+ *
+ * ⚠️ 安全约束一个字没改：抽查态下词表仍然藏着，看词表的唯一路径就是这条显式动作。
+ */
+internal data class RecoveryRevealOutcome(
+    /** 抄录勾选 —— **保持原值**（不再清成 false）。 */
+    val copied: Boolean,
+    /** 抽查态开关 —— 回到抄录态（`null`）。 */
+    val quizIndices: List<Int>?,
+    /** 已填答案 —— 清空。 */
+    val answers: List<String>,
+    /** 错槽 —— 清空。 */
+    val wrongSlots: Set<Int>,
+    /** 记住这一批词位（再进抽查沿用）。 */
+    val lastQuizIndices: List<Int>?,
+)
+
+/** 见 [RecoveryRevealOutcome]。 */
+internal fun afterRevealWords(copied: Boolean, quizIndices: List<Int>?): RecoveryRevealOutcome =
+    RecoveryRevealOutcome(
+        copied = copied,
+        quizIndices = null,
+        answers = emptyList(),
+        wrongSlots = emptySet(),
+        lastQuizIndices = quizIndices,
+    )
 
 internal const val STEP_WELCOME = 0
 internal const val STEP_RECOVERY = 1

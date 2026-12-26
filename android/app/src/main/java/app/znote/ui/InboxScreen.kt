@@ -58,6 +58,7 @@ import app.znote.theme.GlassSurface
 import app.znote.theme.IconSize
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Masthead
+import app.znote.theme.MastheadBell
 import app.znote.theme.Radius
 import app.znote.theme.Sheet
 import app.znote.theme.Space
@@ -94,7 +95,7 @@ private const val INBOX_LIMIT = 200
  * ```
  * 刊头      「待整理」+「N 条未分类 · 最早的 X」+ 铃铛（V2.62 起眉标/编号已去）
  * 筛选      全部 N / 超过 3 天 · M                    [批量]   ← V2.76
- * 多选栏    已选 N 条 · 批量归档 · 取消（进入批量模式或有选中时出现）
+ * 多选栏    已选 N 条 · 批量处理 · 取消（进入批量模式或有选中时出现）
  * 卡片      未分类 + 来源 / 标题 / 时间 / 动作（→ 待办 · 丢弃）/ 右上选择圈
  * ```
  *
@@ -139,7 +140,7 @@ fun InboxScreen(
      * 显式「批量」模式（V2.76）—— 点筛选行右端的「批量」进入。
      *
      * ⚠️ 它**只决定点卡片的含义**（进入后 0 条选中也算多选模式，多选栏可见但
-     *    「批量归档」禁用）；退出方式：取消 / 批量动作完成 / 系统返回键。
+     *    「批量处理」禁用）；退出方式：取消 / 批量动作完成 / 系统返回键。
      */
     var batchMode by remember { mutableStateOf(false) }
     var bulkSheet by remember { mutableStateOf(false) }
@@ -251,7 +252,7 @@ fun InboxScreen(
         }
     }
 
-    /** 批量归档 → 待办。撤销 = 批量写回 `inbox`（+ 恢复 plan 原值，V2.68）。 */
+    /** 批量处理 → 待办。撤销 = 批量写回 `inbox`（+ 恢复 plan 原值，V2.68）。 */
     fun bulkTodo() {
         val ids = selected.toList()
         if (ids.isEmpty()) return
@@ -288,7 +289,7 @@ fun InboxScreen(
         }
     }
 
-    /** 批量归档 → 丢弃（块级墓碑，进回收站）。撤销 = 逐条恢复。 */
+    /** 批量处理 → 丢弃（块级墓碑，进回收站）。撤销 = 逐条恢复。 */
     fun bulkDrop() {
         val ids = selected.toList()
         if (ids.isEmpty()) return
@@ -339,17 +340,8 @@ fun InboxScreen(
                 },
                 trailing = {
                     // 黑白墨稿：裸细线铃铛（无圆底）、墨色（与今日屏同一处理）
-                    Box(
-                        modifier = Modifier
-                            .clickable { onOpenReminder() }
-                            .padding(Space.xs),
-                    ) {
-                        ZNoteIconView(
-                            icon = ZNoteIcon.BELL,
-                            size = IconSize.medium,
-                            tint = palette.textPrimary,
-                        )
-                    }
+                    // V2.124：热区 48dp（`MastheadBell`）
+                    MastheadBell(onClick = onOpenReminder)
                 },
             )
 
@@ -429,7 +421,7 @@ fun InboxScreen(
             }
         }
 
-        // ---- 多选栏（原型 `bulkbar`）：已选 N 条 · 批量归档 · 取消 ----
+        // ---- 多选栏（原型 `bulkbar`）：已选 N 条 · 批量处理 · 取消 ----
         // V2.68：**底部浮层**（悬在列表上方、底栏之上）—— 此前插在筛选行与列表之间，
         //        一出现就把整个列表下移 ~60px → 刚瞄好的第二个选择圈位置就变了
         //        （实测连点两张卡只选中 1 条）；动画也从「展开推挤」改为「上滑」。
@@ -461,9 +453,9 @@ fun InboxScreen(
                         color = palette.textPrimary,
                     )
                     Spacer(Modifier.weight(1f))
-                    // V2.76：0 条选中时「批量归档」禁用（点开只有空半屏）
+                    // V2.76：0 条选中时「批量处理」禁用（点开只有空半屏）
                     ZNoteButton(
-                        text = "批量归档",
+                        text = "批量处理",
                         enabled = selected.isNotEmpty(),
                         onClick = { bulkSheet = true },
                     )
@@ -482,15 +474,15 @@ fun InboxScreen(
         }
     }
 
-    // ---- 批量归档半屏（原型 `openBulkSheet`）----
+    // ---- 批量处理半屏（原型 `openBulkSheet`）----
     // V2.67：AnimatedSheetHost —— 进退场动画；state 取「当前选中集合」
-    //        （退出动画期间仍有 N 条可显示，不会闪「归档 0 条」）。
+    //        （退出动画期间仍有 N 条可显示，不会闪「处理 0 条」）。
     val bulkState = if (bulkSheet && selected.isNotEmpty()) selected else null
     AnimatedSheetHost(state = bulkState) { sel ->
         val count = sel.size
         ZNoteSheet(
             onDismiss = { bulkSheet = false },
-            title = "归档 $count 条",
+            title = "处理 $count 条",
             description = "一次写入 $count 条 · 可撤销",
         ) {
             Column(Modifier.padding(horizontal = Space.xl)) {

@@ -77,6 +77,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import app.znote.data.allTypesForExport
 import app.znote.data.countByType
+import app.znote.data.createBlankEntry
 
 /**
  * 类型 —— 底栏一级页。
@@ -107,6 +108,11 @@ fun TypesScreen(
     snackbar: SnackbarController,
     /** 返回 —— S09 是从「我的 → 类型管理」进入的**二级页**，必须有返回入口（V2.67 修）。 */
     onBack: () -> Unit,
+    /**
+     * 打开某条条目（V2.124）—— 「＋ 记一条」新建完直接进详情页填内容。
+     * ⚠️ 由 `ZNoteNavHost` 注入（`navController.navigate(Routes.block(id))`）。
+     */
+    onOpenEntry: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -360,6 +366,19 @@ fun TypesScreen(
             onDismiss = { editingType = null },
             onChanged = { reloadKey++ },
             snackbar = snackbar,
+            // V2.124：「＋ 记一条」→ 给这个类型新建一条空条目 → 直接进详情页填内容
+            onNewEntry = {
+                scope.launch {
+                    val blockId = createBlankEntry(store, row.typeId)
+                    if (blockId == null) {
+                        snackbar.show("新建失败")
+                    } else {
+                        editingType = null
+                        reloadKey++
+                        onOpenEntry(blockId)
+                    }
+                }
+            },
         )
     }
 

@@ -120,6 +120,13 @@ pub enum Literal {
     Today,
     /// **「今天 + N 天」** —— 求值时的日期基准 + 偏移。
     TodayPlusDays(i64),
+    /// **「本周一」**（自然周 · 一周从**周一**起）—— 求值基准所在自然周的周一，加偏移天数。
+    ///
+    /// ⚠️ V2.124：「本周到期」原来是滚动 7 天（`today < due <= today+7d`）——
+    ///    用户说的「本周」是**现实中的本周**（周一 ~ 周日），滚动 7 天会把下周一算进来。
+    WeekStart(i64),
+    /// **「本周日」** —— 与 [Literal::WeekStart] 同一个自然周的周日，加偏移天数。
+    WeekEnd(i64),
 }
 
 impl Literal {
@@ -131,6 +138,7 @@ impl Literal {
             Self::Num(_) => LiteralKind::Num,
             Self::Bool(_) => LiteralKind::Bool,
             Self::Today | Self::TodayPlusDays(_) => LiteralKind::Date,
+            Self::WeekStart(_) | Self::WeekEnd(_) => LiteralKind::Date,
         }
     }
 
@@ -175,6 +183,25 @@ impl Literal {
                     reason: format!("日期基准 `{today}` 格式非法"),
                 })?;
                 Ok(Value::Date(target))
+            }
+            // ⚠️ V2.124：自然周基准（周一 / 周日）—— 由 `today` 算出它所在自然周的边界。
+            (Self::WeekStart(n), ValueType::Date) => {
+                week_bounds(today)
+                    .and_then(|(start, _)| add_days(&start, *n))
+                    .map(Value::Date)
+                    .ok_or_else(|| FilterError::Syntax {
+                        pos: 0,
+                        reason: format!("日期基准 `{today}` 格式非法"),
+                    })
+            }
+            (Self::WeekEnd(n), ValueType::Date) => {
+                week_bounds(today)
+                    .and_then(|(_, end)| add_days(&end, *n))
+                    .map(Value::Date)
+                    .ok_or_else(|| FilterError::Syntax {
+                        pos: 0,
+                        reason: format!("日期基准 `{today}` 格式非法"),
+                    })
             }
             _ => Err(mismatch()),
         }
@@ -455,6 +482,32 @@ impl<'a> Lexer<'a> {
     }
 }
 
+/// 相对日期基准 —— filter 里的 `today` / `week_start` / `week_end`（V2.124）。
+///
+/// ⚠️ 它们**不是属性名** —— 是求值时按「今天」算出来的日期（`SPEC-core-model.md` §11.2.2）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RelativeBase {
+    /// `today` —— 今天。
+    Today,
+    /// `week_start` —— 今天所在自然周的**周一**（一周从周一开始）。
+    WeekStart,
+    /// `week_end` —— 今天所在自然周的**周日**。
+    WeekEnd,
+}
+
+/// 标识符 → 相对日期基准（不是基准时返回 `None`）。
+fn relative_base_of(name: &str) -> Option<RelativeBase> {
+    if name.eq_ignore_ascii_case("today") {
+        Some(RelativeBase::Today)
+    } else if name.eq_ignore_ascii_case("week_start") {
+        Some(RelativeBase::WeekStart)
+    } else if name.eq_ignore_ascii_case("week_end") {
+        Some(RelativeBase::WeekEnd)
+    } else {
+        None
+    }
+}
+
 /// 语法分析器 —— 递归下降。
 struct Parser<'a> {
     lexer: Lexer<'a>,
@@ -555,19 +608,23 @@ impl<'a> Parser<'a> {
         self.parse_atom()
     }
 
-    /// 解析「左值是 `today`」的比较 —— `today <= due` 这类等价写法。
+    /// 解析「左值是相对日期基准」的比较 —— `today <= due` 这类等价写法。
     ///
-    /// ⚠️ 这类写法**语义上要左右互换**（`today` 在左边）→ 这里把它转成
+    /// ⚠️ 这类写法**语义上要左右互换**（基准在左边）→ 这里把它转成
     ///    `due >= today`（运算符也要跟着反）。
-    fn parse_today_literal(&mut self, already_consumed: bool) -> Result<FilterExpr, FilterError> {
-        let literal = self.parse_today_value(already_consumed)?;
+    fn parse_relative_literal(
+        &mut self,
+        already_consumed: bool,
+        base: RelativeBase,
+    ) -> Result<FilterExpr, FilterError> {
+        let literal = self.parse_relative_value(already_consumed, base)?;
         let op = match self.advance()? {
             Some(Token::Op(op)) => op,
-            _ => return Err(self.syntax("`today` 后面必须是比较算子")),
+            _ => return Err(self.syntax("相对日期基准后面必须是比较算子")),
         };
         let key = match self.advance()? {
             Some(Token::Ident(k)) => k,
-            _ => return Err(self.syntax("`today` 后面必须是属性名")),
+            _ => return Err(self.syntax("相对日期基准后面必须是属性名")),
         };
         let flipped = match op {
             CompareOp::Eq => CompareOp::Eq,
@@ -584,11 +641,15 @@ impl<'a> Parser<'a> {
         })
     }
 
-    /// 解析 `today` 或 `today+N d`（作为**右值**）。
+    /// 解析 `today` / `today+7d` / `week_start` / `week_end`（可带 `+N d` 偏移）。
     ///
-    /// @param already_consumed 「today」这个 token 是否**已经被消费**
+    /// @param already_consumed 基准关键字这个 token 是否**已经被消费**
     ///    （左值场景是 true —— 调用方已 advance 掉；右值场景是 false —— 只 peek 过）
-    fn parse_today_value(&mut self, already_consumed: bool) -> Result<Literal, FilterError> {
+    fn parse_relative_value(
+        &mut self,
+        already_consumed: bool,
+        base: RelativeBase,
+    ) -> Result<Literal, FilterError> {
         if !already_consumed {
             // 只 peek 过 → 先消费它
             self.advance()?;
@@ -603,19 +664,27 @@ impl<'a> Parser<'a> {
                 break;
             }
         }
-        if chars.is_empty() {
-            return Ok(Literal::Today);
-        }
-        let spec = chars
-            .strip_prefix('+')
-            .ok_or_else(|| self.syntax("日期偏移必须写成 `+N d`"))?;
-        let spec = spec
-            .strip_suffix('d')
-            .ok_or_else(|| self.syntax("日期偏移必须以 `d` 结尾（如 `+7d`）"))?;
-        let days: i64 = spec
-            .parse()
-            .map_err(|_| self.syntax("日期偏移的天数必须是整数"))?;
-        Ok(Literal::TodayPlusDays(days))
+        let days = if chars.is_empty() {
+            None
+        } else {
+            let spec = chars
+                .strip_prefix('+')
+                .ok_or_else(|| self.syntax("日期偏移必须写成 `+N d`"))?;
+            let spec = spec
+                .strip_suffix('d')
+                .ok_or_else(|| self.syntax("日期偏移必须以 `d` 结尾（如 `+7d`）"))?;
+            let days: i64 = spec
+                .parse()
+                .map_err(|_| self.syntax("日期偏移的天数必须是整数"))?;
+            Some(days)
+        };
+        Ok(match (base, days) {
+            (RelativeBase::Today, None) => Literal::Today,
+            (RelativeBase::Today, Some(n)) => Literal::TodayPlusDays(n),
+            // ⚠️ V2.124：自然周基准（`week_start` = 本周一 / `week_end` = 本周日）
+            (RelativeBase::WeekStart, n) => Literal::WeekStart(n.unwrap_or(0)),
+            (RelativeBase::WeekEnd, n) => Literal::WeekEnd(n.unwrap_or(0)),
+        })
     }
 
     /// `atom := "(" filter ")" | prop_condition | has_prop`
@@ -640,45 +709,52 @@ impl<'a> Parser<'a> {
                     };
                     return Ok(FilterExpr::Has { key });
                 }
-                // ⚠️ **`today` / `today+N d` 是相对日期基准**，不是普通属性名。
-                //    它们的右边**没有比较算子**（`due <= today` 里的 `today` 是右值）。
-                //    这里处理的是「`today` 出现在左值位置」的情况 ——
-                //    预置视图里 `today` 只出现在右边，但用户手写 filter 可能写成
+                // ⚠️ **`today` / `today+N d` / `week_start` / `week_end` 是相对日期基准**，
+                //    不是普通属性名。它们的右边**没有比较算子**（`due <= today` 里的
+                //    `today` 是右值）。这里处理的是「基准出现在左值位置」的情况 ——
+                //    预置视图里基准只出现在右边，但用户手写 filter 可能写成
                 //    `today <= due`（等价写法）→ 允许，且求值时左右互换。
-                if name.eq_ignore_ascii_case("today") {
+                if let Some(base) = relative_base_of(&name) {
                     // ⚠️ `already_consumed = true` —— 上面那行 `self.advance()` 已消费掉
-                    //    「today」这个 token；再消费一次就会读到**下一个** token。
-                    return self.parse_today_literal(true);
+                    //    基准关键字这个 token；再消费一次就会读到**下一个** token。
+                    return self.parse_relative_literal(true, base);
                 }
                 let op = match self.advance()? {
                     Some(Token::Op(op)) => op,
                     _ => return Err(self.syntax(&format!("属性 `{name}` 后面必须是比较算子"))),
                 };
-                let literal = match self.peek()? {
-                    Some(Token::Str(s)) => {
-                        let s = s.clone();
-                        self.advance()?;
-                        Literal::Str(s)
+                // ⚠️ **`today` / `today+N d` / `week_start` / `week_end`** —— 相对日期基准
+                //    （§11.2.2 的预置视图用它 · V2.124 加自然周基准）。
+                //    先单独判出来：`peek()` 的借用不能带进下面的 `advance()`。
+                let rel_base = match self.peek()? {
+                    Some(Token::Ident(kw)) => relative_base_of(kw),
+                    _ => None,
+                };
+                let literal = if let Some(base) = rel_base {
+                    // ⚠️ 这里只 peek 过 → 还没消费
+                    self.parse_relative_value(false, base)?
+                } else {
+                    match self.peek()? {
+                        Some(Token::Str(s)) => {
+                            let s = s.clone();
+                            self.advance()?;
+                            Literal::Str(s)
+                        }
+                        Some(Token::Num(n)) => {
+                            let n = *n;
+                            self.advance()?;
+                            Literal::Num(n)
+                        }
+                        Some(Token::Ident(kw)) if kw.eq_ignore_ascii_case("true") => {
+                            self.advance()?;
+                            Literal::Bool(true)
+                        }
+                        Some(Token::Ident(kw)) if kw.eq_ignore_ascii_case("false") => {
+                            self.advance()?;
+                            Literal::Bool(false)
+                        }
+                        _ => return Err(self.syntax(&format!("属性 `{name}` 后面必须是字面量"))),
                     }
-                    Some(Token::Num(n)) => {
-                        let n = *n;
-                        self.advance()?;
-                        Literal::Num(n)
-                    }
-                    Some(Token::Ident(kw)) if kw.eq_ignore_ascii_case("true") => {
-                        self.advance()?;
-                        Literal::Bool(true)
-                    }
-                    Some(Token::Ident(kw)) if kw.eq_ignore_ascii_case("false") => {
-                        self.advance()?;
-                        Literal::Bool(false)
-                    }
-                    // ⚠️ **`today` / `today+N d`** —— 相对日期基准（§11.2.2 的预置视图用它）
-                    Some(Token::Ident(kw)) if kw.eq_ignore_ascii_case("today") => {
-                        // ⚠️ 这里只 peek 过 → 还没消费
-                        self.parse_today_value(false)?
-                    }
-                    _ => return Err(self.syntax(&format!("属性 `{name}` 后面必须是字面量"))),
                 };
                 Ok(FilterExpr::Compare {
                     key: name,
@@ -911,7 +987,10 @@ pub const PRESET_VIEWS: &[PresetView] = &[
     PresetView::Filter {
         id: "week",
         label: "本周到期",
-        expr: "has due AND due > today AND due <= today+7d AND status != \"done\"",
+        // ⚠️ **V2.124：现实中的自然周**（周一 ~ 周日 · 含本周已过去的日期）——
+        //    原来是滚动 7 天（`due > today AND due <= today+7d`），会把**下周一**算进来
+        //    （owner：「本周到期就是现实中的本周，不是在此基础上加七天」）。
+        expr: "has due AND due >= week_start AND due <= week_end AND status != \"done\"",
     },
     PresetView::Filter {
         id: "overdue",
@@ -964,6 +1043,33 @@ pub fn add_days(iso: &str, days: i64) -> Option<String> {
     let z = days_from_civil(y, m, d) + days;
     let (y2, m2, d2) = civil_from_days(z);
     Some(format!("{y2:04}-{m2:02}-{d2:02}"))
+}
+
+/// `today` 所在**自然周**（周一为一周开始）的起止日期 —— `(本周一, 本周日)`。
+///
+/// ⚠️ **V2.124**：给 filter 表达式加 `week_start` / `week_end` 两个相对日期基准
+///    （「本周到期」= 截止日落在自然周内，不是滚动 7 天）。日期库仍**不引入**
+///    （`core-model` 是纯逻辑层）—— 星期由儒略日序数算出来：
+///    1970-01-01（序数 0）是**周四** → `(z + 3) mod 7` 就是「周一 = 0」的星期号。
+///
+/// @param today ISO 日期（`YYYY-MM-DD`）
+/// @returns `(周一, 周日)`；**输入格式非法时返回 `None`**
+///
+/// 例：`2026-12-24`（周四）→ `("2026-12-21", "2026-12-27")`；
+///    `2026-12-28`（周一）→ `("2026-12-28", "2027-01-03")`（跨年）。
+#[must_use]
+pub fn week_bounds(today: &str) -> Option<(String, String)> {
+    let (y, m, d) = parse_iso_date(today)?;
+    let z = days_from_civil(y, m, d);
+    // 周一 = 0 … 周日 = 6（`rem_euclid` 让 1970 之前的负数也对）
+    let weekday_mon0 = (z + 3).rem_euclid(7);
+    let monday = z - weekday_mon0;
+    let (y1, m1, d1) = civil_from_days(monday);
+    let (y2, m2, d2) = civil_from_days(monday + 6);
+    Some((
+        format!("{y1:04}-{m1:02}-{d1:02}"),
+        format!("{y2:04}-{m2:02}-{d2:02}"),
+    ))
 }
 
 /// 解析 ISO 日期 → `(年, 月, 日)`。

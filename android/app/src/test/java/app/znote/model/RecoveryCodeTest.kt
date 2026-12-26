@@ -167,4 +167,85 @@ class RecoveryCodeTest {
         // 词表整个空掉 → 一个都过不了（3 个槽全标错）
         assertEquals(setOf(0, 1, 2), RecoveryCode.wrongPositions(quiz, emptyList(), emptyList()))
     }
+
+    // ------------------------------------------ 抽查核对：空答案不算错（V2.123）
+
+    @Test
+    fun `全空答案不通过但一个槽都不标红`() {
+        // 走查 P1：一进抽查页三个框还空着，点「下一步」就三个红字 + 顶部「有 3 个词不对」
+        val words = RecoveryCode.words(sample)
+        val verdict = RecoveryCode.checkQuiz(quiz, listOf("", "", ""), words)
+        assertFalse("空答案不能通过（没抄下来就是没抄下来）", verdict.passed)
+        assertTrue("空槽不许标红", verdict.wrongSlots.isEmpty())
+    }
+
+    @Test
+    fun `半填状态只标填了但不对的那个槽`() {
+        val words = RecoveryCode.words(sample)
+        // 第 2 个词填对了，第 1 个填错了，第 3 个还没填
+        val verdict = RecoveryCode.checkQuiz(quiz, listOf("braev", "ember", ""), words)
+        assertFalse(verdict.passed)
+        assertEquals("只有填了且不对的槽标红", setOf(0), verdict.wrongSlots)
+    }
+
+    @Test
+    fun `填对两个只差一个没填时不标红但也不通过`() {
+        val words = RecoveryCode.words(sample)
+        val verdict = RecoveryCode.checkQuiz(quiz, listOf("brave", "ember", ""), words)
+        assertFalse("少填一个也不能过", verdict.passed)
+        assertTrue("空槽不算错 → 没有红字", verdict.wrongSlots.isEmpty())
+    }
+
+    @Test
+    fun `全对才通过`() {
+        val words = RecoveryCode.words(sample)
+        val verdict = RecoveryCode.checkQuiz(quiz, listOf("brave", "ember", "ivory"), words)
+        assertTrue(verdict.passed)
+        assertTrue(verdict.wrongSlots.isEmpty())
+    }
+
+    @Test
+    fun `大小写与空白在核对里同样不算错`() {
+        val words = RecoveryCode.words(sample)
+        val verdict = RecoveryCode.checkQuiz(quiz, listOf("  BRAVE ", "Ember", "IVORY"), words)
+        assertTrue(verdict.passed)
+    }
+
+    @Test
+    fun `填错一个时该槽标红且不通过`() {
+        val words = RecoveryCode.words(sample)
+        val verdict = RecoveryCode.checkQuiz(quiz, listOf("brave", "ember", "ivorx"), words)
+        assertFalse(verdict.passed)
+        assertEquals(setOf(2), verdict.wrongSlots)
+    }
+
+    @Test
+    fun `只含空白的答案按没填处理`() {
+        val words = RecoveryCode.words(sample)
+        val verdict = RecoveryCode.checkQuiz(quiz, listOf("   ", "ember", "ivory"), words)
+        assertFalse(verdict.passed)
+        assertTrue("只打了空格 = 没填，不标红", verdict.wrongSlots.isEmpty())
+    }
+
+    // ------------------------------------------ 抽查答案是否都填了（主按钮门槛 · V2.123）
+
+    @Test
+    fun `三个词都没填时主按钮不可点`() {
+        assertFalse(RecoveryCode.allAnswered(quiz, listOf("", "", "")))
+        assertFalse(RecoveryCode.allAnswered(quiz, emptyList()))
+    }
+
+    @Test
+    fun `填齐三个词后主按钮可点`() {
+        assertTrue(RecoveryCode.allAnswered(quiz, listOf("brave", "ember", "ivory")))
+        // 填的内容对不对**不影响**门槛（对错由 checkQuiz 判）
+        assertTrue(RecoveryCode.allAnswered(quiz, listOf("xxx", "yyy", "zzz")))
+    }
+
+    @Test
+    fun `少填一个词主按钮仍不可点`() {
+        assertFalse(RecoveryCode.allAnswered(quiz, listOf("brave", "ember")))
+        assertFalse(RecoveryCode.allAnswered(quiz, listOf("brave", "", "ivory")))
+        assertFalse(RecoveryCode.allAnswered(quiz, listOf("brave", "  ", "ivory")))
+    }
 }

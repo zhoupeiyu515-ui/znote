@@ -44,7 +44,7 @@ Cloudflare（规划中）
   └─ Worker + Durable Object · 同步中继（**未写**，阶段 C：per-field LWW 仲裁）
 ```
 
-**验证级别**：Rust `cargo test` **255** 全绿 + clippy 干净；Kotlin **350** 测试全绿（含真调 Rust）；
+**验证级别**：Rust `cargo test` **257** 全绿 + clippy 干净；Kotlin **398** 测试全绿（含真调 Rust）；
 真机实测三轮（vivo / Android 11），冷启动 p95 = 334ms。
 `core-sync` 客户端**无真实对端**，其验证级别只能记为集成(mock)。
 

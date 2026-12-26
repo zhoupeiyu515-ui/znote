@@ -248,12 +248,14 @@ object Motion {
     //   当前页向右滑出（`pagePopExit`）· 上一页从左侧滑回 1/3（`pagePopEnter`）。
     //   · 点返回键 / 顶栏返回钮 → `pagePopExit()`（+ `pagePopEnter()`）
     //   · 手指从屏幕边缘滑返回（predictive back，跟手）→ 同一套（`predictiveBackExit/Enter`）
-    //   · 底栏四个一级页之间（含 pop 回已有 tab）→ 同一套
+    //   · ⚠️ V2.125 · D78：**底栏四个一级页之间（含 pop 回已有 tab）不再走这套** →
+    //     直接切换（`EnterTransition.None` / `ExitTransition.None`，见 `ZNoteNavHost` 的 `Routes.isTabSwitch`）
     //
     // 2026-12-24：原先「返回 = 整页缩小到 0.7」（V2.111 / D72）与 tab 之间的「左右平移」
     //   并存 → 同一个「返回」有两种动画、连点还卡（spring 无固定时长 + popEnter 直接 None）。
     //   用户拍板统一为**左右平移**（D74）—— 时长固定 300ms（可被打断、可预期），
     //   `popEnter` 也有反向滑入（不再「啪」地闪现）。「缩小」那套与 PageClip 圆角一起撤掉。
+    //   底栏一级页之间的切换后来按用户反馈改为直接跳转（V2.125 · D78），其余转场不变。
 
     /** 常规整页 · **返回**（上一页）—— 从左侧滑回 1/3（前进时旧页让位的反向）。 */
     fun pagePopEnter(level: MotionLevel = MotionLevel.FULL): EnterTransition = when (level) {
@@ -270,9 +272,26 @@ object Motion {
         MotionLevel.OFF -> ExitTransition.None
     }
 
-    /** 预测性返回（侧滑）· 当前页退出 —— 与 [pagePopExit] 同一套左右平移（跟手）。 */
-    fun predictiveBackExit(level: MotionLevel = MotionLevel.FULL): ExitTransition = pagePopExit(level)
+    /**
+     * 预测性返回（侧滑）· 当前页退出 —— 与 [pagePopExit] 同一套左右平移，但**跟手用线性**（V2.121）。
+     *
+     * ⚠️ **为什么不用 `Standard` 曲线**：侧滑是**手指驱动**的 —— navigation-compose 把手势 progress
+     *    （0..1）映射到 `SeekableTransitionState` 的 play time 上，而 `tween` 的 easing 作用在时间上
+     *    → 套到手势进度就变味：`Standard(0.2, 0, 0, 1)` 前段很缓 → **手指已经划出一段、页面几乎不动**
+     *    （= 不跟手）。线性（[Linear]）→ 手指划多少、页面走多少（1:1）。
+     * ⚠️ 松手后的 settle 走同一条 spec（线性 · [MEDIUM]ms）—— 同一个 transition 同时服务 seek 与
+     *    settle，Compose 没给「seeking 时换曲线」的入口；250ms 线性收尾比 300ms 的 ease 更利落。
+     *    点返回键 / 底栏 pop 仍走 [pagePopExit]（Standard · 300ms）。
+     * ⚠️ 减弱动效 / 关闭 → 退回 [pagePopExit]（≤50ms 淡出 / 立即）。
+     */
+    fun predictiveBackExit(level: MotionLevel = MotionLevel.FULL): ExitTransition = when (level) {
+        MotionLevel.FULL -> slideOutHorizontally(tween(durationMillis = MEDIUM, easing = Linear)) { it }
+        MotionLevel.REDUCED, MotionLevel.OFF -> pagePopExit(level)
+    }
 
-    /** 预测性返回（侧滑）· 上一页 —— 与 [pagePopEnter] 同一套（从左侧滑回）。 */
-    fun predictiveBackEnter(level: MotionLevel = MotionLevel.FULL): EnterTransition = pagePopEnter(level)
+    /** 预测性返回（侧滑）· 上一页 —— 与 [pagePopEnter] 同一套（从左侧滑回 1/3），同样线性跟手（V2.121）。 */
+    fun predictiveBackEnter(level: MotionLevel = MotionLevel.FULL): EnterTransition = when (level) {
+        MotionLevel.FULL -> slideInHorizontally(tween(durationMillis = MEDIUM, easing = Linear)) { -it / 3 }
+        MotionLevel.REDUCED, MotionLevel.OFF -> pagePopEnter(level)
+    }
 }

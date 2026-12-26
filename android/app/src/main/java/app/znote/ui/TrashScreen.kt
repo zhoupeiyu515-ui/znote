@@ -134,15 +134,20 @@ fun TrashScreen(
                 },
             )
 
-            Text(
-                // ⚠️ 2026-12-22 · B3：原写「在这里保留 N 天」→ 与实现不符（墓碑永不物理删除，
-                //    超期只是淡出、仍可恢复）。文案如实说：N 天内高亮，过期变淡但仍可恢复。
-                // 黑白墨稿 10：副标题带条数（「3 条 · …」）
-                text = "${listing.all.size} 条 · 删除的内容 $visibleDays 天内高亮显示；过期后变淡，但仍可恢复。",
-                style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
-                color = palette.textSecondary,
-                modifier = Modifier.padding(vertical = Space.sm),
-            )
+            // ⚠️ V2.123：空态**不显示这条副标题** —— 空的时候它写「0 条 · 删除的内容 3 天内…」，
+            //    紧跟着空态又写「回收站是空的 / 删掉的东西会在这里保留几天」→ 两句话叠在一起
+            //    重复（2026-12-24 走查 · 高级用户小问题 20）。有内容时才需要它。
+            if (listing.all.isNotEmpty()) {
+                Text(
+                    // ⚠️ 2026-12-22 · B3：原写「在这里保留 N 天」→ 与实现不符（墓碑永不物理删除，
+                    //    超期只是淡出、仍可恢复）。文案如实说：N 天内高亮，过期变淡但仍可恢复。
+                    // 黑白墨稿 10：副标题带条数（「3 条 · …」）
+                    text = "${listing.all.size} 条 · 删除的内容 $visibleDays 天内高亮显示；过期后变淡，但仍可恢复。",
+                    style = ZNoteType.BodySmall.copy(fontSize = 12.5.sp, lineHeight = 18.sp),
+                    color = palette.textSecondary,
+                    modifier = Modifier.padding(vertical = Space.sm),
+                )
+            }
 
             when {
                 !loaded -> Text(

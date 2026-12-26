@@ -1,6 +1,8 @@
 package app.znote.nav
 
 import android.os.SystemClock
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -130,17 +132,55 @@ fun ZNoteNavHost(
         startDestination = startDestination,
         modifier = modifier,
         // 整页转场（2026-12-24 · D74）：**前进 = 左右平移**；**返回 = 前进的反向** ——
-        //   当前页向右滑出、上一页从左侧滑回 1/3。所有 pop 同一套（底栏 tab 之间、详情 / 设置页、
-        //   侧滑 predictive back）；时长固定 300ms（可被打断、可预期）。
+        //   当前页向右滑出、上一页从左侧滑回 1/3。所有 pop 同一套（详情 / 设置页、侧滑
+        //   predictive back）；时长固定 300ms（可被打断、可预期）。
+        //   ⚠️ **底栏四个一级页之间切换不走转场**（V2.125 · D78）→ `EnterTransition.None` /
+        //   `ExitTransition.None`，直接切换。
         //   ⚠️ 原来的「返回 = 整页缩小到 0.7」与 PageClip 圆角一起撤掉了（两种返回并存太乱）。
         // ⚠️ 半屏（ZNoteSheet）与对话框（ZNoteDialog）不走这里 —— 它们各自在自己的宿主里
         //    上下平移 / 缩小淡出（见 `theme/Sheet.kt` / `theme/ZNoteDialog.kt`）。
-        enterTransition = { Motion.pageEnter(motionLevel) },
-        exitTransition = { Motion.pageExit(motionLevel) },
-        popEnterTransition = { Motion.pagePopEnter(motionLevel) },
-        popExitTransition = { Motion.pagePopExit(motionLevel) },
-        predictivePopEnterTransition = { Motion.predictiveBackEnter(motionLevel) },
-        predictivePopExitTransition = { Motion.predictiveBackExit(motionLevel) },
+        enterTransition = {
+            if (Routes.isTabSwitch(initialState.destination.route, targetState.destination.route)) {
+                EnterTransition.None
+            } else {
+                Motion.pageEnter(motionLevel)
+            }
+        },
+        exitTransition = {
+            if (Routes.isTabSwitch(initialState.destination.route, targetState.destination.route)) {
+                ExitTransition.None
+            } else {
+                Motion.pageExit(motionLevel)
+            }
+        },
+        popEnterTransition = {
+            if (Routes.isTabSwitch(initialState.destination.route, targetState.destination.route)) {
+                EnterTransition.None
+            } else {
+                Motion.pagePopEnter(motionLevel)
+            }
+        },
+        popExitTransition = {
+            if (Routes.isTabSwitch(initialState.destination.route, targetState.destination.route)) {
+                ExitTransition.None
+            } else {
+                Motion.pagePopExit(motionLevel)
+            }
+        },
+        predictivePopEnterTransition = {
+            if (Routes.isTabSwitch(initialState.destination.route, targetState.destination.route)) {
+                EnterTransition.None
+            } else {
+                Motion.predictiveBackEnter(motionLevel)
+            }
+        },
+        predictivePopExitTransition = {
+            if (Routes.isTabSwitch(initialState.destination.route, targetState.destination.route)) {
+                ExitTransition.None
+            } else {
+                Motion.predictiveBackExit(motionLevel)
+            }
+        },
         builder = builder,
     )
 }
@@ -166,8 +206,10 @@ private fun NavGraphBuilder.page(
  * ⚠️ **只登记已落地的路由** —— 登记了但屏内是空白 = 死路
  *    （`SPEC-screens.md` §3.2 硬性要求 #5）。
  *
- * ⚠️ 转场（V2.98）：**所有整页统一走左右平移**（`NavHost` 的默认 enter/exit/pop 参数，
- *    见上方 `NavHost(...)` 调用）—— 前进从右进 / 返回向右出，方向互逆。
+ * ⚠️ 转场（V2.98；V2.125 · D78 修订）：**非一级页的整页**走左右平移（`NavHost` 的
+ *    enter/exit/pop 参数，见上方 `NavHost(...)` 调用）—— 前进从右进 / 返回向右出，方向互逆；
+ *    **底栏四个一级页（今日 / 待整理 / 全部 / 我的）之间切换 = 直接跳转、无转场**
+ *    （`Routes.isTabSwitch` → `EnterTransition.None` / `ExitTransition.None`）。
  *    `SPEC-ui.md` §3.3 的「列表 → 条目详情 = 共享元素（降级为交叉淡入 + 8dp）」已被
  *    「常规整页 = 左右平移」取代；navigation-compose 2.10.2 **不集成** `SharedTransitionLayout`
  *    → 共享元素仍属 B-4 批次。
@@ -239,7 +281,7 @@ private fun navGraphBuilder(
             onOpenView = { viewId ->
                 navController.navigate(Routes.all(viewId)) { launchSingleTop = true }
             },
-            onQuickCapture = onQuickCapture,
+            // ⚠️ V2.124：本屏不再有「记一条」入口（队列空态的去按钮）→ 不再传 onQuickCapture
             // 刊头铃铛 → S15 唤醒与提醒（V2.89 起不再是「即将推出」）
         )
     }
@@ -331,6 +373,8 @@ private fun navGraphBuilder(
             snackbar = snackbar(),
             // 二级页 → 顶栏返回键（V2.67）
             onBack = onBack,
+            // V2.124：「＋ 记一条」新建完直接进详情页填内容 → 这里给出跳转
+            onOpenEntry = { id -> navController.navigate(Routes.block(id)) },
         )
     }
 

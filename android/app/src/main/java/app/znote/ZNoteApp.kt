@@ -4,6 +4,7 @@ import android.app.Application
 import app.znote.data.NoteStore
 import app.znote.data.ReminderScheduler
 import app.znote.data.ensureSearchIndex
+import app.znote.data.pruneLegacyStatusProps
 import app.znote.data.ZNoteDb
 import app.znote.data.sqliteEngineVersion
 import app.znote.diag.BootTrace
@@ -56,6 +57,10 @@ class ZNoteApp : Application() {
             BootTrace.mark(this, STAGE_DEFAULT_TYPE)
             s.loadTypes()
             BootTrace.mark(this, STAGE_TYPES_LOADED)
+            // V2.124 数据修补：删掉**历史遗留**的孤儿 `status` 属性（老 note 块上那个
+            // 「类型定义里不存在」的属性）——**幂等**（第二遍一行都不命中、零写入）。
+            // ⚠️ 包 runCatching：一次性补丁失败不该拖垮启动（下次启动会再试）。
+            runCatching { s.pruneLegacyStatusProps() }
             // 检索索引自愈 —— 老库没有 `block_search` 行时全量重建一次。
             // ⚠️ 必须在 loadTypes 之后（算类型名需要类型注册表）。
             // ⚠️ **这一步只做「是否需要重建」的判断**（两条 COUNT，微秒级）；

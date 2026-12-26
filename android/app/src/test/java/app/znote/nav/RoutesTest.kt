@@ -118,4 +118,33 @@ class RoutesTest {
         assertEquals(null, Routes.sameTabReclickTarget(Routes.HOME, "today"))
         assertEquals(null, Routes.sameTabReclickTarget(Routes.ME, "today"))
     }
+
+    // ---- V2.125 · D78：底栏四个一级页之间切换 = 直接跳转、无转场 ----
+
+    @Test
+    fun `底栏四个一级页之间互相切换算 tab 切换`() {
+        for (from in Routes.TABS) {
+            for (to in Routes.TABS) {
+                assertTrue("$from → $to 应判 tab 切换", Routes.isTabSwitch(from, to))
+            }
+        }
+        // 「全部」带参数：destination.route 仍是 `all?view={viewId}` pattern → 已含在 TABS
+        assertTrue(Routes.isTabSwitch(Routes.HOME, Routes.ALL))
+        assertTrue(Routes.isTabSwitch(Routes.INBOX, Routes.ME))
+    }
+
+    @Test
+    fun `进出详情或设置页不算 tab 切换`() {
+        // 一级页 ↔ 详情 / 设置 / 搜索 / 回收站 → 仍走左右平移
+        assertFalse(Routes.isTabSwitch(Routes.HOME, Routes.BLOCK))
+        assertFalse(Routes.isTabSwitch(Routes.BLOCK, Routes.HOME))
+        assertFalse(Routes.isTabSwitch(Routes.ME, Routes.SETTINGS_PRIVACY))
+        assertFalse(Routes.isTabSwitch(Routes.SETTINGS_PRIVACY, Routes.ME))
+        assertFalse(Routes.isTabSwitch(Routes.ALL, Routes.SEARCH))
+        assertFalse(Routes.isTabSwitch(Routes.ME, Routes.TRASH))
+        // 缺失 route → 不算（不吞掉转场）
+        assertFalse(Routes.isTabSwitch(null, Routes.HOME))
+        assertFalse(Routes.isTabSwitch(Routes.HOME, null))
+        assertFalse(Routes.isTabSwitch(null, null))
+    }
 }

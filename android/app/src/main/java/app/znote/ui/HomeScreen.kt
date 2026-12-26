@@ -30,6 +30,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,6 +53,7 @@ import app.znote.theme.GlassStrip
 import app.znote.theme.IconSize
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Masthead
+import app.znote.theme.MastheadBell
 import app.znote.theme.PlanCard
 import app.znote.theme.PlanStatRow
 import app.znote.theme.Radius
@@ -168,7 +170,6 @@ fun HomeScreen(
     onOpen: (String) -> Unit,
     onOpenInbox: () -> Unit,
     onOpenView: (String) -> Unit,
-    onQuickCapture: () -> Unit,
     /** 刊头铃铛 → S15 唤醒与提醒（V2.89 起可点）。 */
     onOpenReminder: () -> Unit,
 ) {
@@ -179,14 +180,27 @@ fun HomeScreen(
     // ⚠️ 「今天先做哪个」是**本地 UI 状态**（原型 `:2553`）→ SharedPreferences，不写数据
     val planOrderStore = remember { PlanOrderStore(context) }
 
-    var tab by remember { mutableStateOf(TodayTab.QUEUE) }
+    // ⚠️ **V2.123：`tab` / `tabChosen` 必须 `rememberSaveable`** —— 原来用 `remember`
+    //    → 打开任一待办（压栈）后返回，本 destination 重建 → 页签被重置回「队列」
+    //    （V2.77 的智能默认再判一次：计划里的条目没有截止日、队列里根本不出现
+    //     → 用户以为「我刚看的那些东西不见了」）。
+    //    `rememberSaveable` 在同一个 `NavBackStackEntry` 的 SaveableStateHolder 里跨
+    //    详情返回 / 底栏切换 / 配置变化复原。
+    var tab by rememberSaveable { mutableStateOf(TodayTab.QUEUE) }
+    // ⚠️ `loaded` **保持 `remember`**（故意不 saveable）：它下面那批 `dueItems` / `tidyItems` /
+    //    `planRaw` … 都是 `remember`（重建后是空表）。若把 `loaded` 存成 true，
+    //    重建的第一帧就是「loaded = true + 空列表」→ 先闪一下「今天没有要做的事」的空态，
+    //    等 IO 回来再跳成真实内容。保持 false → 第一帧走「读取中…」（`!loaded` 分支），
+    //    与首次进入同一套加载态。
     var loaded by remember { mutableStateOf(false) }
     /**
      * 用户**手动切过**页签 → 之后不再替他改默认（V2.77 智能默认页签的护栏）。
      *
      * ⚠️ 只认「用户自己选过」—— 自动落「计划」那一次**不算**用户选择。
+     * ⚠️ V2.123：与 `tab` 一起 `rememberSaveable` —— 只要不同时存下来，重建后这一位
+     *    回到 false，智能默认就会在「用户明确选过队列」的情况下再替他判一次。
      */
-    var tabChosen by remember { mutableStateOf(false) }
+    var tabChosen by rememberSaveable { mutableStateOf(false) }
     var dueItems by remember { mutableStateOf<List<BlockSummary>>(emptyList()) }
     var tidyItems by remember { mutableStateOf<List<BlockSummary>>(emptyList()) }
     var planRaw by remember { mutableStateOf<List<PlanItem>>(emptyList()) }
@@ -245,6 +259,8 @@ fun HomeScreen(
         // 理由：那是用户唯一有事可看的一页，落在空队列上等于开屏一个空态。
         // ⚠️ 只在 `loaded` 从 false→true **那一次**判（重读库里不会突然换页签 ——
         //    用户正在看的东西不该被一次刷新切走）；`tabChosen` 保证手动选择永不被覆盖。
+        // ⚠️ V2.123：这里**只会落「计划」、从不落「队列」** —— 从详情返回时 `tab` 是从
+        //    saved state 复原的值，条件不满足就原样不动（用户看的东西不会被切走）。
         val firstLoad = !loaded
         loaded = true
         if (firstLoad &&
@@ -348,9 +364,9 @@ fun HomeScreen(
         snackbar.show("顺序已更新（只保存在这台手机）")
     }
 
-    // 「记一条」= 项目现有的捕获入口（与底栏中央键同一条路径，不另造）
-    // V2.60：不再是跳全屏 CaptureActivity —— 由 MainActivity 弹「记一条」半屏
-    val capture = onQuickCapture
+    // ⚠️ V2.124：本屏不再持有「记一条」入口 —— 队列空态的「记一条」按钮已去掉
+    //    （与「计划」空态、底栏中央「＋」是同一动作，同屏两个一模一样的入口没有意义），
+    //    空态改成一句可执行的指引（见 `queueItems`）。
 
     Box(modifier = Modifier.fillMaxSize()) {
         GlassBackdrop(modifier = Modifier.fillMaxSize()) {
@@ -402,19 +418,9 @@ fun HomeScreen(
                     },
                     trailing = {
                         // 铃铛 = 提醒入口；黑白墨稿：裸细线铃铛（无圆底）、墨色
-                        Box(
-                            modifier = Modifier
-                                // V2.89：S15 落地 —— 直接进「唤醒与提醒」
-                                .clickable { onOpenReminder() }
-                                .semantics { contentDescription = "提醒" }
-                                .padding(Space.xs),
-                        ) {
-                            ZNoteIconView(
-                                icon = ZNoteIcon.BELL,
-                                size = IconSize.medium,
-                                tint = palette.textPrimary,
-                            )
-                        }
+                        // V2.89：S15 落地 —— 直接进「唤醒与提醒」
+                        // V2.124：热区 48dp（`MastheadBell`）
+                        MastheadBell(onClick = onOpenReminder)
                     },
                 )
 
@@ -489,7 +495,6 @@ fun HomeScreen(
                                 loaded = loaded,
                                 onOpen = onOpen,
                                 onOpenInbox = onOpenInbox,
-                                onCapture = capture,
                             )
                             TodayTab.DAY -> {
                                 if (!loaded) {

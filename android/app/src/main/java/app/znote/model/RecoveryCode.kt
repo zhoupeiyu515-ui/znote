@@ -99,6 +99,49 @@ object RecoveryCode {
         .map { it.index }
         .toSet()
 
+    /**
+     * 抽查核对的**结果**（V2.123）。
+     *
+     * @property passed 是否通过（**空槽不算通过** —— 没填 = 没抄下来）。
+     * @property wrongSlots 该标红的槽（**只含「填了但与词不符」的**；空槽不标红）。
+     */
+    data class QuizVerdict(val passed: Boolean, val wrongSlots: Set<Int>)
+
+    /**
+     * 核对一次抽查（V2.123）—— **空答案不算错**。
+     *
+     * ⚠️ 修的是 2026-12-24 走查里最刺眼的一处：抽查页三个输入框还空着时点一下「下一步」，
+     *    三个框下面立刻各挂一个红字「不对」+ 顶部「有 3 个词不对 —— 改一下，再点『下一步』核对」。
+     *    用户还没打字就被判错（小满 走查 P1）。
+     *
+     * 两条语义**分开**：
+     * - **能不能通过** = [wrongPositions] 为空（空答案仍算不合格 —— 安全约束不变，
+     *   不填词就永远进不了下一步）；
+     * - **要不要标红** = 只标 `wrongSlots`（非空且与词不符的槽）→ 全空时一个红字都没有。
+     *
+     * 纯函数（JVM 单测）。
+     */
+    fun checkQuiz(
+        positions: List<Int>,
+        answers: List<String>,
+        words: List<String>,
+    ): QuizVerdict {
+        val allWrong = wrongPositions(positions, answers, words)
+        val blank = positions.indices
+            .filter { normalize(answers.getOrEmpty(it)).isEmpty() }
+            .toSet()
+        return QuizVerdict(passed = allWrong.isEmpty(), wrongSlots = allWrong - blank)
+    }
+
+    /**
+     * 抽查答案是否**都填了**（V2.123）—— 空着不算错，但也无从核对 → 主按钮先禁用。
+     *
+     * ⚠️ 只判「填没填」，不判对错（对错是 [checkQuiz] 的事）。
+     *    纯函数（JVM 单测）。
+     */
+    fun allAnswered(positions: List<Int>, answers: List<String>): Boolean =
+        positions.indices.all { normalize(answers.getOrEmpty(it)).isNotEmpty() }
+
     /** 取某个输入槽的答案 —— 越界 / 短表按空串（少填一个槽就是「没抄下来」）。 */
     private fun List<String>.getOrEmpty(index: Int): String = getOrNull(index).orEmpty()
 

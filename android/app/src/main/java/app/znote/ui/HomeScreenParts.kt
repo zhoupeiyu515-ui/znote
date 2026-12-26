@@ -65,7 +65,6 @@ import app.znote.theme.Space
 import app.znote.theme.StatTile
 import app.znote.theme.StatusDot
 import app.znote.theme.ThemeMode
-import app.znote.theme.ZNoteButton
 import app.znote.theme.ZNoteDialog
 import app.znote.theme.ZNoteDialogTextAction
 import app.znote.theme.ZNoteEmptyState
@@ -84,7 +83,7 @@ import java.util.Locale
  * 队列页签的三段内容 —— 原型 `todayQueueTab`（`index.html:2587-2611`）。
  *
  * 分组规则：**到期** = due 非空且状态非终态（[NoteStore.listDueOpen] 已实现）；
- * **待整理** = status == inbox（[NoteStore.listInbox]）。两组都空 → 空态 + 「记一条」。
+ * **待整理** = status == inbox（[NoteStore.listInbox]）。两组都空 → 空态 + 一行指引。
  *
  * ⚠️ 分组标题的计数用**实际列表长度** —— 与展开后的条目数严格一致，
  *    避免「标题 5 条、展开 3 条」（超过 limit 时才会出现，但数字对不上就是缺陷）。
@@ -93,6 +92,10 @@ import java.util.Locale
  *    最多显示 [TIDY_PREVIEW_LIMIT] 条 + 「还有 N 条 · 去整理」；分组头常驻「去整理 →」
  *    入口（→ S29）。此前该组直接 `items(tidyOnly)` 显示全量且无入口 → 规格偏差已收尾。
  *    点条目仍**只进详情**（整理动作只在 S29，不在本组重复承载）。
+ *
+ * ⚠️ **V2.124：队列空态去掉「记一条」按钮** —— 它与底栏中央「＋」是同一个动作
+ *    （同屏两个一模一样的入口），且在本页签点它保存的条目会落「待整理」、
+ *    根本不出现在队列里。改成与「计划」空态同口径：**一句可执行的指引**（空态不是死路）。
  */
 internal fun LazyListScope.queueItems(
     due: List<BlockSummary>,
@@ -100,7 +103,6 @@ internal fun LazyListScope.queueItems(
     loaded: Boolean,
     onOpen: (String) -> Unit,
     onOpenInbox: () -> Unit,
-    onCapture: () -> Unit,
 ) {
     // ⚠️ 读取中不要渲染空态（否则加载完成的瞬间会闪一下「今天没有要做的事」）
     if (!loaded) return
@@ -110,13 +112,11 @@ internal fun LazyListScope.queueItems(
     if (due.isEmpty() && tidyOnly.isEmpty()) {
         item(key = "queue-empty") {
             ZNoteEmptyState(
-                // 【视觉减法实验】空态只留一句 —— description 已去掉
                 title = "今天没有要做的事",
+                // V2.124：与「计划」空态（`HomeScreen` 的 `day-empty`）同一口径 —— 只给指引，不给按钮
+                description = "给「待整理」里的条目点「→ 待办」，它就会排到这里。",
                 icon = ZNoteIcon.INBOX,
                 modifier = Modifier.padding(top = Space.xl),
-                action = {
-                    ZNoteButton(text = "记一条", primary = false, onClick = onCapture)
-                },
             )
         }
         return

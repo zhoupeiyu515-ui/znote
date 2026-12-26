@@ -1201,7 +1201,7 @@ op          := "=" | "!=" | "<" | "<=" | ">" | ">="
 |---|---|---|
 | **收集箱** | `status == inbox` | 首屏默认视图 |
 | **今天** | `has due AND due <= today AND status != done` | |
-| **本周到期** | `has due AND due > today AND due <= today + 7d AND status != done` | 原「即将到期」 |
+| **本周到期** | `has due AND due >= week_start AND due <= week_end AND status != done` | **V2.124：现实中的自然周**（`week_start` = 本周一、`week_end` = 本周日 · 周一为一周开始）—— 含本周已过去的日期与今天；**不是**滚动 7 天（原 `due > today AND due <= today + 7d` 会把下周一算进来）。例：2026-12-24（周四）→ 12-21 ~ 12-27，**12-28 不再命中** |
 | **已逾期** | `has due AND due < today AND status != done` | ⚠️ 显示**全部**逾期条目；C-6 的 7 天阈值只管「是否还主动通知」 |
 | **无日期** | `NOT has due AND status != done` | |
 | **已完成** | `status == done` | |
@@ -1222,6 +1222,10 @@ op          := "=" | "!=" | "<" | "<=" | ">" | ">="
 - `has_prop := "has" <prop_key>` —— `has` 与 key 之间**至少一个空白**。
 - `NOT has <prop_key>` 是合法的 `not_expr`（`not_expr` 可包 `has_prop`）→ 「无日期」视图即用此写法。
 - 字面量：`"双引号字符串"`（支持 `"` 转义）· 数字（整数或小数）· `true` / `false`。
+- **相对日期基准**（求值时按「今天」算，可带 `+N d` 偏移）：
+  `today`（今天）· **`week_start`（今天所在自然周的周一）** · **`week_end`（同一自然周的周日）**
+  —— 自然周**周一开始**；星期由儒略日序数算出（**仍不引日期库**，`core-model` 是纯逻辑层）。
+  它们也能写在左值位置（`week_start <= due` 等价 `due >= week_start`，算子随之反向）。
 - **比较的类型由属性的 `value_type` 决定** —— `Num` 属性与字符串字面量比较 → **解析期报错**
   （不静默返回 false，那会让用户以为「没匹配」而不是「写错了」）。
 

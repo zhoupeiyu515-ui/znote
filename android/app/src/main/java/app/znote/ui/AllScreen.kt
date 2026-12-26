@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,6 +61,7 @@ import app.znote.theme.GlassBackdrop
 import app.znote.theme.GlassStrip
 import app.znote.theme.LocalZNotePalette
 import app.znote.theme.Masthead
+import app.znote.theme.MastheadBell
 import app.znote.theme.PropChip
 import app.znote.theme.Radius
 import app.znote.theme.SearchSlot
@@ -73,6 +75,7 @@ import app.znote.theme.ZNoteType
 import app.znote.theme.statusColorOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
@@ -81,6 +84,7 @@ import app.znote.data.allTypesForExport
 import app.znote.data.search
 import app.znote.data.listRecent
 import app.znote.data.dueDatesOf
+import app.znote.data.createBlankEntry
 
 /**
  * **时间线视图 ID** —— UI 层视图，**不在** Rust 的 `PRESET_VIEWS` 里。
@@ -114,6 +118,19 @@ private const val RECENT_VIEW_ID = "recent"
  * 但 UI 层不再把它当 filter 跑：本屏把它渲染成**按 `type_def` 分组**的排布（原型 `SCREENS.view` 的 `tab === "type"`）。
  */
 const val BY_TYPE_VIEW = "by_type"
+
+/**
+ * **「筛选」页签「什么都没选中」的视图 ID**（V2.124）—— 显示**全部条目**。
+ *
+ * ⚠️ 不是一个新的「全部」胶囊（不改进预置视图清单，`PRESET_VIEWS` 一条都没动）——
+ *    它只是「筛选取消了」这个状态的 id：chip 行里**没有一个**被选中，
+ *    副标题写「全部 · N 条」，列表 = 与时间线 / 按类型同一套全量读法
+ *    （`listRecent(RECENT_LIST_LIMIT)`，**不是**「最近」视图的 50 条）。
+ *
+ * ⚠️ 用非空字符串（不是 `""`）—— 空串会被导航参数的 `defaultValue` 吞掉，
+ *    切回「筛选」时会被当成未传参 → 落回时间线。
+ */
+const val ALL_ENTRIES_VIEW = "all_entries"
 
 /**
  * S04 · 全部（底栏一级格 3 · **查找**）。
@@ -197,9 +214,14 @@ fun AllScreen(
     var searchLoaded by remember { mutableStateOf(true) }
     var filter by remember { mutableStateOf(SearchMode.Filter()) }
     val palette = LocalZNotePalette.current
+    val scope = rememberCoroutineScope()
+    /** 屏内自己写入后要重读（V2.124：「按类型 → ＋ 记一条」新建条目）。 */
+    var localRefresh by remember { mutableStateOf(0) }
 
     val isTimeline = currentViewId == TIMELINE_VIEW
     val isByType = currentViewId == BY_TYPE_VIEW
+    /** 「筛选」页签里取消了选中 → 全部条目（V2.124）。 */
+    val isAllEntries = currentViewId == ALL_ENTRIES_VIEW
     // 达到上限时副标题写「仅显示最近 N 条」（与搜索的「仅前 50 条」同一口径）
     val listTruncated = blocks.size >= RECENT_LIST_LIMIT
     val recentViewTruncated = currentViewId == RECENT_VIEW_ID && blocks.size >= RECENT_VIEW_LIMIT
@@ -209,15 +231,18 @@ fun AllScreen(
     // ---- 原型 `SCREENS.view` 的三视图 tab：时间线 / 按类型 / 筛选 ▾ ----
     // 「筛选」tab 里的预置视图 = Rust 的 PRESET_VIEWS 去掉 by_type（by_type 在本屏是「按类型」tab）
     val filterViews = remember { PresetViews.all().filter { it.id != BY_TYPE_VIEW } }
-    // 上次在「筛选」tab 里选中的预置视图 —— 从「时间线」点回「筛选」时落回它
+    // 上次在「筛选」tab 里选中的预置视图 —— 从「时间线」点回「筛选」时落回它。
+    // ⚠️ V2.124：`null` = **取消选中**（筛选页签里什么都没选 · 显示全部条目）——
+    //    取消过就别偷偷恢复旧筛选。
     var lastFilterView by remember {
-        mutableStateOf(
-            if (filterViews.any { it.id == currentViewId }) currentViewId
-            else filterViews.firstOrNull()?.id ?: "inbox",
-        )
+        mutableStateOf(filterViews.firstOrNull { it.id == currentViewId }?.id)
     }
     LaunchedEffect(viewId) {
-        if (filterViews.any { it.id == viewId }) lastFilterView = viewId
+        when {
+            filterViews.any { it.id == viewId } -> lastFilterView = viewId
+            // 路由参数 =「无选中」→ 屏内也记成无选中
+            viewId == ALL_ENTRIES_VIEW -> lastFilterView = null
+        }
     }
     val activeTab = when {
         isTimeline -> "timeline"
@@ -225,27 +250,60 @@ fun AllScreen(
         else -> "filter"
     }
 
-    fun selectView(id: String) {
+    /**
+     * 切到某个视图（屏内状态 + 同步回路由参数）。
+     *
+     * ⚠️ **切视图要重置日期筛选** —— 新视图的条目集不同，
+     *    留着旧视图选中的日期会让用户以为新视图是空的。
+     */
+    fun applyView(id: String) {
         if (id == currentViewId) return
         currentViewId = id
-        // ⚠️ **切视图要重置日期筛选** —— 新视图的条目集不同，
-        //    留着旧视图选中的日期会让用户以为新视图是空的。
         selectedDay = null
-        if (id != TIMELINE_VIEW && id != BY_TYPE_VIEW) lastFilterView = id
+        // 「筛选」页签里记下这次的选中态（`null` = 取消选中）
+        when (id) {
+            TIMELINE_VIEW, BY_TYPE_VIEW -> Unit // 离开筛选页签 → 保留上次的筛选记录
+            ALL_ENTRIES_VIEW -> lastFilterView = null
+            else -> lastFilterView = id
+        }
         onSelectView(id)
+    }
+
+    /**
+     * 「筛选」页签点一个预置视图 chip（V2.124）：**再点当前选中的那个 → 取消选中**
+     * （判定在纯函数 [filterChipTarget] 里）。
+     */
+    fun onFilterChip(id: String) {
+        applyView(filterChipTarget(currentViewId, id))
+    }
+
+    /** 「按类型」每组的「＋ 记一条」—— 给该类型新建一条空条目，直接进详情页填内容（V2.124）。 */
+    fun newEntry(typeId: String) {
+        scope.launch {
+            val blockId = createBlankEntry(store, typeId)
+            if (blockId == null) {
+                snackbar.show("新建失败")
+            } else {
+                // 回到本屏时列表要带上这条新条目
+                localRefresh++
+                onOpen(blockId)
+            }
+        }
     }
 
     // ⚠️ `refreshToken` 进 key：捕获页保存 / 回收站恢复后返回，列表要刷新
     // ⚠️ **key 用 `currentViewId`（屏内状态）而非路由参数 `viewId`** —— 切视图改的是屏内状态。
     // 是否已经完成过一次加载 —— 只有「首次」才进空白加载态（V2.67）
     var everLoaded by remember { mutableStateOf(false) }
-    LaunchedEffect(currentViewId, refreshToken) {
+    LaunchedEffect(currentViewId, refreshToken, localRefresh) {
         // ⚠️ V2.67：切视图 / 刷新时**不再**把 loaded 置回 false ——
         //    之前每次切视图都先 loaded=false → AnimatedContent 的 200ms 转场里淡入的是空白，
         //    等 IO 回来内容再硬切出来，转场等于白播。现在保留旧列表直到新数据到位。
         if (!everLoaded) loaded = false
         blocks = withContext(Dispatchers.IO) {
-            if (isTimeline || isByType) {
+            // ⚠️ V2.124：「筛选」取消了选中（`isAllEntries`）→ **全量读法**（200 条），
+            //    不能落到 `runView` 的「最近」分支（那只取 50 条）。
+            if (isTimeline || isByType || isAllEntries) {
                 store.listRecent(RECENT_LIST_LIMIT)
             } else {
                 runView(store, currentViewId)
@@ -328,32 +386,24 @@ fun AllScreen(
                                 blocks.maxByOrNull { it.updatedAt }?.let { relativeTime(it.updatedAt) } ?: "—"
                             }"
                     } else {
-                        "${selectedDay!!.monthValue} 月 ${selectedDay!!.dayOfMonth} 日 · ${
-                            groups.sumOf { it.items.size }
-                        } 条"
+                        // V2.123：跨年带年份（`daySubtitle` 纯函数 · 可 JVM 单测）
+                        daySubtitle(selectedDay!!, groups.sumOf { it.items.size })
                     }
                     isByType -> "${blocks.size} 条" +
                         (if (listTruncated) " · 仅显示最近 $RECENT_LIST_LIMIT 条" else "") +
                         " · 最近更新 ${
                             blocks.maxByOrNull { it.updatedAt }?.let { relativeTime(it.updatedAt) } ?: "—"
                         }"
-                    else -> "「${PresetViews.labelOf(currentViewId)}」· ${blocks.size} 条" +
+                    // V2.124：「筛选」取消了选中 → 不写空 id / 空书名号，直接说清是「全部」
+                    isAllEntries -> "全部 · ${blocks.size} 条" +
+                        (if (listTruncated) " · 仅显示最近 $RECENT_LIST_LIMIT 条" else "")
+                    else -> "「${PresetViews.labelOf(currentViewId).ifBlank { "全部" }}」· ${blocks.size} 条" +
                         (if (recentViewTruncated) " · 仅显示最近 $RECENT_VIEW_LIMIT 条" else "")
                 },
                 trailing = {
                     // 黑白墨稿：右上一颗裸细线铃铛（提醒入口，同今日 / 待整理）
-                    Box(
-                        modifier = Modifier
-                            .clickable { onOpenReminder() }
-                            .semantics { contentDescription = "提醒" }
-                            .padding(Space.xs),
-                    ) {
-                        ZNoteIconView(
-                            icon = ZNoteIcon.BELL,
-                            size = IconSize.medium,
-                            tint = palette.textPrimary,
-                        )
-                    }
+                    // V2.124：热区 48dp（`MastheadBell`）
+                    MastheadBell(onClick = onOpenReminder)
                 },
             )
 
@@ -390,9 +440,11 @@ fun AllScreen(
                         fillWidth = false,
                         onSelect = { idx ->
                             when (idx) {
-                                0 -> selectView(TIMELINE_VIEW)
-                                1 -> selectView(BY_TYPE_VIEW)
-                                else -> selectView(lastFilterView)
+                                0 -> applyView(TIMELINE_VIEW)
+                                1 -> applyView(BY_TYPE_VIEW)
+                                // V2.124：回「筛选」落回上次选中的预置视图；
+                                //    取消选中过（`null`）→ 仍是「无选中」的全部条目（不偷偷恢复旧筛选）
+                                else -> applyView(lastFilterView ?: ALL_ENTRIES_VIEW)
                             }
                         },
                     )
@@ -418,7 +470,8 @@ fun AllScreen(
                                 ZNoteChip(
                                     text = view.label,
                                     selected = view.id == currentViewId,
-                                    onClick = { selectView(view.id) },
+                                    // V2.124：再点当前选中的胶囊 → 取消选中（回全部条目）
+                                    onClick = { onFilterChip(view.id) },
                                 )
                             }
                         }
@@ -505,6 +558,22 @@ fun AllScreen(
                         }
                     }
                     !loaded -> Unit
+                    // ⚠️ V2.124：「按类型」要在**库为空**时也列出来（每个类型一组 + 「＋ 记一条」）——
+                    //    否则「按类型」被上面这句全局空态抢先 → 0 条的类型永远看不到，
+                    //    刚建完类型的人进「按类型」又是「这个视图里还没有条目」。
+                    isByTypeView -> if (types.isEmpty()) {
+                        CenteredHint(title = "这个视图里还没有条目")
+                    } else {
+                        ByTypeBody(
+                            blocks = blocks,
+                            types = types,
+                            dues = dues,
+                            onOpen = onOpen,
+                            onCanvas = { _ -> snackbar.show("画布功能即将推出") },
+                            // V2.124：每组「＋ 记一条」→ 给该类型新建一条条目（直接进详情页填内容）
+                            onNewEntry = { typeId -> newEntry(typeId) },
+                        )
+                    }
                     blocks.isEmpty() -> CenteredHint(
                         title = "这个视图里还没有条目",
                         // V2.62：跟今日屏空态同一标准 —— 副句已去掉
@@ -518,13 +587,6 @@ fun AllScreen(
                         groups = groups,
                         dues = dues,
                         onOpen = onOpen,
-                    )
-                    isByTypeView -> ByTypeBody(
-                        blocks = blocks,
-                        types = types,
-                        dues = dues,
-                        onOpen = onOpen,
-                        onCanvas = { _ -> snackbar.show("画布功能即将推出") },
                     )
                     else -> {
                         // V2.118：整屏同状态（含全 null）→ 状态点零信息，不画
