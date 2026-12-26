@@ -431,8 +431,10 @@ android {
         // V2.126：25 —— 0.24.0：V2.120–V2.125（V2.120 草稿光标落末尾 / V2.121 侧滑返回手感 D76 /
         //        V2.122 记一条改对话框式输入条 D77 / V2.123 UX 走查缺陷修复 Fix 1–10 /
         //        V2.124 owner 11 条产品决策 / V2.125 底栏直接跳转无转场 D78）
-        versionCode = 25
-        versionName = "0.24.0"
+        // V2.127：26 —— 0.24.1：三条路径阻断修复（A 待办勾选框 / B 详情页日期统一 TimelineDatePickerDialog /
+        //        C 今日屏空态区分「有 N 条在计划里」）
+        versionCode = 26
+        versionName = "0.24.1"
 
         // ⚠️ **中继更新源地址**（SPEC-update §4.6）—— 从 `local.properties` 读，
         //    **不硬编码在源码里**（地址会变，且不该进版本库）。
