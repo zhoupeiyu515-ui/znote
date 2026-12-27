@@ -126,11 +126,34 @@ v0 出时锁两枚 hash：**原型 commit hash + 任务卡 hash**（M1 清单原
 
 ## 8. Day14 后可验门禁（代码侧 · 不进本次签字）
 
-| ID | 门禁 | 测法 | 证据类型 | 状态 |
-|---|---|---|---|---|
-| G-01 | 可点击热区 ≥48dp | 真机 / 模拟器量取 | 截图 + 代码查 | Day14 后可验 |
-| G-02 | `android.app.DatePickerDialog` 全仓 0 处 | grep | grep 输出 | Day14 后可验 |
-| G-03 | 无表外灰度 | 令牌表对照 + 扫描 | `tokens-scan.txt` | Day14 后可验 |
+> 主笔：开发者。冻结期内（Day1 12-27 → Day14 01-09）**只读快照、不改代码**；下表「当前快照」是 12-27 的只读结果，**以 Day14 后复跑为准**。
+> 每条必须写齐三样：**测法（可执行命令）· 证据类型 · N/A 规则**；缺一样不算门禁。
+
+| ID | 门禁 | 测法（可执行） | 通过判据 | 证据类型 | N/A 规则 | 当前快照（12-27 只读） |
+|---|---|---|---|---|---|---|
+| G-01 | 0.24.1 A 勾选控件热区 ≥48dp | 模拟器 `adb shell uiautomator dump` 量勾选框 bounds（宽高各 ≥48dp）；辅以代码查 `PlanCard.kt` 勾选 `Box.size(48.dp)` | 宽 ≥48dp 且 高 ≥48dp | uiautomator dump 片段 + 代码行 | 无 N/A（控件已在 0.24.1 落地） | 代码：`theme/PlanCard.kt` `.size(48.dp)` 存在（22dp 勾选方框外包裹 48dp 热区）；真机量取待 Day14 后 |
+| G-02 | 系统 `android.app.DatePickerDialog` 源码 0 处 | `grep -rn "android\.app\.DatePickerDialog" android/app/src` | 命中数 = 0 | 命令输出 | 无 N/A | **源码 0 处 ✅**（只剩自建 `TimelineDatePickerDialog`）。⚠️ 必须限定 `android/app/src`：`grep` 扫 `android/` 会命中 `android/app/build/` 里旧构建的 R8 `mapping.txt` 9 行，那是产物不是源码 |
+| G-03 | 无表外灰度 | 令牌表（12-29 出）对照全仓颜色字面量 + 扫描产出 `tokens-scan.txt` | 扫描未命中 = 0 | `tokens-scan.txt` + 扫描命令 | 令牌表未出前记 `N/A（令牌表未出）`，不判过 | `N/A`（令牌表 12-29） |
+| G-04 | 捕获路径永不触达 AI / 联网 | `grep -rn "HttpURLConnection" android/app/src/main/java/app/znote/capture/`；`grep -rn "java.net" android/app/src/main/java/app/znote/capture/`；`grep -rn "AiOrganizer" android/app/src/main/java/app/znote/capture/` | 三条命中均 = 0 | 命令输出 | S1 未实现 → `AiOrganizer` 那条记 `N/A（S1 未实现）`；网络两条现在就能验 | 捕获包网络引用 **0 处 ✅**（10 个文件：ShareTargetActivity / CaptureTileService / CaptureWidgetProvider / CapsuleNotifier / CapsuleService / CaptureActivity / CaptureDraft / CaptureEntries / CaptureExtras / CaptureShortcut）；AiOrganizer 尚不存在 `N/A` |
+| G-05 | 唯一出设备点 = 用户主动点「AI 整理」 | `grep -rln "HttpURLConnection" android/app/src/main/java/` 列全仓联网文件，对照 AI 整理调用点 | 联网文件只应有 `update/`（更新检查）+ S1 后的 `AiOrganizer`；捕获包不在列 | 命令输出 + 调用点清单 | S1 未实现 → `AiOrganizer` 半边 `N/A` | 联网文件 = `update/ApkDownloader.kt`、`update/UpdateSource.kt` 两个（均为更新检查）；捕获包 0 |
+| G-06 | 离线降级 P0：无 key / 无网时捕获照旧成功 | 断网 + 清 key 跑「点 + → 输入 → 发送 → 列表可见」；辅以 `testDebugUnitTest` 里 `captureSafely` 失败不丢草稿的用例 | 无 key / 无网下捕获成功、条目可见 | 模拟器截图 + 单测名 | S1 未实现 → 「整理」离线态记 `N/A`；「捕获照旧可用」两半现在就能验 | 待 Day14 后模拟器跑 |
+| G-07 | 单一写入路径：AI 整理写回只走 `NoteStore`（`setBlockType` / `putValue` / `capture`），不直写 SQL | `grep -rn "AiOrganizer" android/app/src/main/java/` 对照写入调用；整理模块内 `grep "execSQL"` / `grep "SQLiteDatabase"` = 0 | 整理写回入口只调 NoteStore 方法，0 处直写 SQL | 命令输出 + 代码行 | S1 未实现 → `N/A（S1 未实现）` | `N/A`（S1 未实现） |
+
+**8.1 硬约束 → 门禁映射（AC 9 四条各自落在哪一条）**
+
+| AC 9 硬约束 | 门禁 |
+|---|---|
+| 捕获路径永不联网 | G-04 |
+| 仅用户主动点「AI 整理」才出设备 | G-05 |
+| 离线降级 P0 | G-06 |
+| 单写入路径 | G-07 |
+
+**8.2 门禁记账规则**
+- 每条门禁须写齐 **ID + 测法（可执行命令）+ 证据类型 + N/A 规则** 四样才入表；Day14 后复跑一遍，把命令输出原样贴到证据列。
+- 复跑结果锁 commit hash（与 `z-note-dogfooding-header.md` 的冻结 hash 同口径），记为「Day14 后门禁 · 复跑 @ `<hash>`」。
+- `N/A` 不算通过、也不算失败：S1 未实现时 G-04/G-05/G-06/G-07 的对应半边记 `N/A（S1 未实现）`，不参与本任务签字。
+- G-01 的模拟器量取与 G-03 的 `tokens-scan.txt` 依赖设计师的令牌表（12-29）；在此之前这两条按「待令牌表」登记，不提前判过。
+
 
 ---
 
