@@ -3,7 +3,8 @@
 > **交付**：2026-12-27（承诺 12-29，提前交）· v1 · 设计师
 > **数据源**：`docs/design-tokens.json` v4.1.0（颜色 / 字阶 / 尺寸 / 状态 / 响应式） + `docs/design-motion.json` v1.0.0 + `nav/Motion.kt`（动效）
 > **四列**：名称 / 语义 / 数值 / 用在哪些屏。「用在哪些屏」= 对 `android/app/src/main/java/app/znote` 的引用扫描（2026-12-27）
-> **屏编号**：S1 首次设置 · S2 记一条（捕获） · S3 今日（队列 / 计划） · S4 待办详情（含日期选择器） · S5 全部 / 搜索 · S6 我的 · S7 导出 / 导入 · 「其他」= S1–S7 之外的屏 · 「组件（跨屏）」= 只经 theme 组件被使用 ·「—」= 无界面引用（只在 Color.kt 定义）
+> **hex 字节序**：`#RRGGBBAA`（末尾两位是 alpha）。CSS 可直接抄；Compose 的 `Color(0xAARRGGBB)` 顺序相反，转写时必须重排，照抄会得到错色。
+> **屏编号**：S1 首次设置 · S2 记一条（捕获） · S3 今日（队列 / 计划） · S4 待办详情（含日期选择器） · S5 全部 / 搜索 · S6 我的 · S7 导出 / 导入 · 「其他」= S1–S7 之外的屏 · 「组件（跨屏）」= 只经 theme 组件被使用 ·「—」= 无界面引用（只在 Color.kt 定义）；「原型（web）」= Android 不引用、web 原型的交互态（hover / active / focus / disabled）用
 > **豁免清单**：只有令牌定义文件本身（本文件不产生数值，数值的唯一定义是 `design-tokens.json` / `design-motion.json`）；平台绘制物另列，见 §7
 
 ---
@@ -102,6 +103,7 @@
 | `Brand.DangerA48` | 危险红 alpha 48% | `#E0705A7A` | `#C24A367A` | — |
 
 > 无界面引用的 color token：**50 / 86**（D70 之后旧材质留下的，只在 `Color.kt` 定义）。不阻塞本期，已记进「下一轮候选池」。
+> 处置：仍留在表内 —— 原型里用到**不算**表外值，但新屏不新用；收口排下一轮。
 
 ## 2 · 字阶（8 级）
 
@@ -173,17 +175,17 @@
 | `DockBar.tabLabelSize` | 10.6 | tab 字号 | 组件（跨屏） |
 | `DockBar.fabIconSize` | 20 | 记键图标 | 组件（跨屏） |
 
-> 无界面引用的尺寸 token：**17 / 52** —— 其中 `Dock.*`（13 个）是 legacy 底栏几何（D70 已换 `DockBar.*`，保留给旧原型），其余 4 个（`Radius.pill`、`BottomBar.gap`、`DockBar.radius`、`DockBar.pressRadius`）待收口。同样不阻塞本期。
+> 无界面引用的尺寸 token：**17 / 52** —— 其中 `Dock.*`（13 个）是 legacy 底栏几何（D70 已换 `DockBar.*`，保留给旧原型），其余 4 个（`Radius.pill`、`BottomBar.gap`、`DockBar.radius`、`DockBar.pressRadius`）待收口。同样不阻塞本期。处置同上：留表内、不算表外值、新屏不新用。
 
 ## 4 · 交互状态（stateTokens）
 
 | 名称 | 语义 | 深色 | 浅色 | 用在哪些屏 |
 |---|---|---|---|---|
-| `hoverFill` | 悬停——轻微提亮，不改布局 | `#FFFFFF12` | `#1212180D` | — |
-| `activeFill` | 按下——再提亮一档 | `#FFFFFF1C` | `#12121816` | — |
-| `focusRing` | 焦点描边（:focus-visible，2px） | `#7FD7E8FF` | `#0E6B7EFF` | — |
-| `disabledTextAlpha` | 禁用文字透明度 | `0.38` | `0.38` | — |
-| `disabledFill` | 禁用填充 | `#FFFFFF08` | `#1212180A` | — |
+| `hoverFill` | 悬停——轻微提亮，不改布局 | `#FFFFFF12` | `#1212180D` | 原型（web） |
+| `activeFill` | 按下——再提亮一档 | `#FFFFFF1C` | `#12121816` | 原型（web） |
+| `focusRing` | 焦点描边（:focus-visible，2px） | `#7FD7E8FF` | `#0E6B7EFF` | 原型（web） |
+| `disabledTextAlpha` | 禁用文字透明度 | `0.38` | `0.38` | 原型（web） |
+| `disabledFill` | 禁用填充 | `#FFFFFF08` | `#1212180A` | 原型（web） |
 
 ## 5 · 动效（design-motion.json v1.0.0 · 时长跨端不共享，独立于 design-tokens.json）
 
