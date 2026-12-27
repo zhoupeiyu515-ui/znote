@@ -10,6 +10,7 @@
 
 > **一次只推一条线**：**0.24.1（设计师三条路径缺陷）3 天截止 → Day1 开表，14 天，阈值写进表头**。
 > 上一版焦点（2026-12-19 回归令）的存量记录见 git 历史；未完成项一律挂起等观测结果，不并行。
+> **⚑ 定位 v2 已生效（2026-12-27 · D79）**：`docs/DIRECTION-v2.md`。**本焦点照常跑完**；观测结束后的下一步主线 = **S1 · 对话框 → AI 整理**（§9）。
 >
 > ### 0.24.1 — 3 天截止（放行 2026-12-26，D3 = 2026-12-29）
 >
@@ -84,6 +85,11 @@
 | **T-P0-07** 🔄 | **反向链接（进规格 + 实现）** | 前向 `Ref` **有**（规格+实现+FFI）；**反向 = `core-model` 规格也没有**、实现零 `referrer/backlink` 查询 → **2026-11-22 部分落地**：**规格已进**（`SPEC-editor.md` §3.6 补「实现现状」小节）；**数据基础** = 出厂类型加可持有 `Ref` 的属性 **`source`**（`model/SourceProps.kt` **一份定义两处消费**：出厂 `defaultTypeDef` + 老库幂等补丁 `DefaultTypePatches` 段⑤ → **新老库逐键一致**）；**数据层反向查询** = `NoteStore.referrersOf`（**不硬编码属性名** → 查任何 `value_type == Ref` 的属性；**按 JSON `t` 字段判类型**，Text 值即使内容相同也不误判；**3 次批量查询**避免 N+1）；**来源侧** = `NoteStore.resolveRefsOf` **实时解析**标题（**不存快照**）+ 详情页「来源」行可跳；**详情页关联区**由**假关联**（同类型最近条目）**换成真反向链接** + 可跳（`onOpenBlock` → `Routes.block(id)`）；纯函数 `model/Refs.kt` + `RefsTest` **17 条**（Kotlin 192 → 215）· **2026-11-22 写入路径补齐**（T-P0-06 收口）：`Ref` 输入器 = 条目选择器（`ui/RefPickerEditor.kt`）→ 真机上**已有条目能持有 `source`** → **端到端链路闭合**。⚠️ **未做**： · SPEC §3.6.2 操作④ 的**二次确认弹窗 + 显式勾选级联删除** · 操作①「从条目创建任务」入口 · §3.6.5 第三处（S03 计划卡片来源标记） | core-model：加反向索引查询；UI：S05 关联区 | 「哪些条目引用了我」能查到并跳转 —— **查询与跳转已落地** + **写入路径已落地**（**真机未验证**） | 否 |
 | **T-P0-08** ✅ | **D43 今日屏落地** | Android `home` 屏仍是**已被 D43 删除的旧「首屏·工作区」形态**（统计四宫格+搜索槽+3chip）；底栏四格已对。**2026-11-21 已落地**：`HomeScreen` 重写为原型 S01 —— 刊头（`Z-NOTE / TODAY 01/04` + 「今日」+ **两个可点计数** + 铃铛）· 统计四宫格 + 近 7 日日均 · `SegmentedControl`「队列/今日」· 队列页签（到期/待整理分组 + 空态带「记一条」）· 今日页签（`PlanStatRow` + `PlanCard`，grip 点半屏上移下移、状态点切换可撤销）· 移除旧三 tab / 搜索槽 / **⋮ 菜单（D63 下线）**。数据层补 `plan`(Bool,HIDDEN)/`est`(Num,COUNTER)/`prio`(Enum,ROW) 三个 EAV 属性 + 幂等事务迁移 + `listPlanItems`/`listDueOpen` + `PlanOrderStore`（本地顺序，不跨端） | Android：按原型重写 `HomeScreen`（队列/今日双页签 + 刊头 + 铃铛） | 打开即今日屏，与原型逐屏对齐 ✅（**真机未验证**） | 否（D43 已定） |
 | **T-P0-09** 🔄 | **半屏面板层落地** | 原型 **8 处**半屏交互（提醒中心/批量归档/属性编辑/状态快改/预览/记一条/类型顺序/⋮）在 App 里**全丢**；`Radius.sheet` 与 `Motion.sheetIn/out()` 零调用点。**2026-11-21 部分落地**：新增 `theme/Sheet.kt`（`ZNoteSheet` —— 实心面 + 28dp 圆角 + 遮罩 + **下滑关闭** + 返回键关闭）→ **S05 详情页的 4 处已可达**（状态快改 / 标签编辑 / 属性值编辑 / ⋮ 菜单）；`Radius.sheet` 与 `Motion.sheetIn/Out` 已复活。**⚠️ 剩余 3 处未做**：提醒中心 · 批量归档 · 卡片长按预览 · 记一条（这些屏/交互本身未落地） | Android：`ModalBottomSheet` + 通用 `Sheet` 组件 + 下滑关闭 | 8 处半屏在 App 里可达 → **5/8**（S05 4 处 + 今日屏「调整顺序」1 处）；其余随对应屏一起做 | 否 |
+| **T-P0-26** 🆕 | **S1 规格：对话框 → AI 整理** | 零规格（`DIRECTION-v2.md` §4 只列了 4 个必答项） | 新写 `SPEC-ai-organize.md`：入口（中央加号 → 对话框）/ 交互（对话 → 草稿 → 确认落库）/ 写入（待办 / 笔记 · 可改可删）/ 确认流 | 规格落地并经评审 | 待定 |
+| **T-P0-27** 🆕 | **S1：模型 provider 配置**（Alma 同款 · OpenAI 兼容 · 用户自带 key） | 零实现（Alma 现用 magpie / deepseek，Z-Note 需自配） | 设置页「AI 模型」：baseURL + key + model；key 存加密本地库；测试连接 | 填 key → 测试连接通 | 待定 |
+| **T-P0-28** 🆕 | **S1：对话 → 生成待办 / 笔记** | 零实现 | 对话框 → 调模型 → 生成草稿（类型 / 标题 / 正文 / 日期）→ 确认写入 | 说一句 → 生成一条，可改可删 | 待定 |
+| **T-P0-29** 🆕 | **S1：离线降级 + 失败兜底** | 零实现 | 没网 / 没 key / 调用失败 → 一键捕获照旧可用，本地先存，联网再整理 | 断网时一键捕获照旧可用 | 待定 |
+| **T-P0-30** 🆕 | **S1：数据出设备说明 + 开关** | 零实现 | 设置页「AI 整理」开关 + 一页说明（哪些会发给模型）；密码类永不进 AI | 设置页可见、可关 | 待定 |
 
 ### 1.2 规格自相矛盾（不修，实现必然走偏）
 
@@ -190,8 +196,8 @@ T-P0-02（NLP 日期解析的阶段）· T-P0-03（第二份副本形态）· T-
 | ID | 任务 | 现状 | 验收 |
 |---|---|---|---|
 | **T-P1-01** ✅ | **对比度审计脚本** | ✅ **已建**（2026-11-23）：`tools/check_contrast.py`（Python，零第三方依赖）—— 按 WCAG 2.1 遍历「文字色 × 背景色」算对比度（**alpha 先合成到不透明底**），正文级 ≥ 4.5:1 / 弱化大字级 ≥ 3:1；配对规则**从 token 命名推导**（不写人工配对表）· **接进 `cargo test`**（`core-cli/tests/contrast.rs`，2 条：门禁全绿 + 脚本自检）· **已反向自证**（注入不达标 token → 门禁报红 → 还原转绿）· 基线 **182 个阻断配对全绿**；**不阻断配对已如实登记**（原始 alpha 梯 / 饱和品牌色压弱填充面）—— 其中**死 token `Dot.*` 已于 V2.53 删除**（85 → 83 token），噪音从 104 降到 60；余下两类为**真实边缘情形**（真实代码在弱填充面上用去饱和的 `Brand.*Ink`）→ 保留为已知项 | 已完成 · 见 `docs/CHANGES-2026-11-22-contrast-gate.md` |
-| **T-P1-02** 🆕 | **减弱动效落地** | `SPEC-ui.md §3.6` 已定义 7 行降级映射，**Android 零 `ANIMATOR_DURATION_SCALE`**；原型已有 | Android 按 §3.6 降级 + 应用内开关 |
-| **T-P1-03** 🆕 | **触觉反馈** | `SPEC-ui.md §3.7` 已定义分级；Android 零 `performHapticFeedback` | 关键动作有分级触觉 |
+| **T-P1-02** ⏸ 🆕 | **减弱动效落地** | `SPEC-ui.md §3.6` 已定义 7 行降级映射，**Android 零 `ANIMATOR_DURATION_SCALE`**；原型已有 | Android 按 §3.6 降级 + 应用内开关 |
+| **T-P1-03** ⏸ 🆕 | **触觉反馈** | `SPEC-ui.md §3.7` 已定义分级；Android 零 `performHapticFeedback` | 关键动作有分级触觉 |
 | **T-P1-04** ✅ | **视图切换转场** | ✅ **2026-11-23 已落地**：S04「全部」屏切视图 = **屏内 `AnimatedContent` 内容转场**（淡入淡出 + **8dp 上移**，**200ms** standard，`SPEC-ui.md:289`）；判定规则抽成纯函数 `ui/AllScreen.kt` 的 `viewTransitionKind` + `ViewTransitionTest` **7 条**。⚠️ **关键改动**：切视图从「换 destination + `popUpTo(ALL){inclusive=true}`」改为**屏内状态 + `launchSingleTop`** → composition **不重建**（否则屏内转场播不出来，且屏幕级转场会同时播成双重转场）· 切视图**不再压栈** → 返回键一次就退出 · 三个别名（`timeline` / `search?q=` / `view/{id}`）的 `onSelectView` 统一加 `launchSingleTop`（原先从别名切视图会压栈） | 切视图有 8dp 上移淡入 ✅（**真机未验证**） | 否 |
 | **T-P1-05** ✅ | 状态流转撤销 | ✅ **2026-11-23 实测确认已落地**（原描述「Android 状态点直接写 store 无撤销」**已过期**）：今日屏状态点切换 `ui/HomeScreen.kt:220-237` 的 `writeValue` **已带 Snackbar 撤销**（写回旧值 / 之前无该属性时写属性级墓碑）；详情页属性编辑 `ui/BlockDetailScreen.kt:225/232` 同机制 | 状态流转可撤销 ✅（**真机未验证**） | 否 |
 | **T-P1-06** | 今日区块折叠态持久化 | `SPEC-ui.md:309` 要求持久化；两端都无 | 折叠态跨启动保留 |
@@ -201,12 +207,13 @@ T-P0-02（NLP 日期解析的阶段）· T-P0-03（第二份副本形态）· T-
 | **T-P1-10** 🆕 | S01 状态保留 + S02 索引不可用提示 | `SPEC-screens.md:145` 滚动/页签/折叠跨进程恢复未做；`:734` S02「索引不可用提示」未做 | 两项在 App 可达 |
 | **T-P1-11** 🆕 | 批量操作 + 无压力归档 | 待整理只有单条三动作；**无多选/批量/归档** | 能多选批量归类；能一键「已整理」移出待整理不删 |
 | **T-P1-12** 🆕 | 搜索结果排序提示 | 2 字词走 `LIKE '%q%'` 全表扫描 → 延迟从毫秒级跳到几十毫秒 | 2 字词场景仍 <100ms（个人量级可接受，但要有度量） |
-| **T-P1-13** | chip 横向滚动 | `SPEC-ui.md:303` 要求；Android `HomeScreen.kt:236` 用普通 Row（AllScreen 用 LazyRow ✅） | 首页 chip 可横向滚 |
-| **T-P1-14** | 平板 640dp 居中 | `SPEC-ui.md:79` 要求；两端都无 | 平板上内容居中限宽 |
+| **T-P1-13** ⏸ | chip 横向滚动 | `SPEC-ui.md:303` 要求；Android `HomeScreen.kt:236` 用普通 Row（AllScreen 用 LazyRow ✅） | 首页 chip 可横向滚 |
+| **T-P1-14** ⏸ | 平板 640dp 居中 | `SPEC-ui.md:79` 要求；两端都无 | 平板上内容居中限宽 |
 | **T-P1-15** | `SPEC-editor §3.6` 笔记↔任务双向绑定 | Android 3 个固定属性，无 Ref / 无关联区块 / 无二次确认 | 双向绑定在 App 可用 |
 | **T-P1-16** ✅ | 恢复码「抽查 3 个词」 | ✅ **2026-12-20 已完成（V2.68）**：`ui/OnboardingScreen.kt` 第 ② 步 —— 勾「我已抄录并妥善保存」→ 进抽查态（**词表收起**，否则照着敲一遍就过了）→ 随机抽 **3 个互不相同的词位**（`RecoveryCode.pickQuizIndices`，升序）→ **3 个输入框逐个输入**（不是选择题）→ 全对才进下一步；**错 → 回抄录步 + 取消勾选 + 提示**。⚠️ **真机未验证**（验证上限 = 编译 + JVM 单测） |
 | **T-P1-17** 🆕 | **清理原型的历史对照档参数** | 原型**只有一个产品档位 = 默认档**。代码里挂着 **5 个 query 参数**：`?v=light`（浅色卡片对照 · D55/D56 遗留）· `?v=tabbar`（**未采纳**的方案 B 通栏底栏）· `?bare=1`（无壳对照）· `?perf=low`（真机掉帧兜底 · 关 `backdrop-filter`）· `?face=ivory\|white`（卡片背景对比 · 仅对比页用）。**⚠️ 半屏面板不是参数** —— 2026-11-19 起已**无条件并入默认档**（`prototype/legacy/index.html:2414-2418` 无条件设 `data-sheet`）。另：任何**不存在的** `?v=xxx`（如 `?v=clean2`、旧书签里的 `?v=dockback`）会被浏览器**静默忽略** → 打开就是默认档 | 删掉对照档分支（或标注为评审专用并从 URL 参数收进 `data-*` 属性）；在原型评审台顶部加一行说明「**只有默认档是产品态**」 | 打开任意 `?v=xxx` 都落到默认档，且默认档是唯一产品态 |
 | **T-P1-34** 🆕 | **「记一条」图片附件（本地 MVP）** | **2026-12-24 用户定**：把「记一条」改成对话框式输入条之后**再加**图片（V2.122 只做了输入条，**没放假的图片按钮**）。现状：附件 `SPEC-core-model.md` §11.4 规格已定、**实现未落地** —— 无本地附件表 / 无文件存储 / 导出不含附件 / 同步 R2 未接 | 「记一条」可选图并随条目保存；**导出（JSON / Markdown）带上**（`CLAUDE.md` §1.3.13「数据必须可导出」）；卡片 / 详情能看图 | **是**（范围：只做本地 MVP 还是连同步 R2） |
+| **T-P1-35** ⏸ | **勾选框无障碍语义 + 描边对比度** | 0.24.1 A 条落地的勾选控件只有 `contentDescription`，没有 `role = Checkbox` / 选中态语义 → 读屏只念「标记为完成」不念状态；22dp 方框描边在白底上灰度约 227–240（偏浅）。**来源**：0.24.1 验收（2026-12-26）两条非阻塞观察，**不进本轮，等 14 天观测结束再排** | 读屏能念出「已完成 / 未完成」；方框描边对所在底 ≥ 3:1（WCAG 1.4.11 非文本对比） | 否 |
 
 ### 2.2 补齐半屏/交互层的 App 缺口
 
@@ -245,16 +252,16 @@ T-P0-09（半屏面板层）落地后，下列交互随之可用：提醒中心 
 
 | ID | 事项 | 现状 | 验收 |
 |---|---|---|---|
-| **T-P1-26** 🔄 | **M3 交互组件清零（D35 纪律）** | `ui/` 内 M3 交互件 —— **2026-11-21 部分清理**：原 `TextButton` 10 处 → **1 处**（`AboutUpdateScreen.kt:148` 返回箭头）· `AlertDialog` 3 处 → **0**（已收编到 `ZNoteDialog`）· `DatePickerDialog` 1 处 → **0** · M3 填充图标 → **0**（已换 `ZNoteIconView`）。**⚠️ 剩余**：`DropdownMenu` **6 处**（`HomeScreen.kt:165-197` 的 ⋮ 菜单）· `CircularProgressIndicator` **1 处**（`AboutUpdateScreen.kt:254`）· `TextButton` 1 处 | `ui/` 内零 M3 交互组件；确有必要的例外（如系统日期选择器）需在 `DESIGN-ui.md` 登记理由 |
-| **T-P1-27** 🆕 | **裸 dp / sp 越界清理** | `ui/` 内 **8 处**裸 dp（`InboxScreen.kt:178` · `AllScreen.kt:295-296` · `AboutUpdateScreen.kt:253-254` · `TypesScreen.kt:165,181-182`）· **6 处**裸 sp（`AboutUpdateScreen.kt:160,296,380,405` · `AllScreen.kt:290` · `BlockDetailScreen.kt:405`）；`theme/` 内另有 21 处裸 dp + 4 处裸 sp | `ui/` 内零裸 dp/sp；全部走 `Space` / `Radius` / `IconSize` / 字阶 |
-| **T-P1-28** 🆕 | **重复列表行 / 分区头收编** | `ui/AllScreen.kt:186-199` 与 `:236-249` 两处 `GlassStrip`+`StatusDot` trailing **完全重复**；`ui/SearchScreen.kt:118-145` `SearchResultRow` 绕过 `GlassStrip` 手写 `Box+Column`（**无玻璃底**）；`ui/TypesScreen.kt:153-193` 手写卡片+进度条（`ZNoteProgressBar` 已存在却没用） | 复用既有组件；零重复实现 |
+| **T-P1-26** ⏸ 🔄 | **M3 交互组件清零（D35 纪律）** | `ui/` 内 M3 交互件 —— **2026-11-21 部分清理**：原 `TextButton` 10 处 → **1 处**（`AboutUpdateScreen.kt:148` 返回箭头）· `AlertDialog` 3 处 → **0**（已收编到 `ZNoteDialog`）· `DatePickerDialog` 1 处 → **0** · M3 填充图标 → **0**（已换 `ZNoteIconView`）。**⚠️ 剩余**：`DropdownMenu` **6 处**（`HomeScreen.kt:165-197` 的 ⋮ 菜单）· `CircularProgressIndicator` **1 处**（`AboutUpdateScreen.kt:254`）· `TextButton` 1 处 | `ui/` 内零 M3 交互组件；确有必要的例外（如系统日期选择器）需在 `DESIGN-ui.md` 登记理由 |
+| **T-P1-27** ⏸ 🆕 | **裸 dp / sp 越界清理** | `ui/` 内 **8 处**裸 dp（`InboxScreen.kt:178` · `AllScreen.kt:295-296` · `AboutUpdateScreen.kt:253-254` · `TypesScreen.kt:165,181-182`）· **6 处**裸 sp（`AboutUpdateScreen.kt:160,296,380,405` · `AllScreen.kt:290` · `BlockDetailScreen.kt:405`）；`theme/` 内另有 21 处裸 dp + 4 处裸 sp | `ui/` 内零裸 dp/sp；全部走 `Space` / `Radius` / `IconSize` / 字阶 |
+| **T-P1-28** ⏸ 🆕 | **重复列表行 / 分区头收编** | `ui/AllScreen.kt:186-199` 与 `:236-249` 两处 `GlassStrip`+`StatusDot` trailing **完全重复**；`ui/SearchScreen.kt:118-145` `SearchResultRow` 绕过 `GlassStrip` 手写 `Box+Column`（**无玻璃底**）；`ui/TypesScreen.kt:153-193` 手写卡片+进度条（`ZNoteProgressBar` 已存在却没用） | 复用既有组件；零重复实现 |
 
 #### C · 死 token 与零调用（不许留）
 
 | ID | 事项 | 现状 | 验收 |
 |---|---|---|---|
-| **T-P1-29** 🔄 | **动效 token 与函数零调用** | **2026-11-23 已清一项**：`viewSwitchIn` / `viewSwitchOut` 随 **T-P1-04 复活**（`ui/AllScreen.kt` 屏内 `AnimatedContent`）。**实测仍零调用**：`EXTRA_SHORT:30`（100ms 状态点变色档）· `Linear:56` · `sheetIn:124` / `sheetOut:129`（⚠️ `theme/Sheet.kt` 的 `ZNoteSheet` 用 `animateFloatAsState` 自实现进出场，**未收编**这两个函数） | 每个动效 token 要么有调用点、要么删；`sheetIn/Out` 需 `ZNoteSheet` 收编或删除 |
-| **T-P1-30** 🔄 | **零调用设计 token 清理** | **2026-11-23 已清一项**：`Dot.Fill` / `Dot.Ring`（**色** token）—— 全仓零调用 + 实测坏值（`Dot.Ring` 深色 on `Surface.Base` = **1.00:1** 与底同色）→ 走完整 token 链路删除（JSON → `gen_color_kt.py` → `gen_html_css.py`），**85 → 83 token**；对比度门禁噪音 104 → 60。**其余未清**：`ZNoteType.Subtitle:49` · `BodySmall:55` · `Caption:61` 各 0 调用；`Radius.sheet:49` · `Radius.pill:52` 各 0 调用（`Radius.pill=34.dp` 语义未定义）；`IconSize` 仅 `ui/HomeScreen.kt:402` 1 处 | 同上：要么被用，要么删。**死 token 会让「token 是唯一数据源」变成空话** |
+| **T-P1-29** ⏸ 🔄 | **动效 token 与函数零调用** | **2026-11-23 已清一项**：`viewSwitchIn` / `viewSwitchOut` 随 **T-P1-04 复活**（`ui/AllScreen.kt` 屏内 `AnimatedContent`）。**实测仍零调用**：`EXTRA_SHORT:30`（100ms 状态点变色档）· `Linear:56` · `sheetIn:124` / `sheetOut:129`（⚠️ `theme/Sheet.kt` 的 `ZNoteSheet` 用 `animateFloatAsState` 自实现进出场，**未收编**这两个函数） | 每个动效 token 要么有调用点、要么删；`sheetIn/Out` 需 `ZNoteSheet` 收编或删除 |
+| **T-P1-30** ⏸ 🔄 | **零调用设计 token 清理** | **2026-11-23 已清一项**：`Dot.Fill` / `Dot.Ring`（**色** token）—— 全仓零调用 + 实测坏值（`Dot.Ring` 深色 on `Surface.Base` = **1.00:1** 与底同色）→ 走完整 token 链路删除（JSON → `gen_color_kt.py` → `gen_html_css.py`），**85 → 83 token**；对比度门禁噪音 104 → 60。**其余未清**：`ZNoteType.Subtitle:49` · `BodySmall:55` · `Caption:61` 各 0 调用；`Radius.sheet:49` · `Radius.pill:52` 各 0 调用（`Radius.pill=34.dp` 语义未定义）；`IconSize` 仅 `ui/HomeScreen.kt:402` 1 处 | 同上：要么被用，要么删。**死 token 会让「token 是唯一数据源」变成空话** |
 | **T-P1-31** 🆕 | **组件清单机器门禁** | `DESIGN-ui.md` 的组件表是**手工维护** → 必然漂移（本次审查就查出 M3 混入 / 8 处空状态 / 两套图标 / 三套分段控件） | 新增 `tools/check_ui_components.py`（**待建**；从 `android/**/*.kt` 抽 Composable 名 + 扫 M3 交互件 + 扫裸 dp/sp + 扫零调用 token），**接入 `cargo test`**（与 `check_docs_consistency.py` 同模式） |
 
 ---
@@ -267,7 +274,7 @@ T-P0-09（半屏面板层）落地后，下列交互随之可用：提醒中心 
 | **T-P2-02** | 间隔重复 / 周报月报 | D | 复习功能 2026-11-18 已撤销，此处为新立项 |
 | **T-P2-03** | 日历视图 / 已完成视图 | D | 先有 T-P0-01 |
 | **T-P2-04** | Obsidian 兼容导出（双链 / frontmatter） | D | 「数据可迁移」承诺的含金量 |
-| **T-P2-05** | 系统日历集成 | D | |
+| **T-P2-05** ⏸ | 系统日历集成 | D | |
 | **T-P2-06** | 换机 join 的 UX（扫码 / 恢复码 / 旧设备不在身边） | C | `core-crypto` X25519 待做 |
 | **T-P2-07** 🆕 | **时间胶囊**（`visible_after`，到期才可见） | D | 低成本高情感；filter 引擎加一个条件即可；竞品没有 |
 | **T-P2-08** 🆕 | 投影视图（列表/时间轴/画布/图谱） | E | `type_def` + filter 已支持「同数据不同视图」 |
@@ -339,3 +346,41 @@ T-P0-09（半屏面板层）落地后，下列交互随之可用：提醒中心 
 4. **优先级不是一次定死的** —— 每轮迭代后按「依赖顺序」重排（ID 保持稳定）。
 5. **组件形态的争议一律回 S05 标杆屏定稿** —— `prototype/legacy/index.html#/block/b1` 定稿后才回推其它屏；新组件先在 §2.3 A 组登记，**不允许在某个 Screen 里就地手写**。
 6. **原型 vs App 的差异必须三分类登记**：组件缺口（A 组）· 收编项（B 组）· 死 token（C 组）。不混记、不写成「未实现」三个字了事。
+
+
+---
+
+## 8 · 下一轮候选池（观测期结束后排序）
+
+观测期（Day1 2026-12-27 → Day14 2027-01-09）内不排序、不动手；验收时发现的非阻塞项先登记在这里，Day14 之后按「依赖顺序」重排并由 owner 确认。两条均已由设计师（2026-12-27）确认为**非阻塞**：不并入 0.24.1，也不影响 Day1 冻结快照（A/B/C 全 ✅）。
+
+| # | 条目 | 来源 | 备注 |
+|---|---|---|---|
+| **C-1** | 待办勾选框缺 `role = Checkbox` / `toggleableState` 语义（读屏只念「标记为完成」，不念选中态） | `.alma/accept-0.24.1-abc.md:23`（设计师，0.24.1 验收备注，非阻塞） | 不并入 0.24.1；读屏体验项，等观测期结束再排序 |
+| **C-2** | 勾选框描边偏浅（白底上灰度约 227–240） | Alma 19:12 实测备注（API 36 模拟器，非阻塞）· 设计师 2026-12-27 确认 | 非阻塞已确认；不并入 0.24.1、不影响 Day1 快照 |
+
+---
+
+## 9 · 定位 v2 路线（2026-12-27 追加 · 观测期后开始）
+
+> 定位：`docs/DIRECTION-v2.md`（D79）· 逐条重排提案：`docs/TASKS-replan-2026-12-27.md`。
+> **规矩：前一个没验收，不开下一个。** 观测期内不并行；本节 S1 是观测结束后的下一步主线。
+> 旧条目**不删、ID 不变**；逐条贴标（保留 / 挂起）见重排提案。
+> **2026-12-27 已确认并并入**：S1 五条已进 §1.1（**T-P0-26 ~ T-P0-30**）；挂起项在条目前标 **⏸**（T-P1-02 / 03 / 13 / 14 / 26 / 27 / 28 / 29 / 30 · T-P2-05）。⏸ = 挂起（定位 v2 重排 · 2026-12-27）。
+
+| # | 用户故事 | 优先级 | 状态 |
+|---|---|---|---|
+| **S1** | 说一句 → 变成一条整理好的待办 / 笔记（对话框 → AI 整理） | **P0（唯一）** | 待排期 |
+| S2 | 收藏一个链接或一张图 → 自动整理 | P1 | 待排期 |
+| S3 | 问一句 → 从自己记过的东西里答出来 | P1.5 | 待排期 |
+| S4 | 主动：到期提醒 + 每天一页「今天」 | P2 | 待排期 |
+| S5 | 其他零碎类型：账号密码、文件、订阅、日期、语音、地址、待看清单 | P3 起 | 待排期 |
+| S6 | 笔记关联：双向链接 + 反链 + 相关笔记（图谱视图更后） | P3 | 待排期 |
+
+**S1 的 4 个必答项**（先写规格、后写实现）：
+1. 模型 provider 配置（Alma 同款模型 · OpenAI 兼容 provider，用户在 Z-Note 里填 key）
+2. 离线降级：没网 / 没 key → 一键捕获照旧可用（本地先存，联网再整理）
+3. 数据出设备说明：哪些会发给模型、可关
+4. 整理错了 → 一键改类型 / 改内容
+
+**先别扔的旧条目**（新定位下反而更相关）：T-P0-02（自然语言日期解析）· T-P0-07（反向链接）· T-P1-15（笔记↔任务双向绑定）· T-P2-08（投影视图）。

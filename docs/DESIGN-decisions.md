@@ -18,6 +18,8 @@
 
 > **更新 · D64（2026-12-20）**：定位改为 **开源 · GitHub 公开发布**（AGPL-3.0 · 免费 · GitHub Releases 分发）—— 不再限于个人自用；**单用户数据模型、无账号体系不变**。见 D64。
 
+> **更新 · D79（2026-12-27）**：定位 v2 = **你一个人的私人信息管家**（身份 + 范围 + 方式 + 主动）—— 取代「捕获工作台」的对外表述。全文 [`DIRECTION-v2.md`](DIRECTION-v2.md)。
+
 ---
 
 ## 1. 已定决策速查
@@ -2893,6 +2895,7 @@ Zpy 裁定「**统一到青**」，即**以代码为准** → Android 侧改青�
 - **2026-12-24 · D76**：**侧滑返回（预测性返回）跟手化**。触发：用户反馈手机端侧滑返回不够顺手、缓动过渡要打磨。要点：① 预测性返回的 `ExitTransition`/`EnterTransition` 用 **`LinearEasing` · 250ms**（`predictiveBackExit/Enter`）—— navigation-compose 把手势 progress 映到 `SeekableTransitionState` 的 play time，曲线 easing 会套在手势进度上；`Standard` 前段太缓 → 不跟手，线性 1:1（settle 也线性 250ms —— Compose 没有「seeking 时换曲线」的入口；点返回键 / 底栏 pop 仍走 `pagePopExit/Enter` 300ms Standard）；② **根页（栈底）** 的 `PredictiveBackHandler` 从「只消费不渲染」改为进度驱动整层右移（最多 18% 屏宽 · `graphicsLayer` 绘制阶段读）→ 松手 / 取消 220ms 回弹；③ **触发区域与提交阈值属系统手势导航**（Android 决定，App 不能改）；App 内无横向手势组件与之冲突（无 pager / 可拖横滑）。**D1–D75 全部仍有效**。
 - **2026-12-24 · D77**：**「记一条」改对话框式输入条 + 把手上下拖两档 + 打开不自动弹键盘**。触发：用户提「底部改成对话框模式（像聊天输入条）、键盘不该一进来就自动弹、把手上下滑能自适应放大」。决策：① 输入区 = 圆角输入条（1 行起、多行自增）+ 右端「发送」，输入条贴底（`Spacer(weight 1f)`）；② **打开不自动聚焦 / 不弹键盘**，点输入框才弹（原「自动聚焦 + 自动弹键盘」撤销）；③ `ZNoteSheet.expandable = true` —— 把手上下拖：半屏 62% ↔ 全屏 92%，松手 `tween(260)` 吸附；`sheetHeight` 在 `Modifier.layout` 的 measure 阶段读（只 relayout 不重组）；拖拽**只挂把手整行**（不抢输入框选字）；下拉先回半屏、过半屏后继续下拉才拖出关闭；④ **图片附件本轮不做**（`SPEC-core-model.md` §11.4 未落地：本地表 / 导出 / 同步 R2）→ 记 `TASKS.md` **T-P1-34**，等它落地再加；**不放无功能的图片按钮**。**D1–D76 全部仍有效**。
 - **2026-12-25 · D78**：**底栏四个一级页之间切换 = 直接跳转、无转场**。触发：用户反馈「底栏 4 个底栏之间的切换，我现在不想要左右移动切换，想改成直接跳转那种，看着更舒服点」。决策：`Routes.isTabSwitch(fromRoute, toRoute)` 判定两端都是 `Routes.TABS`（今日 / 待整理 / 全部 / 我的）之一 → `ZNoteNavHost` 六个转场 lambda（enter / exit / popEnter / popExit / predictivePopEnter / predictivePopExit）返回 `EnterTransition.None` / `ExitTransition.None`，tab 之间瞬间切换；**详情 / 设置等非一级页的前进、返回与侧滑手势仍走 D74 的左右平移**（`Motion.pageEnter/Exit/PopEnter/PopExit/predictiveBack*` 未动）。`RoutesTest` 新增 2 条（TABS 两两互切都算 / 进出详情·设置·搜索·回收站不算）。**D1–D77 全部仍有效**。
+- **2026-12-27 · D79**：**定位 v2 =「你一个人的私人信息管家」**（取代「捕获工作台」的对外表述）。触发：Zpy 提出「现在的定位像待办事项 + 提醒，像重复造轮子，既不像工作台也不像待办 / 笔记 App」，与产品经理多轮探讨后拍板。决策：身份 = 私人信息管家；范围 = 一个地方装下所有零碎；方式 = 先丢进来、AI 后整理（模型 = Alma 同款）；主动 = 到点提醒 / 每日一页「今天」/ 每周回顾；四条承诺（记得住 / 会收拾 / 找得到 / 口严）。路线按 S1–S6 排序，**S1 对话框 → AI 整理 = 唯一 P0**。**不改** D1–D78 任何架构决策；全文 [`DIRECTION-v2.md`](DIRECTION-v2.md)。**D1–D78 全部仍有效**。
 
 ---
 
